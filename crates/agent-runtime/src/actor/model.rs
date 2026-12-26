@@ -3656,6 +3656,7 @@ impl RuntimeActor {
         let mut research_progress = None;
         let mut research_review = None;
         let mut admitted_quotes = None;
+        let mut independent_findings = false;
         let (research_included, research_findings) = if let Some(packet) =
             Box::pin(self.current_research_report()).await
         {
@@ -3895,6 +3896,7 @@ impl RuntimeActor {
                 if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut())
                     && let Some(turn) = &self.state.turn
                 {
+                    independent_findings = card.includes_claims;
                     admitted_quotes = Some(card.quoted);
                     reply_sources.bind_research_revisions(turn.research.delegated_revisions());
                 }
@@ -3991,7 +3993,9 @@ impl RuntimeActor {
             }
             // Expose cost only in spare space after the actual handoff,
             // evidence and conflict check. Recompute on every parent pack.
-            if research_included && let Some(msg) = self.research_effort(research_findings) {
+            if research_included
+                && let Some(msg) = self.research_effort(research_findings || independent_findings)
+            {
                 let priced =
                     final_inputs.price_state_note(msg, extra_note_limit, wire.as_ref(), |input| {
                         self.closeout_body_bytes(input)

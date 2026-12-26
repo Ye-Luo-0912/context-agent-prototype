@@ -134,6 +134,10 @@ pub enum TaskNoteRequest {
     Retain {
         id: String,
         candidate: String,
+        /// Optional range edits on a freshly rebuilt navigation candidate.
+        /// This cannot select new sources or replace a receipt or rule.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plan: Option<Box<TaskNotePlan>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         attention: Option<TaskNoteAttention>,
     },
@@ -216,7 +220,7 @@ impl TaskNoteArguments {
                 verdict: self.verdict.ok_or_else(invalid)?,
             });
         }
-        if self.plan.is_some() || self.op == "plan" {
+        if self.op == "plan" || self.plan.is_some() && self.op != "retain" {
             let invalid = || {
                 AgentError::InvalidRequest("task.notes plan needs id, expected_revision, text, plan, evidence_paths and optional attention".into())
             };
@@ -250,7 +254,7 @@ impl TaskNoteArguments {
         if self.op == "retain" {
             let invalid = || {
                 AgentError::InvalidRequest(
-                    "task.notes retain needs a new id, candidate and optional attention".into(),
+                    "retain needs a new id and candidate. Only renewed guides accept an edited guide plan.".into(),
                 )
             };
             if self.kind.is_some()
@@ -267,6 +271,7 @@ impl TaskNoteArguments {
             return Ok(TaskNoteRequest::Retain {
                 id: self.id.ok_or_else(invalid)?,
                 candidate: self.candidate.ok_or_else(invalid)?,
+                plan: self.plan,
                 attention: self.attention,
             });
         }
@@ -445,8 +450,19 @@ impl TaskNoteRequest {
                 }
                 .validate()?;
             }
-            Self::Retain { id, candidate, .. } => {
+            Self::Retain {
+                id,
+                candidate,
+                plan,
+                ..
+            } => {
                 validate_note_id(id)?;
+                if let Some(plan) = plan {
+                    if !matches!(plan.as_ref(), TaskNotePlan::Guide { .. }) {
+                        return Err("only guide ranges can be edited during retain".into());
+                    }
+                    plan.validate()?;
+                }
                 if candidate.len() != 32 || !candidate.bytes().all(|b| b.is_ascii_hexdigit()) {
                     return Err("retain requires the exact offered candidate ID".into());
                 }
@@ -643,6 +659,42 @@ pub struct TaskNoteView {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn retain_wire_is_unchanged_unless_a_valid_guide_is_selected() {
+        let original = json!({"op":"retain","id":"choice","candidate":"b".repeat(32)});
+        let decode = TaskNoteRequest::from_tool_arguments;
+        assert_eq!(
+            serde_json::to_value(decode(&original).unwrap()).unwrap(),
+            original
+        );
+        let mut updated = original.clone();
+        updated["plan"] = json!({"kind":"guide","ranges":[{"path":"code/policy.py","start_line":4,"end_line":6}]});
+        let parsed = decode(&updated).unwrap();
+        assert_eq!(serde_json::to_value(&parsed).unwrap(), updated);
+        for (name, value) in [
+            ("op", json!("list")),
+            ("expected_revision", json!(1)),
+            ("evidence_paths", json!(["code/policy.py"])),
+            ("verdict", json!("useful")),
+            (
+                "plan",
+                json!({"kind":"inquiry","why":"why","next_check":"check","stop_when":"done"}),
+            ),
+            (
+                "plan",
+                json!({"kind":"guide","ranges":[{"path":"../other","start_line":4,"end_line":6}]}),
+            ),
+            (
+                "plan",
+                json!({"kind":"guide","ranges":[{"path":"code/policy.py","start_line":4,"end_line":16}]}),
+            ),
+        ] {
+            let mut invalid = updated.clone();
+            invalid[name] = value;
+            assert!(decode(&invalid).is_err(), "{name}");
+        }
+    }
 
     #[test]
     fn decision_fields_share_the_finding_size_and_evidence_limits() {

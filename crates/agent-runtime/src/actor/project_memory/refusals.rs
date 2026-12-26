@@ -4,7 +4,7 @@
 use super::*;
 use agent_contracts::{MAX_MODEL_TOOL_CALLS_PER_ROUND, ToolCall, ToolFailureClass};
 
-fn refused(step: &TurnFrameStep, call: &ToolCall) -> bool {
+pub(super) fn refused(step: &TurnFrameStep, call: &ToolCall) -> bool {
     matches!(step, TurnFrameStep::ToolResult {
         output, disposition:ToolResultDisposition::TransientNoPersist, facts, ..
     } if !call.id.is_empty() && output.call_id == call.id && output.tool_name == call.name

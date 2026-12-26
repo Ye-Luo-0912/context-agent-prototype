@@ -579,7 +579,13 @@ impl RuntimeActor {
         let overlap = if self.services.inquiry() && parent.is_some() {
             self.state.turn.as_ref().and_then(|turn| {
                 let note = super::task_notes::inquiry::active(turn, self.state.task_id?)?;
-                if note.text != turn.research.choice.as_ref()?.request.question {
+                let request = &turn.research.choice.as_ref()?.request;
+                if note.text != request.question
+                    || request
+                        .review
+                        .as_ref()
+                        .is_some_and(|r| r.intent == agent_contracts::ResearchIntent::Independent)
+                {
                     return None;
                 }
                 turn.research

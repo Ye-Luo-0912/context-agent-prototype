@@ -2227,6 +2227,8 @@ pub const MAX_RESEARCH_QUESTION_CHARS: usize = 400;
 pub enum ResearchIntent {
     Collect,
     Challenge,
+    /// Investigate a question without supplying a proposed conclusion.
+    Independent,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2257,9 +2259,10 @@ impl ResearchReview {
         }
         match (&self.intent, &self.hypothesis) {
             (ResearchIntent::Collect, None) => Ok(()),
+            (ResearchIntent::Independent, None) if !gaps_only => Ok(()),
             (ResearchIntent::Challenge, Some(s)) if !gaps_only && !s.trim().is_empty()
                 && s.chars().count() <= 192 && !s.chars().any(char::is_control) => Ok(()),
-            _ => Err("challenge needs an independent review and a one-line hypothesis; collect takes no hypothesis".into()),
+            _ => Err("Only challenge takes a one-line hypothesis. Both challenge and independent require the full selected scope.".into()),
         }
     }
 }

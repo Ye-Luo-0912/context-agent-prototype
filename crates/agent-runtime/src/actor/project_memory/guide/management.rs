@@ -367,6 +367,31 @@ pub(super) async fn head(
     })
 }
 
+/// Match the exact current head, not a similar symbol or a file which
+/// happened to be scanned. No text or line numbers leave the catalog here.
+pub(in crate::actor::project_memory) async fn guide_in_search(
+    services: &RuntimeServices,
+    key: Key,
+    search: &agent_contracts::SearchObservation,
+    matched: &std::collections::BTreeSet<&str>,
+) -> Option<usize> {
+    let until = Instant::now() + std::time::Duration::from_millis(35);
+    let found = head(services, key.memory_id, key.revision, until)
+        .await
+        .ok()?;
+    if found.key != key || !(2..=MAX_TASK_NOTE_SOURCES).contains(&found.files.len()) {
+        return None;
+    }
+    for w in &found.files {
+        if !matched.contains(w.path.as_str())
+            || search.files.get(&w.path)?.to_string() != *w.revision.as_ref()?
+        {
+            return None;
+        }
+    }
+    Some(found.files.len())
+}
+
 pub(in crate::actor) async fn confirm(services: &RuntimeServices, keys: &[Key]) -> AgentResult<()> {
     let until = Instant::now() + crate::actor::revalidation::REVALIDATION_TIMEOUT;
     let mut expected = std::collections::BTreeMap::new();

@@ -95,7 +95,7 @@ impl Candidate {
                     "lesson_candidate",
                     json!({
                         "source":self.source,"proposal":proposal,"candidate":self.token,
-                        "optional":"Check these new locations against the originals. To save locally, use retain alone with this candidate and a new id. Edit as a new plan or skip. The old publication is unchanged."
+                        "optional":"Check the originals, especially imports. Skip or use retain alone with this candidate and a new id. To pick better lines include an edited plan with the same paths in the same order. Local only. The old publication is unchanged."
                     }),
                 );
             }
@@ -261,6 +261,7 @@ impl ActiveTurn {
         let TaskNoteRequest::Retain {
             id,
             candidate,
+            plan: edited,
             attention,
         } = request
         else {
@@ -286,7 +287,36 @@ impl ActiveTurn {
         {
             return None;
         }
-        offer.request(id.clone(), *attention)
+        let mut request = offer.request(id.clone(), *attention)?;
+        if let Some(edited) = edited {
+            offer.replacement.as_ref()?;
+            if !self
+                .tool_surface
+                .as_ref()?
+                .specs
+                .iter()
+                .any(super::super::task_notes::inquiry::guide_offered)
+            {
+                return None;
+            }
+            let TaskNoteRequest::Plan { text, plan, .. } = &mut request else {
+                return None;
+            };
+            if !matches!(edited.as_ref(), TaskNotePlan::Guide { .. })
+                || !matches!(plan.as_ref(), TaskNotePlan::Guide { .. })
+            {
+                return None;
+            }
+            // Retain the original evidence paths, revision checks and fresh
+            // candidate identity. Validation rejects additions and omissions.
+            *plan = edited.clone();
+            let symbol = super::guide::subject(&self.turn_frame.user_message)?;
+            *text = format!(
+                "Selected locations while investigating `{symbol}`. Recheck the current branch and its callers."
+            );
+            request.validate().ok()?;
+        }
+        Some(request)
     }
 }
 
@@ -652,6 +682,14 @@ impl RuntimeActor {
         let question = &input.turn_frame.user_message;
         let values = calculation::inputs(question);
         let mut advice = Advice::default();
+        if self.services.deliberate_guides()
+            && values.is_none()
+            && !turn.autonomous_review_pending
+            && let Some(hint) = Box::pin(self.guide_after_search(turn, input, owner)).await
+        {
+            advice.review = Some(hint);
+            return Some(advice);
+        }
         if self.services.deliberate_guides()
             && let Some((card, keys)) = super::guide::management::listing(turn, owner, input)
         {

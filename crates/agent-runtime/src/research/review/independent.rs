@@ -1,0 +1,143 @@
+//! A scoped question, with no parent-supplied verdict to repeat. The
+//! runtime checks the citations, not the correctness of the interpretation.
+use super::*;
+
+pub(super) fn goal(
+    review: &ResearchReview,
+    read_tool: &str,
+    slots: usize,
+    coverage: &ResearchCoverage,
+) -> ModelMessage {
+    let mut data = json!({
+        "intent":review.intent,
+        "targets":review.targets,
+        "guidance":"Investigate independently. Test boundary cases. Report JSON {\"claims\":[[\"path\",1,2,\"finding\"]],\"open\":[]}. Give one finding per checked target using its exact line bounds. List gaps in open. No verdict or lesson."
+    });
+    if slots > 1 {
+        let batch = coverage.last_batch(review);
+        if !batch.is_empty() {
+            data["read_tool"] = json!(read_tool);
+            data["batch_arguments"] = Value::Array(batch);
+        }
+    }
+    named("research_goal", data.to_string())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Report {
+    claims: Vec<(String, u32, u32, String)>,
+    open: Vec<String>,
+}
+
+impl Report {
+    fn parse(text: &str, targets: &[GuideRange]) -> Option<Self> {
+        let text = text.trim();
+        let raw = text
+            .strip_prefix("```json\n")
+            .and_then(|s| s.strip_suffix("\n```"))
+            .unwrap_or(text);
+        let r: Self = serde_json::from_value(parse_arguments_strict(raw).ok()?).ok()?;
+        if r.claims.len() > targets.len()
+            || r.open.len() > 4
+            || !r.open.iter().all(|s| findings::line(s))
+        {
+            return None;
+        }
+        for (i, (path, start, end, s)) in r.claims.iter().enumerate() {
+            if !findings::line(s)
+                || !targets
+                    .iter()
+                    .any(|t| t.path == *path && t.start_line == *start && t.end_line == *end)
+                || r.claims[..i].iter().any(|q| q.0 == *path)
+            {
+                return None;
+            }
+        }
+        Some(r)
+    }
+}
+
+impl Targets<'_> {
+    pub(in crate::research) fn independent(
+        &self,
+        text: Option<&str>,
+        no_failed_reads: bool,
+    ) -> Option<ReviewCard> {
+        let goals = &self.goal.targets;
+        let parsed = text.and_then(|s| Report::parse(s, goals));
+        let mut rows = Vec::new();
+        let mut costs = Vec::new();
+        let mut claims = Vec::new();
+        for (r, (state, quote)) in goals.iter().zip(&self.entries) {
+            let claim = quote
+                .as_ref()
+                .and(parsed.as_ref())
+                .and_then(|v| v.claims.iter().find(|c| c.0 == r.path))
+                .map(|c| c.3.as_str());
+            costs.push(quote.as_ref().map(|s| json!(s).to_string().len()));
+            claims.push(claim);
+            rows.push(json!([
+                r.path,
+                r.start_line,
+                r.end_line,
+                state,
+                claim.is_some(),
+                quote
+            ]));
+        }
+        let mut data = json!({
+            "intent":self.goal.intent,
+            "columns":["path","first","last","child_read","cited","observed_lines"],
+            "targets":rows,
+            "findings":claims,
+            "open":parsed.as_ref().map(|p| &p.open),
+            "guidance":"Findings align with target rows. Verify the reasoning against quoted lines, including exceptions. Citations do not certify conclusions. Check decisive gaps yourself."
+        });
+        // Drop opinions before originals. Never leave a claim visible after
+        // dropping its source, or report complete findings with missing data.
+        loop {
+            let complete = no_failed_reads
+                && parsed.as_ref().is_some_and(|r| r.open.is_empty())
+                && claims.iter().all(Option::is_some)
+                && !claims.is_empty();
+            data["all_targets_cited"] = json!(complete);
+            data["all_excerpts"] = json!(costs.iter().all(Option::is_some));
+            let content = data.to_string();
+            if content.len() <= MAX_REVIEW_BYTES {
+                return Some(ReviewCard {
+                    message: named("research_check", content),
+                    quoted: goals
+                        .iter()
+                        .zip(costs)
+                        .filter_map(|(r, c)| c.map(|_| r.clone()))
+                        .collect(),
+                    includes_claims: claims.iter().any(Option::is_some),
+                });
+            }
+            if let Some((i, _)) = claims
+                .iter()
+                .enumerate()
+                .filter_map(|(i, c)| c.map(|s| (i, s.len())))
+                .max_by_key(|(_, n)| *n)
+            {
+                claims[i] = None;
+                data["findings"][i] = Value::Null;
+                data["targets"][i][4] = json!(false);
+                continue;
+            }
+            if !data["open"].is_null() {
+                data["open"] = Value::Null;
+                continue;
+            }
+            let (i, _) = costs
+                .iter()
+                .enumerate()
+                .filter_map(|(i, c)| c.map(|n| (i, n)))
+                .max_by_key(|(_, n)| *n)?;
+            costs[i] = None;
+            data["targets"][i][3] = json!("read_no_excerpt");
+            data["targets"][i][5] = Value::Null;
+        }
+    }
+}

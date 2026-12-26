@@ -70,6 +70,19 @@ impl RuntimeActor {
 }
 
 impl ActiveTurn {
+    /// The first parent request carried a unique lead and was acknowledged.
+    /// Neither a speculative assembly nor a later hint can create this fact.
+    pub(super) fn initial_guide(&self, owner: TaskId) -> Option<Key> {
+        let t = self.project_recall.comparison.as_ref()?;
+        (t.owner == owner
+            && t.revision == self.execution.directive_revision
+            && t.through == self.project_recall.lesson_start
+            && t.next.is_none()
+            && t.decisions == 1
+            && t.question == question(self))
+        .then_some(t.key)
+    }
+
     pub(in crate::actor) fn stage_route(
         &mut self,
         owner: TaskId,

@@ -4,6 +4,7 @@ use super::*;
 use agent_contracts::{CumulativeBudgetState, FileBodyWindow, ToolRisk};
 use serde_json::json;
 
+mod after_search;
 mod sources;
 
 struct Room {
@@ -101,6 +102,11 @@ impl RuntimeActor {
             return None;
         }
         let options = sources::choices(turn, input, visible, self.named_directory());
+        let remaining = if options.is_none() {
+            after_search::remaining(turn, input, visible)
+        } else {
+            None
+        };
         let research = input
             .current_state_frame
             .iter()
@@ -137,6 +143,7 @@ impl RuntimeActor {
         // No recurring general checklist. Offer help at a concrete branch,
         // on a small complete directory, or just before losing the last read.
         if options.is_none()
+            && remaining.is_none()
             && gaps.is_empty()
             && batch.is_none()
             && !repeat
@@ -179,6 +186,13 @@ impl RuntimeActor {
                     .into_iter()
                     .map(|path| json!({"path":path}))
                     .collect::<Vec<_>>()
+            );
+        } else if let Some(paths) = remaining {
+            data["tool"] = json!(transport.model_tool_name("fs.read"));
+            data["unread_matches"] =
+                json!(paths.iter().map(|p| json!({"path":p})).collect::<Vec<_>>());
+            data["guidance"] = json!(
+                "Some reads succeeded. These other matches come only from the visible search. Use the tool shown for relevant missing files, or answer with the evidence and limits you have."
             );
         } else if let Some(reads) = batch {
             data["whole_files_in_last_batch"] = json!(reads.len());

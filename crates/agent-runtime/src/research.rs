@@ -178,7 +178,7 @@ impl ResearchConfig {
             scope["guidance"] = json!(if decisions == 1 {
                 "One-based positions. One child batch fits. Skip for known reads or collect only missing target lines."
             } else {
-                "One-based positions. Direct reads avoid a child call. Collect can take one child batch. An independent challenge needs at least two child slots."
+                "One-based positions. Read directly or collect gaps. Independent and challenge need at least two child slots."
             });
         }
         let mut msg = ModelMessage::user(scope.to_string());
@@ -721,7 +721,9 @@ impl ResearchCoverage {
         if matches!(report, ResearchReport::Final(content) if content.trim().is_empty()) {
             return Err(ResearchStopReason::EmptyResponse);
         }
-        let (compact, windows_shown) = self.compact_handoff(report);
+        let independent =
+            goal.is_some_and(|g| g.intent == agent_contracts::ResearchIntent::Independent);
+        let (compact, windows_shown) = self.compact_handoff(report, independent);
         let coverage = self.clone();
         let detail = extract.then(|| report.clone());
         let goal = goal.cloned().filter(|_| extract);
@@ -748,6 +750,17 @@ impl ResearchCoverage {
                 .then(|| coverage.checked_progress(&checked))
                 .flatten();
             let targets = goal.as_ref().map(|g| coverage.checked_targets(g, &checked));
+            if independent {
+                let report = match &detail {
+                    Some(ResearchReport::Final(s)) if s.len() <= MAX_REPORT_BYTES => {
+                        Some(s.as_str())
+                    }
+                    _ => None,
+                };
+                let review =
+                    targets.and_then(|t| t.independent(report, coverage.failed_reads == 0));
+                return Ok((progress, None, review));
+            }
             let (findings, verdict) = match detail {
                 Some(ResearchReport::Final(content))
                     if content.trim().len() <= MAX_REPORT_BYTES =>
@@ -774,6 +787,17 @@ impl ResearchCoverage {
         .await
         .map_err(|_| ResearchStopReason::ReadWorkerFailed)??;
 
+        // Independent child text is projected only alongside its checked
+        // target excerpts. A rejected or unpriced card leaves coverage alone.
+        if independent {
+            return Ok(ResearchMessages {
+                review,
+                report: compact,
+                compact: None,
+                findings: None,
+                progress: progress.filter(|_| windows_shown),
+            });
+        }
         let ResearchReport::Final(content) = report else {
             return Ok(ResearchMessages {
                 review,
@@ -827,7 +851,7 @@ impl ResearchCoverage {
         })
     }
 
-    fn compact_handoff(&self, report: &ResearchReport) -> (ModelMessage, bool) {
+    fn compact_handoff(&self, report: &ResearchReport, independent: bool) -> (ModelMessage, bool) {
         let mut rows = Vec::new();
         let mut bytes = 2; // JSON outer brackets.
         let mut total_windows = 0;
@@ -862,6 +886,9 @@ impl ResearchCoverage {
             }
             ResearchReport::CollectionIncomplete => {
                 "Incomplete target collection. Use only checked lines or state any remaining gap."
+            }
+            ResearchReport::Final(_) if independent => {
+                "Independent review. Only consider findings shown with checked excerpts. Recheck or state any gaps."
             }
             ResearchReport::Final(_) => "Coverage only. Consult current sources for findings.",
         };

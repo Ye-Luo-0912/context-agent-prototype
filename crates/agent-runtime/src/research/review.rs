@@ -6,6 +6,7 @@ use agent_contracts::{
 };
 
 const MAX_REVIEW_BYTES: usize = 2048;
+mod independent;
 
 pub(crate) fn offer(spec: &mut ToolSpec, one_slot: bool) {
     let props = &mut spec.input_schema["properties"];
@@ -33,9 +34,9 @@ pub(crate) fn offer(spec: &mut ToolSpec, one_slot: bool) {
 fn schema() -> Value {
     json!({
         "type":"object","additionalProperties":false,"required":["intent","targets"],
-        "description":"Optional. One target of 1-3 lines per path, up to four. Collect stops on complete reads. Challenge needs a hypothesis and an independent report, no gaps_only.",
+        "description":"1-3 lines per file, up to four files. Collect reads only. Independent needs a neutral question. Only challenge takes a hypothesis. Only collect allows gaps_only.",
         "properties":{
-            "intent":{"type":"string","enum":["collect","challenge"]},
+            "intent":{"type":"string","enum":["collect","challenge","independent"]},
             "hypothesis":{"type":"string","minLength":1,"maxLength":192},
             "targets":{"type":"array","minItems":1,"maxItems":4,
                 "items":{"type":"object","required":["path","start_line","end_line"],
@@ -77,6 +78,9 @@ impl ResearchHistory {
     ) -> ModelMessage {
         let guidance = match goal.intent {
             ResearchIntent::Collect => "Batch remaining targets. No interpretation required.",
+            ResearchIntent::Independent => {
+                return independent::goal(goal, read_tool, slots, &self.coverage);
+            }
             ResearchIntent::Challenge => {
                 "Try to disprove the hypothesis. Inspect the targets and relevant exceptions independently. Finish with JSON {\"verdict\":\"supports|contradicts|unresolved\",\"claims\":[[\"path\",1,2,\"reason\"]],\"open\":[]}. Cite 1-3 complete lines per claim. State gaps."
             }
@@ -125,6 +129,7 @@ pub(super) struct Targets<'a> {
 pub(crate) struct ReviewCard {
     pub message: ModelMessage,
     pub quoted: Vec<GuideRange>,
+    pub includes_claims: bool,
 }
 
 // Require an actual line span even on a whole-file page. A request past
@@ -420,6 +425,7 @@ impl Targets<'_> {
         }
         Some(ReviewCard {
             message: named("research_check", content),
+            includes_claims: false,
             quoted: self
                 .goal
                 .targets
@@ -526,6 +532,87 @@ mod tests {
         coverage.failed_reads = 0;
         coverage.source_changed = true;
         assert!(remaining(&coverage, &page).is_empty());
+    }
+
+    #[test]
+    fn independent_review_requires_time_for_a_report_and_no_suggested_conclusion() {
+        let mut trial = request(ResearchIntent::Independent);
+        trial.max_decisions = Some(2);
+        assert!(trial.validate().is_ok());
+        assert!(!trial.collection_only());
+        trial.gaps_only = Some(true);
+        assert!(trial.validate().is_err());
+        trial.gaps_only = Some(false);
+        trial.max_decisions = Some(1);
+        assert!(trial.validate().is_err());
+        trial.max_decisions = Some(2);
+        trial.review.as_mut().unwrap().hypothesis = Some("Decide in favor of A".into());
+        assert!(trial.validate().is_err());
+    }
+
+    #[test]
+    fn independent_claims_require_unique_target_identity_and_current_complete_lines() {
+        let (coverage, checked) = sample();
+        let goal = request(ResearchIntent::Independent).review.unwrap();
+        let entry = coverage.checked_targets(&goal, &checked);
+        let claim = json!({"claims":[["state.py",2,3,"interpretation"]],"open":[]}).to_string();
+        let card = entry.independent(Some(&claim), true).unwrap();
+        assert!(card.includes_claims);
+        assert_eq!(card.quoted, goal.targets);
+        let complete = |msg: ReviewCard| {
+            serde_json::from_str::<Value>(&msg.message.content).unwrap()["all_targets_cited"]
+                == true
+        };
+        assert!(complete(card));
+        assert!(!complete(entry.independent(Some(&claim), false).unwrap()));
+        let stale = coverage
+            .checked_targets(&goal, &BTreeMap::new())
+            .independent(Some(&claim), true)
+            .unwrap();
+        assert!(stale.quoted.is_empty() && !stale.includes_claims);
+        assert!(!stale.message.content.contains("interpretation"));
+        for invalid in [
+            r#"{"claims":[["state.py",2,3,"fake"]],"open":[],"open":[]}"#,
+            r#"{"claims":[["state.py",2,2,"fake"]],"open":[]}"#,
+            r#"{"claims":[["state.py",2,3,"fake"]],"open":[],"verdict":"supports"}"#,
+        ] {
+            let card = entry.independent(Some(invalid), true).unwrap();
+            assert!(!card.includes_claims && !card.message.content.contains("fake"));
+            assert_eq!(card.quoted, goal.targets);
+        }
+    }
+
+    #[test]
+    fn independent_budget_drops_analysis_before_source_and_never_splits_a_quote() {
+        let mut goal = request(ResearchIntent::Independent).review.unwrap();
+        goal.targets = (0..4)
+            .map(|i| GuideRange {
+                path: format!("file-{i}.rs"),
+                start_line: 1,
+                end_line: 1,
+            })
+            .collect();
+        let claims: Vec<_> = goal
+            .targets
+            .iter()
+            .map(|t| json!([t.path, 1, 1, "解".repeat(160)]))
+            .collect();
+        let text = json!({"claims":claims,"open":["unresolved"]}).to_string();
+        let quoted = "\\".repeat(254);
+        let entry = Targets {
+            goal: &goal,
+            entries: vec![("read", Some(quoted.clone())); 4],
+        };
+        let result = entry.independent(Some(&text), true).unwrap();
+        assert!(result.message.content.len() <= MAX_REVIEW_BYTES);
+        let data: Value = serde_json::from_str(&result.message.content).unwrap();
+        assert!(!result.includes_claims);
+        assert!(data["all_excerpts"] == false && data["all_targets_cited"] == false);
+        assert!(!result.quoted.is_empty() && result.quoted.len() < 4);
+        for (r, row) in goal.targets.iter().zip(data["targets"].as_array().unwrap()) {
+            assert_eq!(result.quoted.contains(r), row[5] == quoted);
+            assert_eq!(row[4], false);
+        }
     }
 
     #[test]

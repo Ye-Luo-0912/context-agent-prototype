@@ -120,7 +120,7 @@ impl Findings {
     }
 }
 
-fn line(s: &str) -> bool {
+pub(super) fn line(s: &str) -> bool {
     !s.trim().is_empty() && s.chars().count() <= 160 && !s.chars().any(char::is_control)
 }
 

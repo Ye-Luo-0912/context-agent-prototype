@@ -5,10 +5,12 @@ use super::*;
 use crate::actor::evidence_review::{admitted_file_window, unique_file_review_source};
 use crate::actor::project_memory::refusals::{inspection_miss, single_refusal};
 use crate::actor::project_memory::startup::plain_path;
-use agent_contracts::{SearchObservation, ToolExecutionFacts, ToolOutput, grep::SearchFilter};
+use agent_contracts::{
+    SearchObservation, ToolCall, ToolExecutionFacts, ToolOutput, grep::SearchFilter,
+};
 use std::collections::BTreeSet;
 
-const MAX_OPTIONS: usize = 4;
+pub(super) const MAX_OPTIONS: usize = 4;
 
 pub(super) struct Choices {
     pub paths: Vec<String>,
@@ -69,15 +71,14 @@ fn listed(output: &ToolOutput, facts: &ToolExecutionFacts, folder: &str) -> Opti
     (paths.len() == count as usize).then_some(paths)
 }
 
-fn hits(
-    search: &SearchObservation,
+pub(super) fn matches<'a>(
+    search: &'a SearchObservation,
     body: &str,
     count: u64,
-    visible: &[FileBodyWindow],
-) -> Option<Vec<String>> {
+) -> Option<BTreeSet<&'a str>> {
     if !search.complete
         || !search.is_bounded()
-        || !(1..=16).contains(&count)
+        || !(1..=64).contains(&count)
         || body.len() > 16384
         || body.split('\n').count() != count as usize
     {
@@ -89,28 +90,41 @@ fn hits(
         // Resolve only an exact leading file key in the native observation.
         let (candidate, tail) = line.split_once(':')?;
         let (number, _) = tail.split_once(": ")?;
-        let (path, digest) = search.files.get_key_value(candidate)?;
+        let (path, _) = search.files.get_key_value(candidate)?;
         if !plain_path(path) || number.parse::<u32>().ok()? == 0 {
             return None;
         }
-        let revision = digest.to_string();
-        if !visible.iter().any(|w| {
-            w.path == *path && w.complete && w.covers_file && w.revision.as_ref() == Some(&revision)
-        }) {
-            paths.insert(path.clone());
-        }
+        paths.insert(path.as_str());
     }
-    (1..=MAX_OPTIONS)
-        .contains(&paths.len())
-        .then(|| paths.into_iter().collect())
+    Some(paths)
 }
 
-fn searched(
-    output: &ToolOutput,
-    facts: &ToolExecutionFacts,
-    args: &serde_json::Value,
+fn hits(
+    search: &SearchObservation,
+    body: &str,
+    count: u64,
     visible: &[FileBodyWindow],
 ) -> Option<Vec<String>> {
+    if count > 16 {
+        return None;
+    }
+    let mut paths = Vec::new();
+    for path in matches(search, body, count)? {
+        let revision = search.files.get(path)?.to_string();
+        if !visible.iter().any(|w| {
+            w.path == path && w.complete && w.covers_file && w.revision.as_ref() == Some(&revision)
+        }) {
+            paths.push(path.to_owned());
+        }
+    }
+    (1..=MAX_OPTIONS).contains(&paths.len()).then_some(paths)
+}
+
+pub(super) fn searched<'a>(
+    output: &ToolOutput,
+    facts: &'a ToolExecutionFacts,
+    args: &serde_json::Value,
+) -> Option<&'a SearchObservation> {
     let search = facts.search_observation()?;
     let meta = &output.metadata;
     if output.native_execution_facts()?.search_observation() != Some(search)
@@ -130,25 +144,14 @@ fn searched(
     if filter.query_digest(&search.scope, args["pattern"].as_str()?) != search.query {
         return None;
     }
-    hits(
-        search,
-        &output.model_content,
-        meta["returned"].as_u64()?,
-        visible,
-    )
+    Some(search)
 }
 
-pub(super) fn choices(
-    turn: &ActiveTurn,
+pub(super) fn visible_result<'a>(
+    all: &'a [TurnFrameStep],
+    steps: &'a [TurnFrameStep],
     input: &ModelInput,
-    visible: &[FileBodyWindow],
-    folder: Option<&str>,
-) -> Option<Choices> {
-    let all = turn
-        .turn_frame
-        .steps
-        .get(turn.project_recall.lesson_start..)?;
-    let (steps, recovery) = result_before_refusal(all)?;
+) -> Option<(&'a ToolCall, &'a ToolOutput, &'a ToolExecutionFacts)> {
     let [
         ..,
         TurnFrameStep::AssistantToolCalls { calls, .. },
@@ -196,9 +199,29 @@ pub(super) fn choices(
     {
         return None;
     }
+    Some((call, output, facts))
+}
+
+pub(super) fn choices(
+    turn: &ActiveTurn,
+    input: &ModelInput,
+    visible: &[FileBodyWindow],
+    folder: Option<&str>,
+) -> Option<Choices> {
+    let all = turn
+        .turn_frame
+        .steps
+        .get(turn.project_recall.lesson_start..)?;
+    let (steps, recovery) = result_before_refusal(all)?;
+    let (call, output, facts) = visible_result(all, steps, input)?;
     let paths = match call.name.as_str() {
         "fs.list" if call.arguments["path"] == folder? => listed(output, facts, folder?)?,
-        "search.grep" => searched(output, facts, &call.arguments, visible)?,
+        "search.grep" => hits(
+            searched(output, facts, &call.arguments)?,
+            &output.model_content,
+            output.metadata["returned"].as_u64()?,
+            visible,
+        )?,
         _ => return None,
     };
     Some(Choices {
