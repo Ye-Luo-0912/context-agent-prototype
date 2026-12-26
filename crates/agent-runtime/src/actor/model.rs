@@ -21,6 +21,18 @@ pub(super) use reply_evidence::{
 #[path = "note_projection_tests.rs"]
 mod note_projection_tests;
 
+/// A local return value, consumed immediately by the same actor. Drop the
+/// packing future before polling a checkpoint, a refusal or an isolated
+/// review. Boxing that future alone does not release its active poll frame.
+enum AfterMaterialization {
+    Done,
+    PreparationFailed(&'static str, AgentError),
+    Abort,
+    Refused(RuntimeFailureClass),
+    Stop(agent_contracts::AutonomousStopReason),
+    Review(Box<super::evidence_review::ReviewPacket>),
+}
+
 struct DeferredTaskNotes {
     message: ModelMessage,
     revisions: Vec<crate::prompt::ProjectedNoteRevision>,
@@ -2769,53 +2781,70 @@ impl RuntimeActor {
         self.spawn_materialization(query, plan, op_tx);
     }
 
-    /// EXEC-1: the round tail after the engine's materialization preview
-    /// returned. Every await from here to the provider spawn is a bounded
-    /// journal/event emission, so the actor's command lane stays live.
-    pub(super) fn continue_model_operation_after_materialize<'a>(
-        &'a mut self,
-        plan: ModelRoundPlan,
-        foreground_budget: usize,
-        result: AgentResult<MaterializedContext>,
-        op_tx: &'a mpsc::Sender<OperationCompletion>,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
-        Box::pin(self.continue_model_operation_after_materialize_inner(
-            plan,
-            foreground_budget,
-            result,
-            op_tx,
-        ))
-    }
-
-    async fn continue_model_operation_after_materialize_inner(
+    /// Consume the fenced preview without re-entering the command loop.
+    /// The admission checks still run exactly where each debit is observed.
+    pub(super) async fn continue_model_operation_after_materialize(
         &mut self,
         plan: ModelRoundPlan,
         foreground_budget: usize,
         result: AgentResult<MaterializedContext>,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        let next = self
+            .boxed_materialized_round(plan, foreground_budget, result, op_tx)
+            .await;
+        match next {
+            AfterMaterialization::Done => {}
+            AfterMaterialization::PreparationFailed(phase, error) => {
+                self.fail_round_preparation(phase, error).await;
+            }
+            AfterMaterialization::Abort => self.settle_aborted_turn().await,
+            AfterMaterialization::Refused(class) => self.settle_failed_turn(class, false).await,
+            AfterMaterialization::Stop(reason) => self.stop_autonomous_admission(reason).await,
+            AfterMaterialization::Review(packet) => {
+                if !self.yield_to_steering(0, op_tx).await {
+                    self.dispatch_evidence_review(*packet, op_tx).await;
+                }
+            }
+        }
+    }
+
+    fn boxed_materialized_round<'a>(
+        &'a mut self,
+        plan: ModelRoundPlan,
+        foreground_budget: usize,
+        result: AgentResult<MaterializedContext>,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = AfterMaterialization> + Send + 'a>>
+    {
+        Box::pin(self.prepare_materialized_round(plan, foreground_budget, result, op_tx))
+    }
+
+    async fn prepare_materialized_round(
+        &mut self,
+        plan: ModelRoundPlan,
+        foreground_budget: usize,
+        result: AgentResult<MaterializedContext>,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+    ) -> AfterMaterialization {
         let materialized = match result {
             Ok(materialized) => materialized,
             Err(error) => {
                 // Materialize advances engine clocks and may run through the
                 // process adapter: a failure here leaves the engine state
                 // unprovable, so fence instead of retrying blind.
-                self.fail_round_preparation("context_materialize", error)
-                    .await;
-                return;
+                return AfterMaterialization::PreparationFailed("context_materialize", error);
             }
         };
         if self.yield_to_steering(0, op_tx).await {
-            return;
+            return AfterMaterialization::Done;
         }
         if let Err(error) = materialized.validate_materialization_for_budget(foreground_budget) {
             // Concrete and test context engines share this in-process trust
             // boundary. Reject an oversized, malformed or unowned frame
             // before it can be cloned into the durable event stream or sent
             // to the provider.
-            self.fail_round_preparation("context_materialization", error)
-                .await;
-            return;
+            return AfterMaterialization::PreparationFailed("context_materialization", error);
         }
         let verified_closeout = if materialized.required_misses.is_empty()
             && let Some(progress) = plan
@@ -2825,7 +2854,7 @@ impl RuntimeActor {
         {
             let receipt = self.verified_closeout_receipt(progress).await;
             if self.yield_to_steering(0, op_tx).await {
-                return;
+                return AfterMaterialization::Done;
             }
             receipt
         } else {
@@ -3404,8 +3433,7 @@ impl RuntimeActor {
             if let Err(error) = self.core.emit_warning(format!(
                 "model round {model_round} input preparation repack {next_pass}/{MAX_BUDGET_REPACK_PASSES}: protocol keep setting {retained_turn_exchanges} -> {next_keep}, complete settled exchanges only; no model or tool retry"
             )).await {
-                self.fail_round_preparation("input_budget_repack_event",error).await;
-                return;
+                return AfterMaterialization::PreparationFailed("input_budget_repack_event",error);
             }
             let proof_surface_available = surface_plan
                 .specs()
@@ -3437,7 +3465,7 @@ impl RuntimeActor {
             };
             let query = self.repacked_context_query(&next_plan);
             self.spawn_materialization(query, next_plan, op_tx);
-            return;
+            return AfterMaterialization::Done;
         }
         let late_state_start = final_inputs.actual.input.current_state_frame.len();
         let review_receipt = evidence_review
@@ -4422,8 +4450,7 @@ impl RuntimeActor {
                         "cumulative input repack {next_pass}/{MAX_BUDGET_REPACK_PASSES}: {reservation} reserved units for this wire body, {} remaining; target body {target_bytes} bytes",
                         room.remaining,
                     )).await {
-                        self.fail_round_preparation("run_input_repack_event", error).await;
-                        return;
+                        return AfterMaterialization::PreparationFailed("run_input_repack_event", error);
                     }
                     let proof_surface_available = surface_plan
                         .specs()
@@ -4455,7 +4482,7 @@ impl RuntimeActor {
                     };
                     let query = self.repacked_context_query(&next_plan);
                     self.spawn_materialization(query, next_plan, op_tx);
-                    return;
+                    return AfterMaterialization::Done;
                 }
             }
             if !fits {
@@ -4464,9 +4491,7 @@ impl RuntimeActor {
                     retryable: false,
                     message: format!("cumulative input cannot admit this request after bounded packing: {reservation} reserved units, {} remaining", room.remaining),
                 }).await;
-                self.settle_failed_turn(RuntimeFailureClass::RunInputBudget, false)
-                    .await;
-                return;
+                return AfterMaterialization::Refused(RuntimeFailureClass::RunInputBudget);
             }
         }
         if self
@@ -4484,7 +4509,7 @@ impl RuntimeActor {
             ))
             .await
             {
-                return;
+                return AfterMaterialization::Done;
             }
         }
         if !research_included
@@ -4518,10 +4543,7 @@ impl RuntimeActor {
         {
             match result {
                 Ok(packet) => {
-                    if !self.yield_to_steering(0, op_tx).await {
-                        self.dispatch_evidence_review(packet, op_tx).await;
-                    }
-                    return;
+                    return AfterMaterialization::Review(Box::new(packet));
                 }
                 Err(reason) => {
                     let _ = self
@@ -4542,10 +4564,7 @@ impl RuntimeActor {
             ))
             .await
         {
-            if !self.yield_to_steering(0, op_tx).await {
-                self.dispatch_evidence_review(review, op_tx).await;
-            }
-            return;
+            return AfterMaterialization::Review(Box::new(review));
         }
         if let Some(note) = self.file_review_notice() {
             let priced =
@@ -4570,9 +4589,7 @@ impl RuntimeActor {
         let packing_input_tokens = packing_total.unwrap_or(estimated_input_tokens);
 
         if let Err(error) = materialized.validate_materialization_for_budget(foreground_budget) {
-            self.fail_round_preparation("final_context_materialization", error)
-                .await;
-            return;
+            return AfterMaterialization::PreparationFailed("final_context_materialization", error);
         }
         // 正文恢复账目出账（增量）。eligible 是最终
         // 组装的真实 checkpoint demand；失效/超限计数是自上一条账目
@@ -4607,8 +4624,7 @@ impl RuntimeActor {
         let surface_revision = match self.issue_surface_revision() {
             Ok(revision) => revision,
             Err(error) => {
-                self.fail_round_preparation("surface_revision", error).await;
-                return;
+                return AfterMaterialization::PreparationFailed("surface_revision", error);
             }
         };
 
@@ -4638,9 +4654,7 @@ impl RuntimeActor {
         {
             // The consumption ack below references this preview; without
             // the durable ContextPrepared record the round must not start.
-            self.fail_round_preparation("context_prepared_event", error)
-                .await;
-            return;
+            return AfterMaterialization::PreparationFailed("context_prepared_event", error);
         }
         if (!materialized.required_misses.is_empty() || !materialized.optional_misses.is_empty())
             && let Err(error) = self
@@ -4654,9 +4668,7 @@ impl RuntimeActor {
                 })
                 .await
         {
-            self.fail_round_preparation("context_degraded_event", error)
-                .await;
-            return;
+            return AfterMaterialization::PreparationFailed("context_degraded_event", error);
         }
 
         if packing_input_tokens > max_input_budget {
@@ -4680,9 +4692,10 @@ impl RuntimeActor {
             {
                 // The refusal decision itself could not be journaled: the
                 // audit trail must not lose why this round never started.
-                self.fail_round_preparation("tool_surface_planned_event", error)
-                    .await;
-                return;
+                return AfterMaterialization::PreparationFailed(
+                    "tool_surface_planned_event",
+                    error,
+                );
             }
             // Deliberate refusal, not a fault: settle the applied input and
             // publish the typed terminal after the budget diagnostic.
@@ -4697,9 +4710,7 @@ impl RuntimeActor {
                     message: message.clone(),
                 })
                 .await;
-            self.settle_failed_turn(RuntimeFailureClass::InputBudget, false)
-                .await;
-            return;
+            return AfterMaterialization::Refused(RuntimeFailureClass::InputBudget);
         }
 
         // Live causal proof from this exact runtime state and final packed
@@ -4748,14 +4759,12 @@ impl RuntimeActor {
                 (&baseline_counterfactual, &input)
             } else {
                 let Some(treatment_input) = packing_input.as_ref() else {
-                    self.fail_round_preparation(
+                    return AfterMaterialization::PreparationFailed(
                         "settlement_projection_audit",
                         AgentError::Internal(
                             "diagnostic off-arm lost its treatment packing input".into(),
                         ),
-                    )
-                    .await;
-                    return;
+                    );
                 };
                 (&input, treatment_input)
             };
@@ -4763,31 +4772,28 @@ impl RuntimeActor {
                 Ok(audit) if audit.passed => match serde_json::to_value(audit) {
                     Ok(value) => Some(value),
                     Err(error) => {
-                        self.fail_round_preparation(
+                        return AfterMaterialization::PreparationFailed(
                             "settlement_projection_audit",
                             AgentError::Internal(format!(
                                 "settlement projection audit serialization failed: {error}"
                             )),
-                        )
-                        .await;
-                        return;
+                        );
                     }
                 },
                 Ok(audit) => {
-                    self.fail_round_preparation(
+                    return AfterMaterialization::PreparationFailed(
                         "settlement_projection_audit",
                         AgentError::Internal(format!(
                             "settlement treatment changed more than its declared fact (occurrences={})",
                             audit.settlement_occurrences
                         )),
-                    )
-                    .await;
-                    return;
+                    );
                 }
                 Err(error) => {
-                    self.fail_round_preparation("settlement_projection_audit", error)
-                        .await;
-                    return;
+                    return AfterMaterialization::PreparationFailed(
+                        "settlement_projection_audit",
+                        error,
+                    );
                 }
             }
         } else {
@@ -4795,20 +4801,18 @@ impl RuntimeActor {
         };
 
         if !self.state.usage_audit_failures.is_empty() || self.state.usage_audit_overflow {
-            self.fail_round_preparation(
+            return AfterMaterialization::PreparationFailed(
                 "usage_audit_model_dispatch",
                 AgentError::RecoveryRequired(
                     "model dispatch waits for unresolved usage audit writes".into(),
                 ),
-            )
-            .await;
-            return;
+            );
         }
         // Context maintenance and materialization may settle provider usage
         // after the decision was reserved. Recheck the live source before
         // installing or announcing a main model operation, keeping that debit.
-        if self.stop_autonomous_admission_if_needed(true).await {
-            return;
+        if let Some(reason) = self.autonomous_admission_stop_reason(true) {
+            return AfterMaterialization::Stop(reason);
         }
 
         let report = surface_plan.ready_report(SurfaceReportContext {
@@ -4846,9 +4850,7 @@ impl RuntimeActor {
         if research_included
             && let Err(error) = Box::pin(self.retain_selected_research_handoff()).await
         {
-            self.fail_round_preparation("research_handoff_checkpoint", error)
-                .await;
-            return;
+            return AfterMaterialization::PreparationFailed("research_handoff_checkpoint", error);
         }
         let tool_surface = surface_plan.into_snapshot(surface_revision);
         let operation_id = OperationId::new();
@@ -4856,12 +4858,10 @@ impl RuntimeActor {
             .admit_durable_autonomous_dispatch(turn_id, operation_id)
             .await
         {
-            self.fail_round_preparation("autonomous_dispatch_budget", error)
-                .await;
-            return;
+            return AfterMaterialization::PreparationFailed("autonomous_dispatch_budget", error);
         }
-        if self.stop_autonomous_admission_if_needed(true).await {
-            return;
+        if let Some(reason) = self.autonomous_admission_stop_reason(true) {
+            return AfterMaterialization::Stop(reason);
         }
         let context_ack = ContextConsumptionAck {
             turn_id,
@@ -4896,9 +4896,7 @@ impl RuntimeActor {
             }).cloned().collect(),
         };
         if let Err(error) = context_ack.validate() {
-            self.fail_round_preparation("model_dispatch_context", error)
-                .await;
-            return;
+            return AfterMaterialization::PreparationFailed("model_dispatch_context", error);
         }
         let generation = self.state.generation;
         let cancel = CancellationToken::new();
@@ -4918,7 +4916,7 @@ impl RuntimeActor {
         // share this immutable, round-local snapshot; failed trial packing
         // never becomes turn state.
         let Some(turn) = self.state.turn.as_mut() else {
-            return;
+            return AfterMaterialization::Done;
         };
         if self.services.compact_background_reads {
             let exchanges = |frame: &TurnFrame| {
@@ -5019,9 +5017,7 @@ impl RuntimeActor {
             .emit_event(RuntimeEvent::ToolSurfacePlanned { report })
             .await
         {
-            self.fail_round_preparation("tool_surface_planned_event", error)
-                .await;
-            return;
+            return AfterMaterialization::PreparationFailed("tool_surface_planned_event", error);
         }
         if let Err(error) = self
             .core
@@ -5031,9 +5027,7 @@ impl RuntimeActor {
             })
             .await
         {
-            self.fail_round_preparation("model_dispatch_evidence", error)
-                .await;
-            return;
+            return AfterMaterialization::PreparationFailed("model_dispatch_evidence", error);
         }
         if self.services.shadow_context_frame() {
             let manifest = crate::frame::compile_shadow_frame(&crate::frame::ShadowFrameInputs {
@@ -5076,16 +5070,13 @@ impl RuntimeActor {
             // The operation is already installed in the turn; without the
             // durable ModelStarted the live stream and every later event
             // lose their envelope cursor. Fence instead of sending.
-            self.fail_round_preparation("model_started_event", error)
-                .await;
-            return;
+            return AfterMaterialization::PreparationFailed("model_started_event", error);
         }
 
         if let Err(error) = self.record_prepared_input(operation_id).await {
             self.require_effect_recovery(format!("could not record prepared input: {error}"))
                 .await;
-            self.settle_aborted_turn().await;
-            return;
+            return AfterMaterialization::Abort;
         }
         // Completion proposals from this operation are evaluated against
         // exactly the final packed frame whose start event is now durable.
@@ -5152,6 +5143,7 @@ impl RuntimeActor {
             },
             op_tx,
         );
+        AfterMaterialization::Done
     }
 
     pub(super) async fn dispatch_isolated_model(

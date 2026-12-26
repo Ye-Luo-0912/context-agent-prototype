@@ -995,6 +995,40 @@ async fn preparation_budget_exhaustion_keeps_decision_debit_without_main_dispatc
         focus(&runtime).await;
         let events = run(&runtime).await;
         assert_eq!(stopped(&events), AutonomousStopReason::CumulativeBudget);
+        // The usage source can change during maintenance or at the end
+        // of materialization. Both are observed by the dispatch recheck.
+        let mut before_stop = events
+            .iter()
+            .take_while(|event| !matches!(event, RuntimeEvent::AutonomousExecutionStopped { .. }));
+        assert!(before_stop.any(|event| match event {
+            RuntimeEvent::ContextMaintained {
+                trigger: agent_contracts::ContextMaintenanceTrigger::BeforeModel,
+                ..
+            } => !after_materialization,
+            RuntimeEvent::ContextPrepared { .. } => after_materialization,
+            _ => false,
+        }));
+        let stops: Vec<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                RuntimeEvent::AutonomousExecutionStopped {
+                    turn_id,
+                    decisions_used,
+                    ..
+                } => Some((*turn_id, *decisions_used)),
+                _ => None,
+            })
+            .collect();
+        let Some(RuntimeEvent::TurnFailed {
+            class: agent_contracts::RuntimeFailureClass::RunBudget,
+            retryable: false,
+            turn_id,
+            ..
+        }) = events.last()
+        else {
+            panic!("budget refusal must settle the same turn without retry");
+        };
+        assert_eq!(stops, [(*turn_id, 1)]);
         assert!(model.requests.lock().unwrap().is_empty());
         assert!(
             !events

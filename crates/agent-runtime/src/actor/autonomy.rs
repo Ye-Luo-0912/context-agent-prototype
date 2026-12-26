@@ -1516,12 +1516,19 @@ impl RuntimeActor {
             else {
                 return false;
             };
-            self.stop_autonomous_without_answer(
-                reason,
-                format!("Autonomous execution stopped before an answer could be delivered ({reason:?}). The task remains open."),
-            ).await;
+            self.stop_autonomous_admission(reason).await;
             true
         })
+    }
+
+    /// Use the reason observed at the admission boundary. Reading the live
+    /// budget again while settling could lose a refusal or change its cause.
+    pub(super) async fn stop_autonomous_admission(&mut self, reason: AutonomousStopReason) {
+        self.stop_autonomous_without_answer(
+            reason,
+            format!("Autonomous execution stopped before an answer could be delivered ({reason:?}). The task remains open."),
+        )
+        .await;
     }
 
     /// Reserve before preparation/provider dispatch. Failed preparations and
