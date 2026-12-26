@@ -1,50 +1,26 @@
 #!/usr/bin/env python3
-"""Linux cargo-test shard coverage gate (E3, review 980bbc77).
+"""Check that both OSes run the same disjoint Cargo test shards.
 
-The ubuntu `test` matrix in .github/workflows/ci.yml selects crates with
-explicit `-p` lists. A workspace member added to Cargo.toml but not added
-to any shard would silently never run its Rust tests on Linux (a scoped
-`cargo check`/`cargo build` elsewhere in the workflow does not run tests).
-This script is the lightweight guard against that drift.
+The test matrix is a product of runners and package lists. Parse only the
+small YAML subset used here, without adding a dependency to the check job.
+Reject overrides and unrecognized selectors instead of counting packages
+that a runner may never test.
 
-Checks (exit 0 only when all pass):
-
-1. The `cargo_pkgs` lists of the ubuntu shards, parsed from the workflow's
-   `test` matrix, contain no duplicate package across shards.
-2. shard union + EXCLUDED == workspace members, where members come from
-   `cargo metadata --no-deps` (the single source of truth for membership).
-3. Every entry of EXCLUDED carries a non-empty reason.
-4. The windows `full` entry keeps an empty `cargo_pkgs` (it runs the whole
-   workspace and is not part of the Linux split).
-
-EXCLUDED is for members that genuinely must not run in a Linux shard;
-today it is empty. Silence here means "nothing is exempt", not "no check
-ran" — the script fails loudly if parsing yields no ubuntu shards at all.
-
-Run anywhere cargo works (CI runs it on ubuntu in the `check` job):
-  python3 scripts/ci_shard_consistency.py
+Run with python3 scripts/ci_shard_consistency.py.
 """
 
 import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 
-# Members that intentionally do not run in any Linux test shard, each with
-# a stated reason. Must stay accurate: an entry here is exempt from the
-# Linux cargo test coverage guarantee.
+# Any intentional exclusion from both platforms must name its reason.
 EXCLUDED: dict[str, str] = {}
-
-
-def fail(problems: list[str]) -> None:
-    for problem in problems:
-        print(f"FAIL: {problem}")
-    print("Linux test shards do not cover the workspace as expected.")
-    sys.exit(1)
 
 
 def workspace_members() -> set[str]:
@@ -55,108 +31,97 @@ def workspace_members() -> set[str]:
         capture_output=True,
         text=True,
     ).stdout
-    return {pkg["name"] for pkg in json.loads(out)["packages"]}
+    metadata = json.loads(out)
+    names = {pkg["id"]: pkg["name"] for pkg in metadata["packages"]}
+    return {names[member] for member in metadata["workspace_members"]}
 
 
-def parse_matrix_entries(text: str) -> list[dict[str, str]]:
-    """Extract the `test` job's matrix `include` entries without a YAML dep."""
-    job = re.split(r"(?m)^\s{2}test:\s*$", text)[1]
-    job = re.split(r"(?m)^\s{2}\S.*:\s*$", job, maxsplit=1)[0]
-    include = re.split(r"(?m)^\s+include:\s*$", job)[1]
+def block(lines: list[str], header: str) -> list[str]:
+    """Return the indented lines under a unique header."""
+    if lines.count(header) != 1:
+        raise ValueError(f"expected one {header.strip()} block")
+    start = lines.index(header) + 1
+    prefix = " " * (len(header) - len(header.lstrip()) + 2)
+    result = []
+    for line in lines[start:]:
+        if not line.startswith(prefix):
+            break
+        result.append(line)
+    return result
 
-    entries: list[dict[str, str]] = []
-    current: dict[str, str] | None = None
-    for raw in include.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("- "):
-            if current is not None:
-                entries.append(current)
-            current = {}
-            line = line[2:]
-        if current is None:
-            continue
-        key, sep, value = line.partition(":")
-        if sep:
-            current[key.strip()] = value.strip().strip('"')
-    if current is not None:
-        entries.append(current)
-    return entries
+
+def parse_shards(text: str) -> dict[str, list[str]]:
+    lines = [
+        line.rstrip()
+        for line in text.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    job = block(lines, "  test:")
+    if "    runs-on: ${{ matrix.os }}" not in job:
+        raise ValueError("test runner must use the OS axis")
+    if not any(
+        line.strip().startswith("run: cargo test ")
+        and "${{ matrix.shard.cargo_pkgs }}" in line
+        for line in job
+    ):
+        raise ValueError("cargo test must use the shard package list")
+    matrix = block(block(job, "    strategy:"), "      matrix:")
+    if len(matrix) < 2 or matrix[1] != "        shard:":
+        raise ValueError("expected shared os and shard axes")
+    runners = re.fullmatch(r"        os: \[([^]]+)\]", matrix[0])
+    if not runners or sorted(s.strip() for s in runners[1].split(",")) != [
+        "ubuntu-latest",
+        "windows-latest",
+    ]:
+        raise ValueError("expected one Ubuntu runner and one Windows runner")
+
+    shards = {}
+    for i in range(2, len(matrix), 2):
+        part = re.fullmatch(r"          - part: ([1-9]\d*)", matrix[i])
+        if not part or i + 1 >= len(matrix):
+            raise ValueError(f"unexpected matrix entry: {matrix[i].strip()}")
+        key = part[1]
+        if key in shards:
+            raise ValueError(f"duplicate test shard {key}")
+        args = re.fullmatch(r'            cargo_pkgs: "([^"]*)"', matrix[i + 1])
+        if not args or not re.fullmatch(r"-p [\w-]+(?: -p [\w-]+)*", args[1]):
+            raise ValueError(f"part {key} needs an explicit list of -p selectors")
+        shards[key] = args[1].split()[1::2]
+    if len(shards) < 2:
+        raise ValueError("expected at least two test shards per platform")
+    return shards
+
+
+def check_coverage(shards: dict[str, list[str]], members: set[str]) -> None:
+    counts = Counter(name for packages in shards.values() for name in packages)
+    problems = []
+    for name, reason in EXCLUDED.items():
+        if not reason.strip():
+            problems.append(f"exclusion {name} needs a reason")
+        if name in counts:
+            problems.append(f"excluded package {name} is still selected")
+    selected = set(counts) | set(EXCLUDED)
+    for label, names in [
+        ("duplicate packages", {name for name, count in counts.items() if count > 1}),
+        ("missing packages", members - selected),
+        ("unknown packages", selected - members),
+    ]:
+        if names:
+            problems.append(f"{label}: {sorted(names)}")
+    if problems:
+        raise ValueError("\n".join(problems))
 
 
 def main() -> None:
-    problems: list[str] = []
-    entries = parse_matrix_entries(CI.read_text(encoding="utf-8"))
-
-    ubuntu: dict[str, set[str]] = {}
-    windows_full_seen = False
-    for entry in entries:
-        os_name = entry.get("os", "")
-        part = entry.get("part", "")
-        pkgs = {
-            name
-            for name in re.findall(r"-p\s+(\S+)", entry.get("cargo_pkgs", ""))
-        }
-        if os_name == "ubuntu-latest":
-            if part in ubuntu:
-                problems.append(f"duplicate ubuntu shard part {part}")
-            if not pkgs:
-                problems.append(f"ubuntu part {part} selects no packages")
-            ubuntu[part] = pkgs
-        elif os_name == "windows-latest" and part == "full":
-            windows_full_seen = True
-            if pkgs:
-                problems.append(
-                    "windows full entry must keep cargo_pkgs empty "
-                    f"(found {sorted(pkgs)})"
-                )
-
-    if not ubuntu:
-        fail(["no ubuntu shards were parsed from the test matrix"])
-    if not windows_full_seen:
-        problems.append("windows full entry missing; the split model changed")
-
-    for part, pkgs in sorted(ubuntu.items()):
-        print(f"ubuntu part {part}: {len(pkgs)} packages")
-
-    overlaps = {
-        (a, b): sorted(ubuntu[a] & ubuntu[b])
-        for i, a in enumerate(ubuntu)
-        for b in sorted(ubuntu)[i + 1 :]
-    }
-    for (a, b), shared in overlaps.items():
-        if shared:
-            problems.append(f"package(s) {shared} in both part {a} and part {b}")
-
-    for name, reason in EXCLUDED.items():
-        if not reason.strip():
-            problems.append(f"EXCLUDED entry {name!r} has no stated reason")
-        elif any(name in pkgs for pkgs in ubuntu.values()):
-            problems.append(
-                f"EXCLUDED entry {name!r} also runs in a shard; an exclusion "
-                "must not contradict shard membership"
-            )
-
-    members = workspace_members()
-    union = set().union(*ubuntu.values()) | set(EXCLUDED)
-    missing = sorted(members - union)
-    unknown = sorted(union - members)
-    if missing:
-        problems.append(
-            "workspace member(s) missing from every Linux shard and not "
-            f"excluded: {missing}"
-        )
-    if unknown:
-        problems.append(f"shard/EXCLUDED name(s) not in the workspace: {unknown}")
-
-    if problems:
-        fail(problems)
-    print(
-        f"OK: {len(members)} workspace members = "
-        + " ∪ ".join(f"part {part} ({len(pkgs)})" for part, pkgs in sorted(ubuntu.items()))
-        + f" + {len(EXCLUDED)} explicit exclusion(s)"
-    )
+    try:
+        shards = parse_shards(CI.read_text(encoding="utf-8"))
+        members = workspace_members()
+        check_coverage(shards, members)
+    except ValueError as error:
+        sys.exit(f"FAIL: {error}")
+    for part, packages in sorted(shards.items()):
+        print(f"Ubuntu and Windows part {part}: {len(packages)} packages each")
+    print(f"OK: {len(members)} workspace members, {len(EXCLUDED)} explicit exclusions")
 
 
 if __name__ == "__main__":

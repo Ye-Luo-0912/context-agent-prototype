@@ -60,3 +60,16 @@ cargo test --offline --locked --workspace -j 1 --test autonomous_execution -- --
 ```
 
 以 `a98e17cc` 加上这次三个 Rust 文件的变动单独构建。沿用上面的 7,322 文件口径，清单 SHA-256 为 `cece0e2e29238482eeb7d4d11cd13f80840d3a31f1323617178ab2d9d2ad74b9`。未设置 `RUST_MIN_STACK`，关闭调试符号和增量编译。在上述四组之外加上自主执行测试，Windows 合计 146 通过、5 忽略，Ubuntu 合计 146 通过、6 忽略。两端 .NET 各 152 通过，跳过一项付费实模测试。Ubuntu 上的 73 条本地对照结果与原记录逐条一致，格式和全目标 Clippy 检查通过。此次修正未追加模型调用。
+
+## 两个平台的 Rust 工作区覆盖
+
+[预算修复版的托管验证](https://github.com/Ye-Luo-0912/context-agent-prototype/actions/runs/52011740216)使用 `7caa490f`。Ubuntu 两组分别通过 1,677 和 3,157 项，共 4,834 项通过、33 项忽略，与本地去掉栈大小覆盖的全工作区结果相同。本地用 `cargo test --offline --locked --workspace --no-fail-fast -j 2 -- --test-threads 2` 跑完 149 个测试程序和 18 组文档测试。统计只计各程序的顶层汇总，排除内部筛选子进程的重复结果。
+
+[Windows 原单组](https://github.com/Ye-Luo-0912/context-agent-prototype/actions/runs/52011740216/job/160822982400)在约 45 分钟时取消，日志时间与任务上限一致。已结束的 144 个程序共 3,537 项通过、零失败、26 项忽略，包含已修复的三个栈溢出用例。`context-simple` 尚未给出汇总，整个 Windows 任务不能算通过。
+
+[CI 矩阵](../../../.github/workflows/ci.yml)让两平台共用原有两份包清单。每个平台分别跑 8 个包和 12 个包，保留单任务 45 分钟、`-j 2` 和 `--test-threads 2`。Windows 两组继续使用指定的 Node 和 Python。第二组显式构建跨包测试所需的 `agent-process`。[覆盖检查](../../../scripts/ci_shard_consistency.py)核对两平台、分组、包选择和 Cargo 工作区成员。[回归](../../../scripts/tests/test_ci_shard_consistency.py)包含漏包、重复包、未知包、缺平台、单独排除一组和无效选择器。当前 20 个包没有豁免。
+
+```sh
+python -B scripts/ci_shard_consistency.py
+python -B -m unittest discover -s scripts/tests -p test_ci_shard_consistency.py
+```

@@ -81,12 +81,9 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: cargo check -p agent-host --all-targets
 
-      # E3 guard: the Linux test shards select crates with explicit -p lists,
-      # so a newly added workspace member could silently miss its Linux
-      # cargo test run. Compare cargo metadata's workspace members against
-      # the shard union parsed from this workflow's test matrix; anything
-      # not in a shard must be listed in the script with name and reason.
-      - name: Linux test shards cover the workspace
+      # Both platforms use the same package lists. Check the matrix and
+      # compare the union with Cargo's workspace membership before testing.
+      - name: Windows and Linux test shards cover the workspace
         if: matrix.os == 'ubuntu-latest'
         run: python3 scripts/ci_shard_consistency.py
 
@@ -174,37 +171,23 @@ jobs:
         run: python -B scripts/review_cache_trial.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --capture --holdout --work "${{ runner.temp }}/rolling-history"
 
   test:
-    name: test (${{ matrix.os }}, part ${{ matrix.part }})
+    name: test (${{ matrix.os }}, part ${{ matrix.shard.part }})
     runs-on: ${{ matrix.os }}
-    # The check job fills the shared cargo cache, including all --all-targets
-    # test artifacts, so the test jobs restore it warm and compile nothing.
+    # Reuse dependencies from check. Each shard still builds its test binaries.
     needs: check
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        # The hosted runner terminates a job at roughly 48 minutes of job wall
-        # time ("lost communication"), observed twice at 48m02s/47m59s while
-        # the whole Ubuntu suite was still in progress with zero test
-        # failures - once at full concurrency, once at -j 2. The full suite
-        # needs that much wall time, so a single test job cannot complete it:
-        # Ubuntu runs two halves sized from measured per-crate test durations
-        # in separate jobs (fresh VMs), while Windows keeps its single
-        # full-suite job. The per-binary and per-test-thread caps keep the
-        # closure audits (agent-eval m12/m13 spawn real child processes and
-        # journals) headroom on the shared runner. The 45-minute job cap is a
-        # clean-limit guard below the runner kill point: a part landing near
-        # it is a split-balance failure, not a pass.
-        include:
-          - os: ubuntu-latest
-            part: 1
+        # Windows also reached the 45-minute limit in context-simple.
+        # Run every shard on both platforms. Keep the time and thread limits
+        # for long-running tests and the agent-eval process/journal fixtures.
+        os: [ubuntu-latest, windows-latest]
+        shard:
+          - part: 1
             cargo_pkgs: "-p context-simple -p agent-tui -p agent-workspace -p tool-runtime -p agent-process -p agent-conformance -p agent-replay -p agent-host"
-          - os: ubuntu-latest
-            part: 2
+          - part: 2
             cargo_pkgs: "-p agent-runtime -p agent-eval -p agent-contracts -p agent-platform-protocol -p context-baselines -p context-contextcore -p agent-capability-process -p agent-context-service -p agent-storage -p agent-core -p provider-openai -p agent-compose"
-          - os: windows-latest
-            part: full
-            cargo_pkgs: ""
     steps:
       - uses: actions/checkout@v4
 
@@ -230,7 +213,7 @@ jobs:
           python-version: "3.12"
 
       - uses: actions/setup-node@v4
-        if: matrix.part != 1
+        if: matrix.os == 'windows-latest' || matrix.shard.part != 1
         with:
           node-version: "22"
 
@@ -259,29 +242,27 @@ jobs:
       # agent-process) must build them explicitly. The context-service
       # contract suite is owned by the agent-context-service package and uses
       # Cargo's CARGO_BIN_EXE path, so Cargo itself rebuilds the exact binary;
-      # no timestamp-based freshness workaround is needed. Part 1 (Ubuntu)
-      # contains none of these crates; agent-host is also self-sufficient
-      # there — its tests spawn only its own binary through
-      # CARGO_BIN_EXE_agent-host, which cargo test builds automatically.
+      # no timestamp-based freshness workaround is needed. Part 1 includes
+      # agent-process itself, and agent-host uses CARGO_BIN_EXE_agent-host.
       - name: Build cross-crate test fixtures
-        if: matrix.part != 1
+        if: matrix.shard.part != 1
         shell: pwsh
         run: |
           cargo build -p agent-process
 
-      # After a full Windows compile, first-start of python.exe can exceed the
+      # After a Windows compile, first-start of python.exe can exceed the
       # 5s semantic probe (Defender scanning the interpreter). agent-eval then
       # reports python_interpreter_invalid even when AGENT_PYTHON is the
       # setup-python binary. Run that same isolated probe here so cargo test
       # does not pay the cold start.
       - name: Warm the Python interpreter used by agent-eval probes
-        if: matrix.part != 1
+        if: matrix.os == 'windows-latest' || matrix.shard.part != 1
         shell: bash
         run: |
           "$AGENT_PYTHON" -I -c "import os,sys; sys.exit(3) if sys.version_info[0] != 3 else print('agent-python-v1:' + os.path.abspath(sys.executable))"
 
-      - name: cargo test (${{ matrix.part }})
-        run: cargo test -j 2 ${{ matrix.cargo_pkgs }} -- --test-threads 2
+      - name: cargo test (${{ matrix.shard.part }})
+        run: cargo test -j 2 ${{ matrix.shard.cargo_pkgs }} -- --test-threads 2
 
   dotnet:
     name: dotnet (desktop build, client tests)
