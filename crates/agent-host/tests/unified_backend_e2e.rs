@@ -85,6 +85,9 @@ fn real_daemon_binary_serves_multi_session_http_sse_and_review() {
             token_file.to_str().unwrap(),
         ])
         .env("AGENT_DEMO", "1")
+        // Exercise the host with its own worker stack defaults even when
+        // the enclosing test runner uses an increased stack size.
+        .env_remove("RUST_MIN_STACK")
         .env_remove("OPENAI_API_KEY")
         .env_remove("AGENT_BACKEND_TOKEN")
         .stdout(Stdio::piped())
@@ -245,13 +248,13 @@ fn real_daemon_binary_serves_multi_session_http_sse_and_review() {
     }
     assert!(String::from_utf8_lossy(&sse_buf).contains("event: subscribed"));
 
-    // Submit a goal and wait for TurnCompleted over SSE.
+    // Exercise a real model -> tool -> model round trip before TurnCompleted.
     let (status, submit) = http_json(
         addr,
         "POST",
         "/v1/sessions/s1/turns",
         Some(&token),
-        Some(r#"{"goal":"Summarize README.md"}"#),
+        Some(r#"{"goal":"demo: list files"}"#),
     );
     assert_eq!(status, 200, "{submit}");
 
@@ -270,6 +273,10 @@ fn real_daemon_binary_serves_multi_session_http_sse_and_review() {
         }
     }
     assert!(saw_completed, "expected TurnCompleted over SSE");
+    assert!(
+        String::from_utf8_lossy(&sse_buf).contains(r#""type":"tool_finished""#),
+        "the host must deliver the tool event before completing the turn"
+    );
     drop(sse);
 
     // Checkpoint + Review + Failures via unified backend API.

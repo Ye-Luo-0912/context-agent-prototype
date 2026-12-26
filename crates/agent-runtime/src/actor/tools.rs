@@ -187,6 +187,19 @@ pub(super) enum ToolDispatchNext {
     NoContinuation,
 }
 
+// Returned directly to the same actor. No channel, yield or new dispatch
+// authority sits between settlement and the requested continuation.
+enum AfterSettlement {
+    Done,
+    Drain,
+    Advance,
+    AdvanceThenDrain,
+    Review {
+        content: String,
+        response_state: Option<agent_contracts::ModelResponseState>,
+    },
+}
+
 impl RuntimeActor {
     async fn conditional_verification_preflight(
         &mut self,
@@ -1687,8 +1700,34 @@ impl RuntimeActor {
         }
         // GC and maintenance can resume a turn immediately on this stack.
         // Keep the much larger model/tool settlement frame off those paths.
-        self.boxed_operation_outcome(completion, settled_effect, op_tx, proof_tx)
+        // Release the settlement future before polling another tool, model
+        // decision or queued input. Boxing the future by itself still leaves
+        // its poll frame on the worker stack during a nested await.
+        let next = self
+            .boxed_operation_outcome(completion, settled_effect, op_tx, proof_tx)
             .await;
+        match next {
+            AfterSettlement::Done => return,
+            AfterSettlement::Advance => return self.advance_turn(op_tx).await,
+            AfterSettlement::AdvanceThenDrain => self.advance_turn(op_tx).await,
+            AfterSettlement::Drain => {}
+            AfterSettlement::Review {
+                content,
+                response_state,
+            } => {
+                // A review can itself request another model decision.
+                let handled = if self.autonomous_enabled() {
+                    self.review_autonomous_final(&content, response_state.as_ref(), op_tx)
+                        .await
+                } else {
+                    self.review_non_autonomous_reply_evidence(op_tx).await
+                };
+                if !handled {
+                    self.finalize_turn(content, op_tx).await;
+                }
+            }
+        }
+        self.drain_queued_user_input(op_tx).await;
     }
 
     fn boxed_operation_outcome<'a>(
@@ -1697,7 +1736,7 @@ impl RuntimeActor {
         settled_effect: Option<EffectCommitDisposition>,
         op_tx: &'a mpsc::Sender<OperationCompletion>,
         proof_tx: &'a mpsc::Sender<turn::DeferredProofRefresh>,
-    ) -> std::pin::Pin<Box<impl std::future::Future<Output = ()> + Send + 'a>> {
+    ) -> std::pin::Pin<Box<impl std::future::Future<Output = AfterSettlement> + Send + 'a>> {
         Box::pin(self.settle_operation_outcome(completion, settled_effect, op_tx, proof_tx))
     }
 
@@ -1707,7 +1746,7 @@ impl RuntimeActor {
         settled_effect: Option<EffectCommitDisposition>,
         op_tx: &mpsc::Sender<OperationCompletion>,
         proof_tx: &mpsc::Sender<turn::DeferredProofRefresh>,
-    ) {
+    ) -> AfterSettlement {
         let note_settlement_failed = completion.failed_note_settlement();
         let op_scope_id = completion.operation.scope_id;
         let context_ack = completion.context_ack;
@@ -1741,7 +1780,7 @@ impl RuntimeActor {
                     .settle_model_round_usage(completion.operation.operation_id, model_role, &usage)
                     .await
                 {
-                    return;
+                    return AfterSettlement::Done;
                 }
                 if self.is_research_operation(completion.operation.operation_id) {
                     if !self.yield_to_steering(0, op_tx).await {
@@ -1753,10 +1792,9 @@ impl RuntimeActor {
                             &usage,
                         ))
                         .await;
-                        self.advance_turn(op_tx).await;
-                        self.drain_queued_user_input(op_tx).await;
+                        return AfterSettlement::AdvanceThenDrain;
                     }
-                    return;
+                    return AfterSettlement::Done;
                 }
                 if self
                     .settle_evidence_review(
@@ -1767,10 +1805,9 @@ impl RuntimeActor {
                     .await
                 {
                     if !self.yield_to_steering(0, op_tx).await {
-                        self.advance_turn(op_tx).await;
-                        self.drain_queued_user_input(op_tx).await;
+                        return AfterSettlement::AdvanceThenDrain;
                     }
-                    return;
+                    return AfterSettlement::Done;
                 }
                 let acknowledge_restored =
                     self.services.verified_file_context && context_ack.is_some();
@@ -1799,7 +1836,7 @@ impl RuntimeActor {
                         .await;
                     self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                         .await;
-                    return;
+                    return AfterSettlement::Done;
                 }
                 if !structurally_empty {
                     if let Some(windows) = read_windows
@@ -1845,7 +1882,7 @@ impl RuntimeActor {
                     self.settle_packed_evidence_review(completion.operation.operation_id);
                 }
                 if self.yield_to_steering(tool_calls.len(), op_tx).await {
-                    return;
+                    return AfterSettlement::Done;
                 }
                 if structurally_empty {
                     let retries = self
@@ -1859,8 +1896,7 @@ impl RuntimeActor {
                             turn.structurally_empty_retries =
                                 turn.structurally_empty_retries.saturating_add(1);
                         }
-                        self.advance_turn(op_tx).await;
-                        return;
+                        return AfterSettlement::Advance;
                     }
                     let message = "provider returned a structurally empty completion (empty content, no tool calls, 0/0 usage); refusing to complete the turn".to_string();
                     let _ = self
@@ -1871,8 +1907,7 @@ impl RuntimeActor {
                         .await;
                     self.settle_failed_turn(RuntimeFailureClass::Model, false)
                         .await;
-                    self.drain_queued_user_input(op_tx).await;
-                    return;
+                    return AfterSettlement::Drain;
                 }
                 if let Some(turn) = self.state.turn.as_mut() {
                     turn.execution.settle_output_limit_recovery();
@@ -1895,8 +1930,7 @@ impl RuntimeActor {
                             .await;
                         self.settle_failed_turn(RuntimeFailureClass::Model, false)
                             .await;
-                        self.drain_queued_user_input(op_tx).await;
-                        return;
+                        return AfterSettlement::Drain;
                     }
                     Vec::new()
                 } else {
@@ -1937,8 +1971,7 @@ impl RuntimeActor {
                     } else {
                         self.finalize_turn(content, op_tx).await;
                     }
-                    self.drain_queued_user_input(op_tx).await;
-                    return;
+                    return AfterSettlement::Drain;
                 }
                 if tool_calls.len() > MAX_MODEL_TOOL_CALLS_PER_ROUND {
                     if let Some(turn) = self.state.turn.as_mut() {
@@ -1960,8 +1993,7 @@ impl RuntimeActor {
                         .await;
                     self.settle_failed_turn(RuntimeFailureClass::Model, false)
                         .await;
-                    self.drain_queued_user_input(op_tx).await;
-                    return;
+                    return AfterSettlement::Drain;
                 }
                 self.emit_input_consumed().await;
                 // The successful decision consumed the previous batch's
@@ -1972,8 +2004,7 @@ impl RuntimeActor {
                 if let Err(error) = self.reconcile_model_decision_leases(&tool_calls).await {
                     self.fail_round_preparation("tool_leases_reconciled_event", error)
                         .await;
-                    self.drain_queued_user_input(op_tx).await;
-                    return;
+                    return AfterSettlement::Drain;
                 }
                 let commentary_continuation = tool_calls.is_empty()
                     && response_state
@@ -1989,23 +2020,12 @@ impl RuntimeActor {
                         turn.turn_frame
                             .push_model_response(content, tool_calls, response_state);
                     }
-                    self.advance_turn(op_tx).await;
-                    self.drain_queued_user_input(op_tx).await;
+                    AfterSettlement::AdvanceThenDrain
                 } else if tool_calls.is_empty() {
-                    if self.autonomous_enabled() {
-                        if self
-                            .review_autonomous_final(&content, response_state.as_ref(), op_tx)
-                            .await
-                        {
-                            self.drain_queued_user_input(op_tx).await;
-                            return;
-                        }
-                    } else if self.review_non_autonomous_reply_evidence(op_tx).await {
-                        self.drain_queued_user_input(op_tx).await;
-                        return;
+                    AfterSettlement::Review {
+                        content,
+                        response_state,
                     }
-                    self.finalize_turn(content, op_tx).await;
-                    self.drain_queued_user_input(op_tx).await;
                 } else {
                     if let Some(turn) = self.state.turn.as_mut() {
                         turn.action_batch =
@@ -2017,8 +2037,7 @@ impl RuntimeActor {
                         );
                         turn.pending_tools.extend(tool_calls);
                     }
-                    self.advance_turn(op_tx).await;
-                    self.drain_queued_user_input(op_tx).await;
+                    AfterSettlement::AdvanceThenDrain
                 }
             }
             OperationOutcome::ToolOutput(output) => {
@@ -2565,7 +2584,7 @@ impl RuntimeActor {
                     }
                     self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                         .await;
-                    return;
+                    return AfterSettlement::Done;
                 }
                 self.report_frontier(frontier).await;
                 if let Some(reason) = self.state.commit_interrupt.take() {
@@ -2574,11 +2593,10 @@ impl RuntimeActor {
                     if let Err(error) = self.cancel_turn(reason, None).await {
                         self.require_effect_recovery(error.to_string()).await;
                     }
-                    self.drain_queued_user_input(op_tx).await;
-                    return;
+                    return AfterSettlement::Drain;
                 }
                 if self.yield_to_steering(0, op_tx).await {
-                    return;
+                    return AfterSettlement::Done;
                 }
                 // LONG-TASK SAFE POINT: the batch is terminally settled and
                 // nothing is in flight; accrued debt now installs the
@@ -2590,7 +2608,9 @@ impl RuntimeActor {
                 self.settle_completion_opportunity().await;
                 if let Some(summary) = self.terminal_completion_summary() {
                     self.finalize_terminal_completion(summary, op_tx).await;
-                } else if let Some(reason) = self.completion_gate_refusal() {
+                    return AfterSettlement::Drain;
+                }
+                if let Some(reason) = self.completion_gate_refusal() {
                     // The proposal exists but the acceptance gate refuses:
                     // surface it once per turn and return the decision to
                     // the model instead of committing.
@@ -2603,11 +2623,8 @@ impl RuntimeActor {
                         self.state.completion_refusal_surfaced_for = turn_id;
                         self.refuse_completion_opportunity(reason).await;
                     }
-                    self.advance_turn(op_tx).await;
-                } else {
-                    self.advance_turn(op_tx).await;
                 }
-                self.drain_queued_user_input(op_tx).await;
+                AfterSettlement::AdvanceThenDrain
             }
             OperationOutcome::Failed {
                 class,
@@ -2626,7 +2643,7 @@ impl RuntimeActor {
                             .await
                         {
                             Box::pin(self.finish_failed_research(operation_id, class, None)).await;
-                            return;
+                            return AfterSettlement::Done;
                         }
                         Box::pin(self.finish_failed_research(operation_id, class, Some(usage)))
                             .await;
@@ -2636,9 +2653,7 @@ impl RuntimeActor {
                                 "Read-only research could not produce an advisory report.".into(),
                             )
                             .await;
-                        self.advance_turn(op_tx).await;
-                        self.drain_queued_user_input(op_tx).await;
-                        return;
+                        return AfterSettlement::AdvanceThenDrain;
                     }
                     Box::pin(self.finish_failed_research(operation_id, class, None)).await;
                 }
@@ -2651,7 +2666,7 @@ impl RuntimeActor {
                         op_tx,
                     )
                     .await;
-                    return;
+                    return AfterSettlement::Done;
                 }
                 use crate::execution::ModelOutputRejection;
                 let rejected_output = if failed_research {
@@ -2706,7 +2721,7 @@ impl RuntimeActor {
                     {
                         self.fail_round_preparation("model_usage_settled_event", error)
                             .await;
-                        return;
+                        return AfterSettlement::Done;
                     }
                 }
                 let retry_transport = if !failed_research
@@ -2719,7 +2734,7 @@ impl RuntimeActor {
                         Err(error) => {
                             self.fail_round_preparation("autonomous_transport_budget", error)
                                 .await;
-                            return;
+                            return AfterSettlement::Done;
                         }
                     }
                 } else {
@@ -2731,10 +2746,9 @@ impl RuntimeActor {
                     }).await {
                         self.fail_round_preparation("model_transport_recovery",error).await;
                     } else {
-                        self.advance_turn(op_tx).await;
+                        return AfterSettlement::AdvanceThenDrain;
                     }
-                    self.drain_queued_user_input(op_tx).await;
-                    return;
+                    return AfterSettlement::Drain;
                 }
                 if let Some(rejection) = rejected_output {
                     let limit = self.decision_round_limit();
@@ -2775,10 +2789,9 @@ impl RuntimeActor {
                             self.fail_round_preparation("model_output_recovery", error)
                                 .await;
                         } else {
-                            self.advance_turn(op_tx).await;
+                            return AfterSettlement::AdvanceThenDrain;
                         }
-                        self.drain_queued_user_input(op_tx).await;
-                        return;
+                        return AfterSettlement::Drain;
                     }
                     let _ = self
                         .core
@@ -2798,7 +2811,7 @@ impl RuntimeActor {
                 } else {
                     self.settle_aborted_turn().await;
                 }
-                self.drain_queued_user_input(op_tx).await;
+                AfterSettlement::Drain
             }
             OperationOutcome::Cancelled { known_usage } => {
                 // W4 (V7): the cancellation classification, safety barrier
@@ -2843,11 +2856,11 @@ impl RuntimeActor {
                         .await;
                     let _ = self.core.emit_event(RuntimeEvent::RecoveryRequired).await;
                 }
-                self.drain_queued_user_input(op_tx).await;
+                AfterSettlement::Drain
             }
             OperationOutcome::Completed => {
                 self.state.turn = None;
-                self.drain_queued_user_input(op_tx).await;
+                AfterSettlement::Drain
             }
         }
     }

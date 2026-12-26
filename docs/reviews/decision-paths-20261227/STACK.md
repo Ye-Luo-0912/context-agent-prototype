@@ -1,0 +1,45 @@
+# 默认线程栈下的工具派发与答复复核
+
+2026-12-27。在 [三项功能的验收](REPORT.md) 之后，GitHub 的[首次主线 CI](https://github.com/Ye-Luo-0912/context-agent-prototype/actions/runs/52001633576)暴露了本地没有覆盖的运行条件。该报告中的 Rust 全工作区测试使用了 `RUST_MIN_STACK=8388608`。这里针对原提交 `be7013e3` 做额外复现，修复验证不再依赖这项覆盖。
+
+## 复现
+
+- GitHub 的 15 个任务中 11 个通过。两端 Rust 测试都在 `e1_mcp_loop` 记录了栈溢出。另一组 Ubuntu 测试在跨进程恢复时丢失连接。桌面端联调的两个症状分别是读变更日志时返回不可用，以及收不到工具结束事件。
+- 用原版 Linux 调试宿主接受 `demo: list files` 后，默认 Tokio 工作线程报栈溢出，进程以 SIGABRT 退出。仅在该子进程环境里把栈增到 8 MiB，同一提交操作成功，快照可见任务，工具结束事件已产生，变更日志可以读取。对照使用独立临时目录和本地演示模型。
+- 去掉额外栈配置后，直接嵌入 Runtime 的 `coding_revision_completion` 也在 `batch_review::change_during_derivation_withholds_values_and_identifies_affected_field` 溢出。Linux 调试回溯显示结算函数在该次轮询中占约 1.13 MB，同时嵌套了 Actor 循环、上一层结算、回合推进和工具派发。第一步只移出工具推进时，宿主联调恢复了，复核触发下一次模型决策仍会溢出。以上大小只描述该调试构建。
+
+## 改动
+
+[操作结算](../../../crates/agent-runtime/src/actor/tools.rs)返回接下来要做的工作。RuntimeActor 在前一个结算 future 释放后继续推进、复核、处理排队输入，或直接停止。先前只推进的分支仍然只推进，要求先推进再处理输入的分支保持这个顺序。没有新增队列、后台调度和强制等待。Core 的审批、提交、恢复和用量结算仍按原有顺序执行。
+
+[跨进程回归](../../../crates/agent-host/tests/unified_backend_e2e.rs)在启动子进程时移除继承的 `RUST_MIN_STACK`，让演示模型执行真实的 `fs.list`，核对事件流里先有工具完成记录，再确认回合完成。原有的检查点、复核、失败历史和两会话关闭检查继续执行。桌面端测试、托管 CI 的资源配置、宿主启动参数和线程栈大小均未改动。
+
+## 默认栈验证
+
+在临时目录用提交 `be7013e3` 的 Git 原始字节和这次改动的两个 Rust 文件重新构建。原有的共享工作树改动没有加入。沿用[上一份清单口径](REPORT.md#复现范围)，7,322 个输入文件的 SHA-256 清单摘要为 `d46a8a847a19ee88f29a3f969354b844503cb1b339ae05dddd588ef34edcdb64`。客户端和桌面项目另从同一个提交取出，测试使用 .NET SDK 10.0.301。移除了验证进程里的栈大小覆盖。Rust 为未优化构建，目标回归关闭调试符号和增量编译。
+
+| 检查 | Windows | Ubuntu |
+| --- | --- | --- |
+| MCP、代码复核、跨进程宿主和守护进程 | 89 通过，5 忽略 | 89 通过，6 忽略 |
+| .NET 桌面与客户端 | 152 通过，1 跳过 | 152 通过，1 跳过 |
+| 本轮新增的决策、导航和交接场景 | 见前一次完整验证 | 73 条重跑，逐条结果与修复前一致 |
+
+只有付费供应商的客户端联调被跳过。保留了原有的连接、工具完成、变更日志、恢复和拒绝检查。Linux 宿主在默认栈和显式 2 MiB 栈两个单独进程中均完成工具调用，随后仍能响应快照与变更查询。一次调试阶段的 WSL 构建中断，未计为通过。表中列的是有完整退出结果的复测。工作区格式和 Clippy 在 Ubuntu 验证通过。
+
+### 复核命令
+
+用当前构建生成的 `agent-host` 和同目录下的 `agent-session`。设置 `AGENT_REQUIRE_OPERATOR_TAKEOVER_TEST=1`，确保跨二进制链路实际执行。保持付费测试关闭。
+
+```sh
+unset RUST_MIN_STACK
+cargo build --offline --locked -j 1 -p agent-process
+cargo test --offline --locked --workspace --no-fail-fast -j 1 \
+  --test e1_mcp_loop --test coding_revision_completion \
+  --test host_process_variant --test unified_backend_e2e -- --test-threads 2
+cargo build --offline --locked -j 1 --workspace
+cargo fmt --all -- --check
+cargo clippy --offline --locked --workspace --all-targets -j 1 -- -D warnings
+dotnet test --no-restore --no-build clients/dotnet/Agent.Client.Tests/Agent.Client.Tests.csproj
+```
+
+桌面工程与测试程序集在运行前已经还原、编译。完整工作区结论和托管 CI 以修复提交对应的实际运行结果为准。这次改动没有重跑模型试验，也没有改变之前的得分或用量。
