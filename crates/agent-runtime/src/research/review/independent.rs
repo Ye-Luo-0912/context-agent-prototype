@@ -11,7 +11,7 @@ pub(super) fn goal(
     let mut data = json!({
         "intent":review.intent,
         "targets":review.targets,
-        "guidance":"Investigate independently. Test boundary cases. Report JSON {\"claims\":[[\"path\",1,2,\"finding\"]],\"open\":[]}. Give one finding per checked target using its exact line bounds. List gaps in open. No verdict or lesson."
+        "guidance":"Check boundary cases independently. Return JSON {\"claims\":[[\"path\",1,2,\"finding\"]],\"open\":[]}. One finding per checked target, exact path and lines. Each finding or open question must fit one line of 160 characters. No verdict."
     });
     if slots > 1 {
         let batch = coverage.last_batch(review);
@@ -38,17 +38,15 @@ impl Report {
             .and_then(|s| s.strip_suffix("\n```"))
             .unwrap_or(text);
         let r: Self = serde_json::from_value(parse_arguments_strict(raw).ok()?).ok()?;
-        if r.claims.len() > targets.len()
-            || r.open.len() > 4
-            || !r.open.iter().all(|s| findings::line(s))
-        {
+        if r.claims.len() > targets.len() || r.open.len() > 4 {
             return None;
         }
-        for (i, (path, start, end, s)) in r.claims.iter().enumerate() {
-            if !findings::line(s)
-                || !targets
-                    .iter()
-                    .any(|t| t.path == *path && t.start_line == *start && t.end_line == *end)
+        // Reject ambiguous bindings as a unit. Once the binding is unique,
+        // an overlong statement can be omitted without losing its neighbors.
+        for (i, (path, start, end, _)) in r.claims.iter().enumerate() {
+            if !targets
+                .iter()
+                .any(|t| t.path == *path && t.start_line == *start && t.end_line == *end)
                 || r.claims[..i].iter().any(|q| q.0 == *path)
             {
                 return None;
@@ -74,6 +72,7 @@ impl Targets<'_> {
                 .as_ref()
                 .and(parsed.as_ref())
                 .and_then(|v| v.claims.iter().find(|c| c.0 == r.path))
+                .filter(|c| findings::line(&c.3))
                 .map(|c| c.3.as_str());
             costs.push(quote.as_ref().map(|s| json!(s).to_string().len()));
             claims.push(claim);
@@ -86,22 +85,38 @@ impl Targets<'_> {
                 quote
             ]));
         }
+        let mut open = parsed.as_ref().map(|p| {
+            p.open
+                .iter()
+                .filter(|s| findings::line(s))
+                .collect::<Vec<_>>()
+        });
         let mut data = json!({
             "intent":self.goal.intent,
             "columns":["path","first","last","child_read","cited","observed_lines"],
             "targets":rows,
             "findings":claims,
-            "open":parsed.as_ref().map(|p| &p.open),
+            "open":open,
             "guidance":"Findings align with target rows. Verify the reasoning against quoted lines, including exceptions. Citations do not certify conclusions. Check decisive gaps yourself."
         });
         // Drop opinions before originals. Never leave a claim visible after
         // dropping its source, or report complete findings with missing data.
         loop {
-            let complete = no_failed_reads
-                && parsed.as_ref().is_some_and(|r| r.open.is_empty())
-                && claims.iter().all(Option::is_some)
-                && !claims.is_empty();
-            data["all_targets_cited"] = json!(complete);
+            let cited = !claims.is_empty() && claims.iter().all(Option::is_some);
+            data["all_targets_cited"] = json!(cited);
+            data["report_complete"] = json!(
+                cited && no_failed_reads && parsed.as_ref().is_some_and(|r| r.open.is_empty())
+            );
+            if let Some(r) = &parsed {
+                let missing = r.claims.len() - claims.iter().flatten().count();
+                let unshown = r.open.len() - open.as_ref().map_or(0, Vec::len);
+                if missing > 0 {
+                    data["omitted_findings"] = json!(missing);
+                }
+                if unshown > 0 {
+                    data["omitted_open"] = json!(unshown);
+                }
+            }
             data["all_excerpts"] = json!(costs.iter().all(Option::is_some));
             let content = data.to_string();
             if content.len() <= MAX_REVIEW_BYTES {
@@ -127,6 +142,7 @@ impl Targets<'_> {
                 continue;
             }
             if !data["open"].is_null() {
+                open = None;
                 data["open"] = Value::Null;
                 continue;
             }

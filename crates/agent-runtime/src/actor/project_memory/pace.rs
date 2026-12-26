@@ -172,9 +172,15 @@ impl RuntimeActor {
         } else if let Some(options) = options {
             data["tool"] = json!(transport.model_tool_name("fs.read"));
             if options.recovery {
-                data["guidance"] = json!(
-                    "The last tool names were unavailable. Call exactly the tool below for relevant files in one batch using these relative paths. No shell or discovery needed."
-                );
+                data["guidance"] = json!(format!(
+                    "{}Call {} once per relevant item under choose, together. Each item is a complete arguments object. Answer now if supported.",
+                    if room.actions == 1 {
+                        "Last tool round before the reply. "
+                    } else {
+                        ""
+                    },
+                    transport.model_tool_name("fs.read")
+                ));
             } else if options.search {
                 data["guidance"] = json!(
                     "Search matches only. Use this exact tool name with the relevant arguments together to inspect the files. No shell or discovery needed."

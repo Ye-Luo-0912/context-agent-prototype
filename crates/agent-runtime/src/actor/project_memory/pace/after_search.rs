@@ -127,9 +127,103 @@ pub(super) fn remaining(
     (!missing.is_empty()).then_some(missing)
 }
 
+/// The parent may check its local list alongside a source search. A real
+/// empty list says nothing about project publications. Require an exact
+/// current-task result, not a filtered lookup or a model-authored claim.
+fn empty_local_list(
+    steps: &[TurnFrameStep],
+    input: &ModelInput,
+    owner: TaskId,
+    symbol: &str,
+) -> Option<Vec<String>> {
+    let (TurnFrameStep::AssistantToolCalls { calls, .. }, results) = steps.split_first()? else {
+        return None;
+    };
+    if !(1..=2).contains(&calls.len())
+        || results.len() != calls.len()
+        || !calls.iter().any(|c| c.name == "task.notes")
+    {
+        return None;
+    }
+    let mut listed = false;
+    let mut paths = Vec::new();
+    let mut ids = BTreeSet::new();
+    for call in calls {
+        if call.id.is_empty() || !ids.insert(&call.id) {
+            return None;
+        }
+        let mut paired = results.iter().filter(
+            |s| matches!(s,TurnFrameStep::ToolResult{output,..} if output.call_id==call.id),
+        );
+        let step = paired.next()?;
+        if paired.next().is_some() {
+            return None;
+        }
+        if call.name == "search.grep" && call.arguments["pattern"] == symbol {
+            let (output, facts) = sources::visible_search_result(steps, call, step, input)?;
+            let observed = sources::searched(output, facts, &call.arguments)?;
+            let found = sources::matches(
+                observed,
+                &output.model_content,
+                output.metadata["returned"].as_u64()?,
+            )?;
+            if found.len() <= sources::MAX_OPTIONS {
+                paths = found.into_iter().map(str::to_owned).collect();
+            }
+            continue;
+        }
+        // A listing is a transient projection. It must never become a new
+        // note or a claim that the shared catalog is empty.
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            disposition: ToolResultDisposition::TransientNoPersist,
+            ..
+        } = step
+        else {
+            return None;
+        };
+        let native = output.native_execution_facts()?;
+        let mut visible = input.turn_frame.steps.iter().filter_map(|s| match s {
+            TurnFrameStep::ToolResult { output: sent, .. } if sent.call_id == call.id => Some(sent),
+            _ => None,
+        });
+        let sent = visible.next()?;
+        if listed
+            || call.name != "task.notes"
+            || output.tool_name != call.name
+            || !output.ok
+            || output.artifact_ref.is_some()
+            || !matches!(
+                agent_contracts::TaskNoteRequest::from_tool_arguments(&call.arguments),
+                Ok(agent_contracts::TaskNoteRequest::List {
+                    id: None,
+                    revision: None
+                })
+            )
+            || output.metadata["count"] != 0
+            || output.metadata["task_id"] != json!(owner)
+            || [facts.as_ref(), &native].iter().any(|f| {
+                f.approval_refusal().is_some()
+                    || f.failure_diagnosis().is_some()
+                    || f.may_mutate_workspace() != Some(false)
+                    || !f.note_dependencies().is_empty()
+            })
+            || visible.next().is_some()
+            || sent.tool_name != call.name
+            || !sent.ok
+            || sent.model_content != output.model_content
+        {
+            return None;
+        }
+        listed = true;
+    }
+    listed.then_some(paths)
+}
+
 impl RuntimeActor {
-    /// Offer a previously seen guide again only at a new decision point:
-    /// the first literal symbol search returned more files than one batch.
+    /// Revisit a previously seen guide when the first source search was
+    /// ambiguous, or a local note listing could be mistaken for its absence.
     pub(in crate::actor::project_memory) async fn guide_after_search(
         &self,
         turn: &ActiveTurn,
@@ -137,19 +231,10 @@ impl RuntimeActor {
         owner: TaskId,
     ) -> Option<ModelMessage> {
         let start = turn.project_recall.lesson_start;
-        let [
-            TurnFrameStep::AssistantToolCalls { calls, .. },
-            TurnFrameStep::ToolResult { .. },
-        ] = turn.turn_frame.steps.get(start..)?
-        else {
-            return None;
-        };
-        let [q] = calls.as_slice() else { return None };
-        if q.name != "search.grep"
-            || q.arguments["literal"] != true
-            || q.arguments["pattern"] != guide::subject(&turn.turn_frame.user_message)?
-            || q.arguments.as_object()?.len() != 2
-            || !self.inspection_context(true)
+        let key = turn.initial_guide(owner)?;
+        let steps = turn.turn_frame.steps.get(start..)?;
+        let symbol = guide::subject(&turn.turn_frame.user_message)?;
+        if !self.inspection_task()
             || !input
                 .tool_schemas
                 .iter()
@@ -161,7 +246,6 @@ impl RuntimeActor {
         {
             return None;
         }
-        let key = turn.initial_guide(owner)?;
         if matches!(
             turn.execution.task_notes.guide_preferences.get(owner, key),
             Some(GuideVerdict::Defer | GuideVerdict::Retire)
@@ -177,6 +261,51 @@ impl RuntimeActor {
             self.services.model_transport().cumulative_budget_feedback(),
         )?;
         if budget.actions < 2 {
+            return None;
+        }
+        if let Some(paths) = empty_local_list(steps, input, owner, symbol) {
+            if !guide::management::still_published(&self.services, key).await {
+                return None;
+            }
+            let transport = self.services.model_transport();
+            let tool = transport.model_tool_name(PROJECT_MEMORY_TOOL);
+            let mut data = json!({
+                "basis":"empty_task_list",
+                "lookup_tool":tool,
+                "lookup":{"op":"search","query":key.memory_id,"limit":1},
+                "guidance":format!("Only the task-local list was empty. To inspect the earlier project guide use {tool} with lookup. Recheck current sources.")
+            });
+            if !paths.is_empty() {
+                let mut extra = data.clone();
+                extra["read_tool"] = json!(transport.model_tool_name("fs.read"));
+                extra["matches"] =
+                    json!(paths.iter().map(|p| json!({"path":p})).collect::<Vec<_>>());
+                if extra.to_string().len() <= 768 {
+                    data = extra;
+                }
+            }
+            let content = data.to_string();
+            if content.len() > 768 {
+                return None;
+            }
+            let mut msg = ModelMessage::user(content);
+            msg.name = Some("guide_choice".into());
+            return Some(msg);
+        }
+        let [
+            TurnFrameStep::AssistantToolCalls { calls, .. },
+            TurnFrameStep::ToolResult { .. },
+        ] = steps
+        else {
+            return None;
+        };
+        let [q] = calls.as_slice() else { return None };
+        if q.name != "search.grep"
+            || q.arguments["literal"] != true
+            || q.arguments["pattern"] != symbol
+            || q.arguments.as_object()?.len() != 2
+            || !self.inspection_context(true)
+        {
             return None;
         }
         let result = search(turn, input, 2)?;

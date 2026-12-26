@@ -683,18 +683,18 @@ impl RuntimeActor {
         let values = calculation::inputs(question);
         let mut advice = Advice::default();
         if self.services.deliberate_guides()
+            && let Some((card, keys)) = super::guide::management::listing(turn, owner, input)
+        {
+            advice.review = Some(card);
+            advice.resets = keys;
+            return Some(advice);
+        }
+        if self.services.deliberate_guides()
             && values.is_none()
             && !turn.autonomous_review_pending
             && let Some(hint) = Box::pin(self.guide_after_search(turn, input, owner)).await
         {
             advice.review = Some(hint);
-            return Some(advice);
-        }
-        if self.services.deliberate_guides()
-            && let Some((card, keys)) = super::guide::management::listing(turn, owner, input)
-        {
-            advice.review = Some(card);
-            advice.resets = keys;
             return Some(advice);
         }
         if self.services.deliberate_guides()

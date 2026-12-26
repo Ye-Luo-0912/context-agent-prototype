@@ -152,20 +152,29 @@ pub(super) fn visible_result<'a>(
     steps: &'a [TurnFrameStep],
     input: &ModelInput,
 ) -> Option<(&'a ToolCall, &'a ToolOutput, &'a ToolExecutionFacts)> {
-    let [
-        ..,
-        TurnFrameStep::AssistantToolCalls { calls, .. },
-        TurnFrameStep::ToolResult {
-            output,
-            facts: Some(facts),
-            disposition: ToolResultDisposition::PersistObservation,
-            ..
-        },
-    ] = steps
-    else {
+    let [.., TurnFrameStep::AssistantToolCalls { calls, .. }, result] = steps else {
         return None;
     };
     let [call] = calls.as_slice() else {
+        return None;
+    };
+    let (output, facts) = visible_search_result(all, call, result, input)?;
+    Some((call, output, facts))
+}
+
+pub(super) fn visible_search_result<'a>(
+    all: &[TurnFrameStep],
+    call: &ToolCall,
+    result: &'a TurnFrameStep,
+    input: &ModelInput,
+) -> Option<(&'a ToolOutput, &'a ToolExecutionFacts)> {
+    let TurnFrameStep::ToolResult {
+        output,
+        facts: Some(facts),
+        disposition: ToolResultDisposition::PersistObservation,
+        ..
+    } = result
+    else {
         return None;
     };
     if call.id.is_empty()
@@ -199,7 +208,7 @@ pub(super) fn visible_result<'a>(
     {
         return None;
     }
-    Some((call, output, facts))
+    Some((output, facts))
 }
 
 pub(super) fn choices(

@@ -367,6 +367,17 @@ pub(super) async fn head(
     })
 }
 
+/// Check only the public identity, not the currency of its sources.
+pub(in crate::actor::project_memory) async fn still_published(
+    services: &RuntimeServices,
+    key: Key,
+) -> bool {
+    let until = Instant::now() + std::time::Duration::from_millis(35);
+    head(services, key.memory_id, key.revision, until)
+        .await
+        .is_ok_and(|h| h.key == key)
+}
+
 /// Match the exact current head, not a similar symbol or a file which
 /// happened to be scanned. No text or line numbers leave the catalog here.
 pub(in crate::actor::project_memory) async fn guide_in_search(

@@ -426,7 +426,8 @@ async def peer(binary, root, before=False):
     )
     uncertain = await case("open", independent(), dict(clean, open=["Other handlers were not checked."]))
     check(
-        not t.one(uncertain, "research_check")["all_targets_cited"]
+        t.one(uncertain, "research_check")["all_targets_cited"]
+        and not t.one(uncertain, "research_check")["report_complete"]
         and t.one(uncertain, "research_check")["open"],
         "open question lost",
     )

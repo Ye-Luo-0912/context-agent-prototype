@@ -560,8 +560,7 @@ mod tests {
         assert!(card.includes_claims);
         assert_eq!(card.quoted, goal.targets);
         let complete = |msg: ReviewCard| {
-            serde_json::from_str::<Value>(&msg.message.content).unwrap()["all_targets_cited"]
-                == true
+            serde_json::from_str::<Value>(&msg.message.content).unwrap()["report_complete"] == true
         };
         assert!(complete(card));
         assert!(!complete(entry.independent(Some(&claim), false).unwrap()));

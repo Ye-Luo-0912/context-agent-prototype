@@ -217,7 +217,7 @@ impl RuntimeActor {
                 .is_some_and(last_settled_slot)
     }
 
-    pub(super) fn inspection_context(&self, allow_start: bool) -> bool {
+    pub(super) fn inspection_task(&self) -> bool {
         if !self.services.deliberate_guides()
             || !self.autonomous_enabled()
             || self.state.recovery_required
@@ -241,17 +241,22 @@ impl RuntimeActor {
             })
             && turn.project_recall.directive_revision == Some(turn.execution.directive_revision)
             && turn.execution.unresolved_failed_command_count() == 0
-            && turn
-                .turn_frame
-                .steps
-                .get(turn.project_recall.lesson_start..)
-                .is_some_and(|steps| {
-                    allow_start && steps.is_empty()
-                        || only_inspection(
-                            steps,
-                            allow_start && turn.research.parent_targets().is_some(),
-                        )
-                })
+    }
+
+    pub(super) fn inspection_context(&self, allow_start: bool) -> bool {
+        self.inspection_task()
+            && self.state.turn.as_ref().is_some_and(|turn| {
+                turn.turn_frame
+                    .steps
+                    .get(turn.project_recall.lesson_start..)
+                    .is_some_and(|steps| {
+                        allow_start && steps.is_empty()
+                            || only_inspection(
+                                steps,
+                                allow_start && turn.research.parent_targets().is_some(),
+                            )
+                    })
+            })
     }
     fn startup_entry(&self) -> Option<Entry<'_>> {
         if !self.services.deliberate_guides() || self.state.recovery_required {
