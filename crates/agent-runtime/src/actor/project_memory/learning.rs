@@ -116,7 +116,7 @@ impl Candidate {
                 });
                 if self.corrected {
                     body["correction"] = json!(
-                        "No guide was saved. Assessment rates an existing guide. For this fresh candidate use the new retain arguments alone."
+                        "Nothing was saved. Copy the new retain object including op, id and candidate as your entire arguments. Call alone or skip. Assessment rates an existing guide."
                     );
                 }
                 if specs
@@ -227,9 +227,9 @@ impl Advice {
 }
 
 impl ActiveTurn {
-    // An assessment of the just-offered *new* guide cannot record a
-    // preference. Only an unambiguous rejected useful vote is a reason to
-    // offer fresh arguments once. A defer, retirement or skip stays final.
+    // Rebuild once after a rejected useful vote or a side-effect-free
+    // retain missing its id. Never reuse a rejected draft or reinterpret
+    // an explicit defer, retirement or skip.
     fn misdirected_renewal(&self, input: &ModelInput) -> Option<(&Candidate, usize)> {
         let slot = self.project_recall.staged.as_ref()?;
         let old = slot.candidate.as_ref()?;
@@ -243,7 +243,7 @@ impl ActiveTurn {
         }
         let [
             TurnFrameStep::AssistantToolCalls { calls, .. },
-            TurnFrameStep::ToolResult { output, .. },
+            result @ TurnFrameStep::ToolResult { output, .. },
         ] = self.turn_frame.steps.get(at..)?
         else {
             return None;
@@ -259,18 +259,38 @@ impl ActiveTurn {
         else {
             return None;
         };
+        let [projected] = sent.as_slice() else {
+            return None;
+        };
         if call.name != "task.notes"
             || call.id.is_empty()
-            || calls != sent
+            || call.name != projected.name
+            || projected.id != call.id
             || output.ok
             || output.call_id != call.id
             || output.tool_name != call.name
-            || output.metadata["refused"] != "task_note_binding"
             || shown.ok
             || shown.call_id != call.id
             || shown.tool_name != call.name
             || shown.model_content != output.model_content
         {
+            return None;
+        }
+        if call.arguments["op"] == "retain" {
+            let args = call.arguments.as_object()?;
+            if call.arguments["candidate"] == old.token
+                && args
+                    .keys()
+                    .all(|k| matches!(k.as_str(), "op" | "candidate" | "reply"))
+                && args.get("reply").is_none_or(Value::is_string)
+                && projected.arguments == json!({"op":"retain","candidate":old.token})
+                && super::refusals::invalid_note_arguments(result, call)
+            {
+                return Some((old, at));
+            }
+            return None;
+        }
+        if output.metadata["refused"] != "task_note_binding" || sent != calls {
             return None;
         }
         let TaskNoteRequest::AssessGuide {

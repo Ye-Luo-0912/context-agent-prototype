@@ -70,12 +70,21 @@ async def exercise(binary, root, before):
         assert_blind(lab.packets)
         check("UNBOUND_EXPLANATION" not in json.dumps(lab.packets), "unbound claim escaped")
         notice = t.one(r, "research_check")
-        check(not notice["targets"] and notice["selection"] == "unconfirmed" and not notice["report_complete"]
+        valid_sibling = {"overlong": 1, "missing": 0, "unread": 0}.get(case)
+        if valid_sibling is None:
+            check(not notice["targets"], "credited ambiguous selection")
+        else:
+            (target,) = notice["targets"]
+            path = t.PATHS[valid_sibling]
+            check(target == [path, 4, 5, "read", False, "\n".join(t.FILES[path].splitlines()[3:5])]
+                  and notice["findings"] == [None], "missing or mislabeled verified sibling")
+        check(notice["selection"] == "unconfirmed" and not notice["report_complete"]
               and not notice["all_targets_cited"] and not notice["all_excerpts"], "credited " + case)
         check(not any(t.cards(r, name) for name in ("research_differences", "research_reconsider",
                                                     "research_comparison")), "unconfirmed comparison")
 
-    for case, prior in [("bare", None), ("tentative", PRIOR), ("reverse", PRIOR)]:
+    for case, prior in [("bare", None), ("tentative", PRIOR), ("reverse", PRIOR),
+                        ("no-open", PRIOR), ("single-wrapper", PRIOR)]:
         # Use actual suggestions when present. Do not rely on parent pages.
         siblings = []
 
@@ -87,6 +96,10 @@ async def exercise(binary, root, before):
             return goal["read_tool"], calls[0]
 
         packet = claims()
+        if case == "no-open":
+            packet.pop("open")
+        if case == "single-wrapper":
+            packet = {"format": packet}
         if case == "reverse":
             packet["claims"].reverse()
             packet["answers"] = {"alert": ["cobalt", [1]], "timeout": [47, [2]]}
@@ -103,8 +116,10 @@ async def exercise(binary, root, before):
         check(not r["writes"] and not r["approvals"] and not r["direct_reads"] and r["reviews"] == 1
               and r["parent"] == 3 and r["child"] == 2, "extra action")
         card = t.one(r, "research_check")
-        check(card["selection"] == "child" and card["report_complete"] and card["all_excerpts"]
+        check(card["selection"] == "child" and card["report_complete"] == (case != "no-open") and card["all_excerpts"]
               and json.loads(r["answer"]) == t.EXPECTED, "missing observations")
+        if case == "no-open":
+            check(card["open"] is None and card["open_status"] == "not_reported", "inferred no open issues")
         if prior:
             (change,) = t.one(r, "research_differences")["disagreements"]
             wanted = [1] if case == "reverse" else [2]

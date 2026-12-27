@@ -71,18 +71,6 @@ fn named(name: &str, content: String) -> ModelMessage {
     msg
 }
 
-pub(super) fn unresolved_selection() -> ReviewCard {
-    ReviewCard {
-        message:named("research_check",json!({
-            "intent":"independent","selection":"unconfirmed",
-            "targets":[],"findings":[],"open":null,"report_complete":false,
-            "all_targets_cited":false,"all_excerpts":false,
-            "guidance":"The child did not bind a unique short excerpt to every file. Use coverage to recheck the originals or disclose this gap."
-        }).to_string()),
-        quoted:Vec::new(), includes_claims:false, answers:None,
-    }
-}
-
 /// A pricing probe only. The actual optional card is separately priced
 /// against the packed parent and its transport before it can be included.
 pub(crate) fn reserve(g: &ResearchReview) -> ModelMessage {

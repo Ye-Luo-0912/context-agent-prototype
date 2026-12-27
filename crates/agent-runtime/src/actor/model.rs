@@ -2035,7 +2035,7 @@ impl RuntimeActor {
             }
             if self.services.deliberate_guides() {
                 properties["candidate"]["description"] = serde_json::json!(
-                    "Call alone. For lesson_candidate use retain with a new id. Only assess an existing guide with its assessment token."
+                    "Call alone. retain requires BOTH id and candidate from lesson_candidate.retain. Only assess an existing guide with its assessment token."
                 );
                 if self.guide_reply_surface() {
                     properties["reply"] = serde_json::json!({

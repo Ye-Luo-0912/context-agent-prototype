@@ -37,16 +37,30 @@ fn invalid_read_path(step: &TurnFrameStep, call: &ToolCall) -> bool {
 }
 
 fn invalid_read_only_request(step: &TurnFrameStep, call: &ToolCall) -> bool {
+    invalid_arguments(step, call, ToolResultDisposition::PersistObservation)
+}
+
+pub(super) fn invalid_note_arguments(step: &TurnFrameStep, call: &ToolCall) -> bool {
+    call.name == "task.notes"
+        && invalid_arguments(step, call, ToolResultDisposition::TransientNoPersist)
+}
+
+fn invalid_arguments(
+    step: &TurnFrameStep,
+    call: &ToolCall,
+    expected: ToolResultDisposition,
+) -> bool {
     let TurnFrameStep::ToolResult {
         output,
         facts: Some(facts),
-        disposition: ToolResultDisposition::PersistObservation,
+        disposition,
         ..
     } = step
     else {
         return false;
     };
-    if call.id.is_empty()
+    if *disposition != expected
+        || call.id.is_empty()
         || call.id != output.call_id
         || call.name != output.tool_name
         || output.ok

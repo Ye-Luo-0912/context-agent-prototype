@@ -8,6 +8,7 @@ from guide_outcome_cases import Example, SCHEMA, design
 
 LIMIT = 56
 FOLLOWUP_LIMIT = 20
+CORRECTION_LIMIT = 15
 
 
 @dataclass(frozen=True)
@@ -141,22 +142,45 @@ def followup():
     return matrix
 
 
-def plan(binary, base, second=False):
+def correction_cases():
+    q = Pickup("MyrtleInterval", 41, 6, "frost", 7, True)
+    peer = Pickup("BirchCycle", 52, 8, "pine", 10)
+    group = [("project_memory", dict(op="search", query=q.symbol))]
+    group.extend(("fs_read", dict(path=p)) for p in q.paths)
+    rows = []
+    for name, item, kind, budget, setup, prompt in [
+        ("missing-id", q, "maintain", 5, [group, "omit-id"],
+         "Keep a corrected task-local location guide for this code. Save pointers only. "),
+        ("consult-fresh", q, "reuse", 4, [], "Please consult the project guide before checking the sources. "),
+        ("review-fresh", peer, "ask", 6, [], "Also get an independent read-only check from another agent "
+         "using pickup/limits.py and pickup/route.py. Reconcile any different results. "),
+    ]:
+        slot = item.index + int(kind == "reuse")
+        rows.append((item, dict(name=name, kind=kind, project=item.files(), judge=item.expected(slot),
+                                version="new", max_forwards=budget, setup=setup, uses_child=kind == "ask",
+                                conditional_on="missing-id" if kind == "reuse" else None, adaptive=True,
+                                prompt=prompt + item.question(slot) + " Do not publish or change files." + SCHEMA)))
+    check(sum(s["max_forwards"] for _, s in rows) == CORRECTION_LIMIT, "correction limit")
+    return rows
+
+
+def plan(binary, base, second=False, correction=False):
     recipe = design(binary, base)
-    recipe.update(maximum=FOLLOWUP_LIMIT if second else LIMIT, cases=[
+    group = correction_cases() if correction else followup() if second else cases()
+    recipe.update(maximum=sum(s["max_forwards"] for _, s in group), cases=[
         dict(s, before=q.files(old=True) if s["kind"] in ("maintain", "optional") else None)
-        for q, s in (followup() if second else cases())
+        for q, s in group
     ])
-    recipe["policy"].append(
-        "Only the prescribed initial steps are simulated. After-correction includes a rejected useful vote. "
-        "Record selection opportunities, child dispatch and actual delivery independently."
-    )
+    recipe["policy"].append("Label setup including any rejected vote or missing id. The next decision is measured "
+                            "without correction or hints from the operator. Record dispatch and delivery separately.")
     return recipe
 
 
-def setup_step(req):
+def setup_step(req, action):
     (card,) = [json.loads(m["content"]) for m in req["messages"] if m.get("name") == "lesson_candidate"]
     check(card["source"] == "renewed_guide" and not card.get("correction"), "invalid setup opportunity")
+    if action == "omit-id":
+        return [("task_notes", dict(op="retain", candidate=card["candidate"]))]
     return [("task_notes", dict(op="assess_guide", candidate=card["candidate"], verdict="useful"))]
 
 
@@ -189,7 +213,7 @@ def ready(req, q, spec, rows):
         check(now["child"] and now["select_lines"], "no child selection")
     if spec["setup"] and spec["kind"] in ("maintain", "optional"):
         check(now["offer"] == "renewed_guide" and set(now["numbered_targets"]) == set(q.paths)
-              and now["correction"] == ("assess-renewal" in spec["setup"]), "missing decision point")
+              and now["correction"] == any(isinstance(v, str) for v in spec["setup"]), "missing decision point")
         if now["correction"]:
             calls = [c for m in req["messages"] for c in m.get("tool_calls", []) if c["function"]["name"] == "task_notes"]
             fresh = setup_token(req)
@@ -218,6 +242,10 @@ def local(q, spec, req, pos, fallback):
 
 def verify(log):
     rows = {r["name"]: r for r in log["cases"]}
+    if "missing-id" in rows:
+        check(rows["missing-id"]["approved"] and rows["consult-fresh"]["routes"] == ["guide"]
+              and any(s["report_only"] for s in rows["review-fresh"]["requests"]), "correction rehearsal")
+        return
     if "together" in rows:
         check(not log["skipped"] and rows["together"]["approved"] and rows["consult"]["routes"] == ["guide"],
               "missing conditional handoff")

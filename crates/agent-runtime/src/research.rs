@@ -776,7 +776,13 @@ impl ResearchCoverage {
             if independent {
                 let chosen = goal.as_ref().is_some_and(|g| g.child_selects_targets());
                 if chosen && resolved.is_none() {
-                    return Ok((progress, None, Some(review::unresolved_selection())));
+                    return Ok((
+                        progress,
+                        None,
+                        detail
+                            .as_ref()
+                            .map(|report| coverage.incomplete_selection(report, &checked)),
+                    ));
                 }
                 let report = match &detail {
                     Some(ResearchReport::Final(s)) if s.len() <= MAX_REPORT_BYTES => {

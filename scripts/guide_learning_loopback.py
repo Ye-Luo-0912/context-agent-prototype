@@ -192,6 +192,30 @@ async def together(exe, root, before=False):
             check(old["candidate"] != new["candidate"] and new.get("correction") and saved["writes"] == 1
                   and not saved["approvals"] and saved["tools"][-2:] == [["task.notes", False], ["task.notes", True]],
                   "missing correction after a refused vote")
+            for mode in ("id-only", "with-draft", "no-retry", "unknown", "unrelated-extra"):
+                def missing_id(notes):
+                    card = notes["lesson_candidate"]
+                    token = card["candidate"]
+                    if mode == "unknown":
+                        token = t.retain(wrong=True)(notes)[1]["candidate"]
+                    args = dict(op="retain", candidate=token)
+                    if mode == "with-draft":
+                        args["reply"] = "DROPPED_SUBMISSION"
+                    elif mode == "unrelated-extra":
+                        args["evidence_paths"] = t.PATHS[:2]
+                    return "task_notes", args
+
+                valid = mode not in ("unknown", "unrelated-extra")
+                again = [missing_id if mode == "no-retry" else choose] if valid else []
+                r = await lab.run(mode, [t.SEARCH, missing_id, *again], additional={0: mixed[1:]}, channel=ch,
+                                  answer=lambda: t.current_answer(lab.latest))
+                offered = t.cards(r, "lesson_candidate")
+                check(len(offered) == 1 + int(valid) and r["writes"] == int(valid and mode != "no-retry")
+                      and r["reviews"] == 1 and not r["approvals"] and "DROPPED_SUBMISSION" not in json.dumps(lab.packets),
+                      "inappropriate retry or draft: " + mode)
+                if valid:
+                    check(offered[1].get("correction") and offered[0]["candidate"] != offered[1]["candidate"],
+                          "correction did not retire prior action")
     return {k: dict(counts(v), sources=v["renewals"]) for k, v in lab.rows.items()}
 
 

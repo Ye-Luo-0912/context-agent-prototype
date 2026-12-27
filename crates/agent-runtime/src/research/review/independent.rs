@@ -118,26 +118,39 @@ pub(super) fn goal(
 struct Report {
     claims: Vec<(String, u32, u32, String)>,
     open: Vec<String>,
+    #[serde(skip)]
+    missing_open: bool,
     #[serde(default)]
     answers: Option<Value>,
 }
 
 impl Report {
-    fn decode(text: &str) -> Option<Self> {
+    fn decode(text: &str, chosen: bool) -> Option<Self> {
         let text = text.trim();
         let raw = text
             .strip_prefix("```json\n")
             .and_then(|s| s.strip_suffix("\n```"))
             .unwrap_or(text);
-        let r: Self = serde_json::from_value(parse_arguments_strict(raw).ok()?).ok()?;
+        let mut record = parse_arguments_strict(raw).ok()?;
+        // Only the exact single template wrapper is harmless. Unknown
+        // fields, nested wrappers and duplicate keys still fail closed.
+        if chosen && record.as_object()?.len() == 1 && record.get("format").is_some() {
+            record = record.as_object_mut()?.remove("format")?;
+        }
+        let missing_open = chosen && !record.as_object()?.contains_key("open");
+        if missing_open {
+            record["open"] = json!([]);
+        }
+        let mut r: Self = serde_json::from_value(record).ok()?;
+        r.missing_open = missing_open;
         if r.claims.len() > 4 || r.open.len() > 4 {
             return None;
         }
         Some(r)
     }
 
-    fn parse(text: &str, targets: &[GuideRange]) -> Option<Self> {
-        let r = Self::decode(text)?;
+    fn parse(text: &str, targets: &[GuideRange], chosen: bool) -> Option<Self> {
+        let r = Self::decode(text, chosen)?;
         // Reject ambiguous full bindings and any scope expansion. A short
         // sub-range is uncredited, even when repeated. It cannot replace
         // or disqualify a separate, exact citation of the target.
@@ -171,38 +184,85 @@ impl ResearchCoverage {
         if !review.child_selects_targets() {
             return Some(std::borrow::Cow::Borrowed(review));
         }
+        let selected = self.child_ranges(report)?;
+        (selected.targets.len() == self.allowed_paths.len())
+            .then_some(std::borrow::Cow::Owned(selected))
+    }
+
+    /// Keep only full ranges actually read. Even a malformed sibling
+    /// cannot be silently trimmed. Any ambiguity about file identity
+    /// disqualifies the entire mapping.
+    fn child_ranges(&self, report: &ResearchReport) -> Option<ResearchReview> {
         let ResearchReport::Final(text) = report else {
             return None;
         };
         if text.len() > MAX_REPORT_BYTES || !(1..=4).contains(&self.allowed_paths.len()) {
             return None;
         }
-        let raw = Report::decode(text)?;
-        if raw.claims.len() != self.allowed_paths.len() {
-            return None;
-        }
+        let raw = Report::decode(text, true)?;
         let mut targets = Vec::<GuideRange>::new();
+        let mut seen = BTreeSet::new();
         for (path, start_line, end_line, _) in raw.claims {
+            if !self.allowed_paths.contains(&path) || !seen.insert(path.clone()) {
+                return None;
+            }
             let r = GuideRange {
                 path,
                 start_line,
                 end_line,
             };
-            if !r.valid()
-                || r.end_line - r.start_line > 2
-                || !self.allowed_paths.contains(&r.path)
-                || targets.iter().any(|old| old.path == r.path)
-                || !self.covers_target(&r)
-            {
-                return None;
+            if r.valid() && r.end_line - r.start_line <= 2 && self.covers_target(&r) {
+                targets.push(r);
             }
-            targets.push(r);
         }
-        Some(std::borrow::Cow::Owned(ResearchReview {
+        Some(ResearchReview {
             intent: ResearchIntent::Independent,
             targets,
             hypothesis: None,
-        }))
+        })
+    }
+
+    /// When child targets are incomplete we may still quote verified
+    /// originals. Do not renumber claims into a smaller, comparable set.
+    pub(in crate::research) fn incomplete_selection(
+        &self,
+        report: &ResearchReport,
+        checked: &BTreeMap<String, String>,
+    ) -> ReviewCard {
+        let mut data = json!({
+            "intent":"independent","selection":"unconfirmed",
+            "columns":["path","first","last","child_read","cited","observed_lines"],
+            "targets":[],"findings":[],"open":null,"report_complete":false,
+            "all_targets_cited":false,"all_excerpts":false,
+            "guidance":"Incomplete child citations. Only verified source excerpts are shown. Check missing files or disclose the gap."
+        });
+        let mut quoted = Vec::new();
+        if let Some(partial) = self.child_ranges(report) {
+            let checked = self.checked_targets(&partial, checked);
+            for (target, (state, text)) in partial.targets.iter().zip(checked.entries) {
+                let Some(text) = text else { continue };
+                let mut next = data.clone();
+                next["targets"].as_array_mut().unwrap().push(json!([
+                    target.path,
+                    target.start_line,
+                    target.end_line,
+                    state,
+                    false,
+                    text
+                ]));
+                next["findings"].as_array_mut().unwrap().push(Value::Null);
+                if next.to_string().len() <= MAX_REVIEW_BYTES {
+                    data = next;
+                    quoted.push(target.clone());
+                }
+            }
+        }
+        ReviewCard {
+            message: named("research_check", data.to_string()),
+            quoted,
+            includes_claims: false,
+            answers: None,
+        }
     }
 }
 
@@ -223,7 +283,7 @@ impl Targets<'_> {
         chosen: bool,
     ) -> Option<ReviewCard> {
         let goals = &self.goal.targets;
-        let parsed = text.and_then(|s| Report::parse(s, goals));
+        let parsed = text.and_then(|s| Report::parse(s, goals, chosen));
         let mut rows = Vec::new();
         let mut costs = Vec::new();
         let mut claims = Vec::new();
@@ -249,7 +309,7 @@ impl Targets<'_> {
                 quote
             ]));
         }
-        let mut open = parsed.as_ref().map(|p| {
+        let mut open = parsed.as_ref().filter(|p| !p.missing_open).map(|p| {
             p.open
                 .iter()
                 .filter(|s| findings::line(s))
@@ -265,6 +325,9 @@ impl Targets<'_> {
         });
         if chosen {
             data["selection"] = json!("child");
+            if parsed.as_ref().is_some_and(|r| r.missing_open) {
+                data["open_status"] = json!("not_reported");
+            }
         }
         // Drop opinions before originals. Never leave a claim visible after
         // dropping its source, or report complete findings with missing data.
@@ -274,9 +337,9 @@ impl Targets<'_> {
             data["report_complete"] = json!(
                 cited
                     && no_failed_reads
-                    && parsed
-                        .as_ref()
-                        .is_some_and(|r| r.open.is_empty() && r.claims.len() == claims.len())
+                    && parsed.as_ref().is_some_and(|r| !r.missing_open
+                        && r.open.is_empty()
+                        && r.claims.len() == claims.len())
             );
             if let Some(r) = &parsed {
                 let missing = r.claims.len() - claims.iter().flatten().count();

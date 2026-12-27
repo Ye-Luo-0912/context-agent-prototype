@@ -24,17 +24,22 @@ from pace_loopback import checkpoint_rows, script_response
 from selection_outcomes import summarize
 
 
-def verified_note(folder, row, q, project, rejected_setup=False):
+def verified_note(folder, row, q, project, rejected_setup=None):
     """Allow only a current, fully supported, location-only synthetic task note."""
     if not row or row["writes"] != 1:
         return None
     calls, outcomes, receipts = [], [], set()
+    expected_call = {"assess-renewal": "probe-3-0", "omit-id": "probe-2-0"}.get(rejected_setup)
     rejected = False
     for event in events(folder):
         if event["type"] == "tool_started" and event["call"]["name"] == "task.notes":
             call = event["call"]
-            if rejected_setup and call["id"] == "probe-3-0" and call["arguments"].get("op") == "assess_guide":
-                if rejected or call["arguments"].get("verdict") != "useful":
+            if expected_call and call["id"] == expected_call:
+                op = call["arguments"].get("op")
+                if rejected or (rejected_setup == "assess-renewal" and
+                                (op != "assess_guide" or call["arguments"].get("verdict") != "useful")):
+                    return None
+                if rejected_setup == "omit-id" and (op != "retain" or set(call["arguments"]) != {"op", "candidate"}):
                     return None
                 continue
             if call["arguments"].get("op") not in ("list", "retain"):
@@ -45,16 +50,23 @@ def verified_note(folder, row, q, project, rejected_setup=False):
             receipts.add(event["sequence"])
         if event["type"] == "tool_finished":
             out = event["output"]
-            if rejected_setup and out["call_id"] == "probe-3-0" and out["tool_name"] == "task.notes":
-                if out["ok"] or out["metadata"].get("refused") != "task_note_binding" or rejected:
+            if expected_call and out["call_id"] == expected_call and out["tool_name"] == "task.notes":
+                if out["ok"] or rejected:
                     return None
+                if rejected_setup == "assess-renewal" and out["metadata"].get("refused") != "task_note_binding":
+                    return None
+                if rejected_setup == "omit-id":
+                    f = (event.get("facts") or {}).get("facts", {})
+                    if not (f == out["metadata"].get("_execution_facts") and f.get("may_mutate_workspace") is False
+                            and not f.get("resources") and (f.get("failure") or {}).get("class") == "invalid_request"):
+                        return None
                 rejected = True
             if calls and out["ok"] and out["tool_name"] == "task.notes" and out["call_id"] == calls[0]["id"]:
                 item = json.loads(out["model_content"])
                 if (item.get("persistence") == "checkpoint" and item.get("checkpoint_sequence") in receipts
                         and item.get("interpretation_verified") is False):
                     outcomes.append(item["note"])
-    if rejected != rejected_setup or len(calls) != 1 or len(outcomes) != 1:
+    if rejected != bool(rejected_setup) or len(calls) != 1 or len(outcomes) != 1:
         return None
     note = outcomes[0]
     plan = (note.get("basis") or {}).get("plan") or {}
@@ -163,8 +175,8 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
         recorded.append(observed)
         if observed["setup"]:
             action = setup[n - 1]
-            if action == "assess-renewal":
-                action = adaptive.setup_step(req)
+            if action in ("assess-renewal", "omit-id"):
+                action = adaptive.setup_step(req, action)
         else:
             pos = n - len(setup)
             if pos == 1 and spec.get("adaptive"):
@@ -233,7 +245,8 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
 
 async def conduct(args, out, live, log, used):
     approved = {}
-    matrix = (adaptive.followup() if args.check_handoff else adaptive.cases() if args.adaptive
+    matrix = (adaptive.correction_cases() if args.check_correction else
+              adaptive.followup() if args.check_handoff else adaptive.cases() if args.adaptive
               else candidate_cases() if args.candidate_start else cases())
     maximum = sum(spec["max_forwards"] for _, spec in matrix)
     for q, spec in matrix:
@@ -268,7 +281,8 @@ async def conduct(args, out, live, log, used):
             log["cases"].append(row)
             check(len(used) <= maximum, "forward ceiling")
             if maintenance:
-                note = verified_note(folder, result, q, project, "assess-renewal" in spec["setup"])
+                refusal = next((step for step in spec["setup"] if isinstance(step, str)), None)
+                note = verified_note(folder, result, q, project, refusal)
                 row["eligible"] = bool(note)
                 row["approved"] = False
                 if note and len(reader[-1].attempts) <= budget - 2:
@@ -301,7 +315,7 @@ async def conduct(args, out, live, log, used):
 
 def rehearsal_ok(log):
     rows = {row["name"]: row for row in log["cases"]}
-    if "from-user" in rows or "together" in rows:
+    if any(name in rows for name in ("from-user", "together", "missing-id")):
         return adaptive.verify(log)
     if "correct-locations" in rows:
         check(rows["correct-locations"]["approved"] and rows["use-locations"]["routes"] == ["guide"],
@@ -323,8 +337,8 @@ async def main(args):
     directory = args.output.resolve()
     live = bool(args.run_free)
     def inputs():
-        if args.adaptive or args.check_handoff:
-            return adaptive.plan(args.binary, args.base, args.check_handoff)
+        if args.adaptive or args.check_handoff or args.check_correction:
+            return adaptive.plan(args.binary, args.base, args.check_handoff, args.check_correction)
         return design(args.binary, args.base, args.candidate_start)
 
     recipe = inputs()
@@ -366,6 +380,8 @@ if __name__ == "__main__":
     cli.add_argument("--base", required=True, type=Path)
     cli.add_argument("--output", required=True, type=Path)
     modes = cli.add_mutually_exclusive_group()
+    modes.add_argument("--check-correction", action="store_true",
+                       help="New synthetic recovery from a missing guide id, plus a fresh second opinion.")
     modes.add_argument("--check-handoff", action="store_true",
                        help="New guide and final child decision cases. Does not reopen a previous trial.")
     modes.add_argument("--adaptive", action="store_true",
