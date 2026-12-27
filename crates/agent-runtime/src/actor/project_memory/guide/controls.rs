@@ -11,6 +11,7 @@ pub(in crate::actor) struct Offer {
     through: usize,
     consumed: bool,
     rows: Vec<(String, Sample)>,
+    settled: Option<(ToolOperationIdentity, u64)>,
 }
 
 fn enabled(spec: &ToolSpec) -> bool {
@@ -85,12 +86,69 @@ impl RuntimeActor {
                 through: turn.turn_frame.steps.len(),
                 consumed: false,
                 rows: offered,
+                settled: None,
             }),
         ))
     }
 }
 
+impl RuntimeActor {
+    /// The setting can be confirmed after its durable receipt. Only the
+    /// immediate list -> change sequence may reserve the last text reply.
+    pub(in crate::actor::project_memory) fn after_learning_control(&self) -> bool {
+        if !self.guide_reply_available()
+            || self.state.checkpoint_write_failed
+            || self.state.pending_task_note.is_some()
+        {
+            return false;
+        }
+        let Some(turn) = &self.state.turn else {
+            return false;
+        };
+        let Some(offer) = &turn.project_recall.learning_controls else {
+            return false;
+        };
+        let Some((identity, sequence)) = &offer.settled else {
+            return false;
+        };
+        if !offer.consumed
+            || offer.revision != turn.execution.directive_revision
+            || turn.project_recall.directive_revision != Some(offer.revision)
+            || turn.project_recall.lesson_start.checked_add(2) != Some(offer.through)
+            || identity.turn_id != turn.turn_id
+            || identity.task_id != self.state.task_id
+            || identity.run_id != self.core.run_id()
+            || identity.generation != self.state.generation
+            || self.state.durable_sequence.is_none_or(|s| s < *sequence)
+        {
+            return false;
+        }
+        let Some(
+            [
+                TurnFrameStep::AssistantToolCalls { calls, .. },
+                TurnFrameStep::ToolResult { output, .. },
+            ],
+        ) = turn.turn_frame.steps.get(offer.through..)
+        else {
+            return false;
+        };
+        matches!(calls.as_slice(),[call] if call.id==identity.call_id && call.name=="task.notes"
+            && ArgumentDigest::from_json(&call.arguments)==identity.argument_digest
+            && output.ok && output.tool_name==call.name && output.call_id==call.id)
+    }
+}
+
 impl ActiveTurn {
+    pub(in crate::actor) fn confirm_learning_control(
+        &mut self,
+        identity: &ToolOperationIdentity,
+        sequence: u64,
+    ) {
+        if let Some(offer) = self.project_recall.learning_controls.as_mut() {
+            offer.settled = Some((identity.clone(), sequence));
+        }
+    }
+
     pub(in crate::actor) fn stage_controls(
         &mut self,
         input: &ModelInput,

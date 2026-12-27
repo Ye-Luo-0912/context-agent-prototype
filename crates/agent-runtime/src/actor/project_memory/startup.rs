@@ -242,7 +242,8 @@ impl RuntimeActor {
             .is_some_and(last_settled_slot)
             && (self.inspection_context(false)
                 || self.received_read_only_handoff()
-                || self.after_local_source_note())
+                || self.after_local_source_note()
+                || self.after_learning_control())
     }
 
     pub(in crate::actor) fn guide_reply_surface(&self) -> bool {

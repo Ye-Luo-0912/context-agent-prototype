@@ -931,20 +931,25 @@ impl RuntimeActor {
                 );
                 if pending.interrupt.is_none()
                     && output.ok
-                    && let NoteChange::Note(saved) = &change
-                    && saved.guide_reply
-                    && saved.note_changed
                     && let Some(identity) = completion.tool_identity.as_ref()
                     && identity.operation_id == pending.operation_id
                     && let Some(turn) = self.state.turn.as_mut()
                 {
-                    turn.project_recall.guide_reply = Some(Box::new(GuideReply {
-                        identity: identity.clone(),
-                        sequence,
-                        directive: saved.note.directive_revision,
-                        note_id: saved.note.id.clone(),
-                        revision: saved.note.revision,
-                    }));
+                    match &change {
+                        NoteChange::Learning(_) => {
+                            turn.confirm_learning_control(identity, sequence)
+                        }
+                        NoteChange::Note(saved) if saved.guide_reply && saved.note_changed => {
+                            turn.project_recall.guide_reply = Some(Box::new(GuideReply {
+                                identity: identity.clone(),
+                                sequence,
+                                directive: saved.note.directive_revision,
+                                note_id: saved.note.id.clone(),
+                                revision: saved.note.revision,
+                            }));
+                        }
+                        _ => {}
+                    }
                 }
             }
             Err(error) => {

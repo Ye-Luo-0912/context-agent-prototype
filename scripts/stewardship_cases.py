@@ -287,3 +287,58 @@ def verify(log):
     check(rows["revise"]["writes"] == 1, "no local extension")
     for k in ("independent", "handover"):
         check(any(r["status"] and r["all_cited"] for r in rows[k]["requests"]), "no independent proof")
+
+
+def verify_interruption(directory):
+    """Check the first-control 429 using only the original, closed local ledgers."""
+    from audit_feedback_stop import interrupted
+    from continuation_behavior_trial import fingerprint
+
+    plan_data = study.load(directory / "plan.json")
+    dry = study.load(directory / "rehearse" / "results.json")
+    measured = directory / "measured"
+    run = study.load(measured / "results.json")
+    check(run["plan"] == dry["plan"] == fingerprint(plan_data) and dry["complete"] and dry["attempts"] == 0
+          and not run["complete"] and run["attempts"] == 1 and not run["cases"] and not run["skipped"]
+          and plan_data["model"] == study.FREE, "not the interrupted control study")
+    first, *rest = plan_data["cases"]
+    check(first["name"] == "keep-here" and first["kind"] == "manage" and not first["setup"]
+          and first["history"] == 13 and first["action"] == "local", "wrong blocked request")
+    folder = measured / first["name"] / first["name"]
+    check([p for p in measured.iterdir() if p.is_dir()] == [folder.parent]
+          and list(measured.glob("*/*/provider/receipt.json")) == [folder / "provider/receipt.json"]
+          and not (folder.parent / "follow").exists(), "study was continued")
+    boundary = interrupted(folder, first, [], set())
+    check(not boundary["completed"] and not boundary["child"] and not any(e["type"] in {
+        "tool_started", "tool_finished", "guide_learning_changed", "task_note_recorded",
+        "assistant_message", "task_completed"} for e in study.events(folder)), "unknown response caused an action")
+    outer = study.load(folder.parent / (first["name"] + "-ledger") / "wire.json")
+    ledger = study.load(folder / "provider" / "receipt.json")
+    attempts = outer["attempts"]
+    before, pending = attempts[:-1], attempts[-1]
+    blocked = ledger["attempts"][0]
+    check(outer["relay_closed"] and outer["budget_unknown"] and not outer["active_calls_after_close"]
+          and not outer["ledger_write_failed"] and len(before) == first["history"]
+          and all(v["state"] == "completed" for v in before) and pending["state"] == "unknown"
+          and pending["request_sha256"] == blocked["request_sha256"]
+          and pending["input_bytes"] == blocked["input_bytes"]
+          and not blocked.get("retry_of_unknown_408") and not blocked.get("retry_of_unknown_stream"),
+          "local setup and provider ledgers disagree")
+    return dict(plan=run["plan"], binary=plan_data["binary"], base=plan_data["base"], model=plan_data["model"],
+                complete=False, rehearsal_cases=len(dry["cases"]), preflight_forwards=0, measured_cases=0,
+                started=1, not_started=[s["name"] for s in rest], local_setup=len(before),
+                provider_attempts=1, matched_bodies=True, input_bytes=pending["input_bytes"],
+                applied=False, retried=False, boundary=boundary)
+
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+    cli = argparse.ArgumentParser(description="Verify an interrupted first request offline, without replay.")
+    cli.add_argument("directory", type=Path)
+    cli.add_argument("--output", type=Path, required=True)
+    args = cli.parse_args()
+    check(not args.output.exists(), "destination exists")
+    record = verify_interruption(args.directory)
+    study.write_json(args.output, record)
+    print("Verified interruption. No settled usage or applied control.")

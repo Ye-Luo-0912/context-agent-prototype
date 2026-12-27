@@ -68,17 +68,17 @@ def check_change(folder, action=None):
                       for e in trace), "wrong write receipt")
 
 
-async def publish(lab, ch):
+async def publish(lab, ch, *, feedback=True):
     row = await lab.run("publish", [marked(0, "3-4"), t.retain("routing"), t.PUBLISH],
-                        additional={0: [marked(1, "4-5")]}, publish=True, channel=ch)
+                        additional={0: [marked(1, "4-5")]}, publish=True, channel=ch, feedback=feedback)
     check(row["writes"] == 1 and ["project.memory", True] in row["approvals"], "missing publication")
     return row
 
 
-async def visit(lab, name, owner, ch, question):
+async def visit(lab, name, owner, ch, question, *, feedback=True):
     row = await lab.run(name, [p.lookup, ("fs_read", t.RANGES[0])], additional={1: [("fs_read", t.RANGES[1])]},
                         derive=True, channel=ch, owner=owner, steer=bool(owner), session_name="cycle",
-                        question=t.FOLLOW + " " + question, local_decision_limit=48)
+                        question=t.FOLLOW + " " + question, local_decision_limit=48, feedback=feedback)
     check(not row["approvals"] and not row["writes"], "unrequested change")
     return row
 
@@ -207,6 +207,8 @@ async def cross_task(exe, helper, root, mode):
             intact = await lab.run("intact", [p.lookup], channel=ch)
             check(t.one(intact, "source_guide")["not_in_request"][0]["end_line"] == 4,
                   "shared location changed without publication")
+        if mode == "widen":
+            await released(lab, owner, ch, saved)
     return dict(count=len(lab.rows), suggested=bool(alternative), writes=row["writes"], parent=row["parent"])
 
 
@@ -266,6 +268,97 @@ async def upgrade(base, exe, root):
     return dict(count=len(lab.rows), upgraded=True, older_reader_refused=True)
 
 
+async def cool_once(exe, helper, root):
+    lab = j.Lab(exe, root)
+    labels = []
+    with t.session.transport(root, LIMITS) as ch:
+        await publish(lab, ch)
+        owner = (await visit(lab, "first", None, ch, "Inspect branch A."))["task"]
+        owner = await focus(helper, root / "first/profile.json", lab.project, owner, {}, ch[-1].token)
+        await visit(lab, "second", owner, ch, "Inspect branch B.")
+        owner = await focus(helper, root / "second/profile.json", lab.project, owner, {}, ch[-1].token, task_count=2)
+        options = dict(channel=ch, session_name="cycle", owner=owner, steer=True, local_decision_limit=48)
+        for i, topic in enumerate(("Compare branches.", "Check the normal lane.",
+                                   "Check all original lines.", "Repeat with whole inputs.")):
+            pair = [("fs_read", dict(t.RANGES[0], end_line=4)), ("fs_read", t.RANGES[1])] if i < 2 else t.READS[:2]
+            row = await lab.run(f"query-{i}", [p.lookup, pair[0]], additional={1: [pair[1]]},
+                                question=f"Review harbor delivery for `HarborRoute`. {topic}", **options)
+            offer = card(lab.packets[1], "guide_alternative")
+            check(offer["read"] == t.RANGES[0] and not row["approvals"] and not row["writes"], "lost control")
+            labels.append(offer.get("recent_original_choices"))
+            check(row["renewals"] == (["observed_extension"] if i == 3 else []), "unsolicited plan")
+    check(labels == [None, None, 2, None], "downgrade ignored or persisted after other evidence")
+    return dict(count=len(lab.rows), choices=labels)
+
+
+async def released(lab, owner, ch, saved):
+    publication = ("project_memory", dict(op="publish", id=saved["id"], expected_revision=1))
+    row = await lab.run("approve", [publication], channel=ch, session_name="cycle", owner=owner, steer=True,
+                        question="Publish this specific synthetic pointer only.", local_decision_limit=48, publish=True)
+    check(row["approvals"] == [["project.memory", True]], "no explicit publication approval")
+    receipt = json.loads(t.note_output(lab.root / "approve")[-1]["model_content"])
+    check(receipt["state"] == "published" and receipt["note_revision"] == 1, "missing published revision")
+    choice = ("project_memory", dict(op="search", query=receipt["memory_id"], limit=1))
+    updated = saved["basis"]["plan"]["ranges"]
+
+    def choose(notes):
+        result = notes["source_guide"]
+        check(result["not_in_request"] == updated and result["read_tool"] == "fs_read", "wrong public pointer")
+        return result["read_tool"], result["not_in_request"][0]
+
+    other = await lab.run("fresh-reader", [choice, choose], channel=ch, derive=True,
+                          additional={1: [("fs_read", updated[1])]})
+    check(other["task"] != owner and other["direct_reads"][0][:3] == [t.PATHS[0], 2, 5]
+          and not other["writes"], "no cross-task reread")
+    f = lab.project / t.PATHS[0]
+    f.write_bytes(f.read_bytes().replace(b"quartz", b"nickel"))
+    stale = await lab.run("new-bytes", [choice, *t.READS[:2]], channel=ch)
+    check(stale["maintenance"] == 1 and not t.cards(stale, "source_guide"), "stale publication reused")
+
+
+async def last_request(exe, root):
+    results = {}
+    for label, cap in (("settled", 12), ("extra", 13), ("denied", 12), ("no-feedback", 13)):
+        lab = j.Lab(exe, root / label)
+        # Same fixed relay for the publication and reopening the owner.
+        with t.session.transport(lab.root, dict(LIMITS, max_requests=cap)) as ch:
+            feedback = label != "no-feedback"
+            await publish(lab, ch, feedback=feedback)
+            first = await visit(lab, "first", None, ch, "Inspect current rules.", feedback=feedback)
+            def choose(notes):
+                tool, action = command("pause")(notes)
+                if label == "denied":
+                    action["candidate"] = "0" * 32
+                return tool, action
+
+            row = await lab.run("manage", [LIST, choose], session_name="cycle", channel=ch,
+                                owner=first["task"], steer=True, local_decision_limit=48,
+                                feedback=feedback, question="Pause my contribution to statistics.")
+            tools = len(p.names(lab.packets[-1]))
+            check(row["delivered"] and row["parent"] == 3 and (tools == 0) == (label == "settled"),
+                  "lost final slot or premature reservation " + label)
+            check_change(lab.root / "manage", "pause" if label != "denied" else None)
+            results[label] = tools
+    return dict(count=3 * len(results), last_tools=results)
+
+
+async def after_withdrawal(exe, root):
+    lab = j.Lab(exe, root)
+    with t.session.transport(root, LIMITS) as ch:
+        published = await publish(lab, ch)
+        owner = (await visit(lab, "first", None, ch, "Check this route."))["task"]
+        old = await lab.run("withdraw", [("project_memory", dict(t.PUBLISH[1], op="withdraw"))],
+                            channel=ch, session_name="publish", owner=published["task"], steer=True,
+                            question="Withdraw only the synthetic guide.", withdraw=True)
+        check(old["approvals"] == [["project.memory", True]], "missing separate withdrawal")
+        options = dict(owner=owner, channel=ch, session_name="cycle", steer=True, local_decision_limit=48)
+        await lab.run("forget", [LIST, command("forget")], question="Forget this training sample.", **options)
+        check_change(root / "forget", "forget")
+        fresh = await lab.run("list", [LIST], question="Check the retained setting.", **options)
+        check(status(lab) == ["forgotten", 0, 0, 0] and not p.lead(fresh), "revived a withdrawn head")
+    return dict(count=len(lab.rows), withdrawn=True, private_cleanup=True)
+
+
 async def main(args):
     args.output.mkdir(parents=True)
     cases = {}
@@ -274,6 +367,9 @@ async def main(args):
     for mode in ("normal", "local", "paused", "resumed", "forgotten", "widen", "shrink", "partial", "stale"):
         cases[mode] = await cross_task(args.binary, args.helper, args.output / mode, mode)
     cases["combined"] = await combined(args.binary, args.output / "combined")
+    cases["downgrade"] = await cool_once(args.binary, args.helper, args.output / "downgrade")
+    cases["budget"] = await last_request(args.binary, args.output / "budget")
+    cases["withdrawn"] = await after_withdrawal(args.binary, args.output / "withdrawn")
     if args.base:
         result["base"] = digest(args.base)
         cases["upgrade"] = await upgrade(args.base, args.binary, args.output / "upgrade")

@@ -164,6 +164,14 @@ impl ActiveGuide {
     ) -> Option<TaskNoteRequest> {
         let cursor = self.earlier(turn, owner)?;
         let extra = cursor.suggested?;
+        if turn
+            .execution
+            .task_notes
+            .outcomes_for(self.key)
+            .kept_original_twice(owner, self.key, extra)
+        {
+            return None;
+        }
         if self.closing
             || self.released
             || turn.autonomous_review_pending
@@ -362,6 +370,24 @@ impl RuntimeActor {
             body["previous_choices"] = json!(previous);
             if body.to_string().len() > remaining {
                 body.as_object_mut()?.remove("previous_choices");
+            }
+        }
+        if self
+            .state
+            .turn
+            .as_ref()?
+            .execution
+            .task_notes
+            .outcomes_for(guide.key)
+            .kept_original_twice(owner, guide.key, extension)
+        {
+            let mut local = body.clone();
+            local["recent_original_choices"] = json!(2);
+            local["optional"] = json!(
+                "This task used the original ranges on two recent questions. Prefer those if sufficient. The wider read remains optional. List task notes to review learning."
+            );
+            if local.to_string().len() <= remaining {
+                body = local;
             }
         }
         Some((

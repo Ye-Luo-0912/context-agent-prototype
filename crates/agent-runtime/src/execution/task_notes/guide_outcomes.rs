@@ -322,6 +322,36 @@ impl History {
         (!turns.is_empty()).then_some(counts)
     }
 
+    /// Only two consecutive uses of the published range on different
+    /// questions cool this precise alternative for the contributing task.
+    /// A whole read or a silent decision says nothing about preference.
+    pub(crate) fn kept_original_twice(
+        &self,
+        owner: TaskId,
+        key: Key,
+        offered: ReadExtension,
+    ) -> bool {
+        let mut uses = self
+            .0
+            .iter()
+            .rev()
+            .filter(|r| r.key == key && r.route == Route::Guide);
+        let (Some(a), Some(b)) = (uses.next(), uses.next()) else {
+            return false;
+        };
+        a.turn != b.turn
+            && a.question != b.question
+            && [a, b].iter().all(|r| {
+                r.owner == owner
+                    && r.valid()
+                    && r.suggestion
+                        == Some(Suggestion {
+                            offered,
+                            choice: ReadChoice::Original,
+                        })
+            })
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -521,6 +551,44 @@ mod tests {
                 ..row.clone()
             });
         }
+    }
+
+    #[test]
+    fn local_downgrade_needs_distinct_questions_and_expires_on_a_different_choice() {
+        let owner = TaskId::new();
+        let mut h = History::default();
+        let mut row = case(owner, Route::Guide, 2, 3);
+        let offered = ReadExtension {
+            index: 0,
+            before: 0,
+            after: 1,
+            prompted: false,
+        };
+        row.suggestion = Some(Suggestion {
+            offered,
+            choice: ReadChoice::Original,
+        });
+        twice(&mut h, &row);
+        assert!(!h.kept_original_twice(owner, row.key, offered));
+        row.question = digest("second");
+        h.record(row.clone());
+        assert!(h.kept_original_twice(owner, row.key, offered));
+        assert!(!h.kept_original_twice(TaskId::new(), row.key, offered));
+        assert!(!h.kept_original_twice(
+            owner,
+            row.key,
+            ReadExtension {
+                after: 2,
+                ..offered
+            }
+        ));
+        row.turn = TurnId::new();
+        row.suggestion = Some(Suggestion {
+            offered,
+            choice: ReadChoice::Other,
+        });
+        h.record(row.clone());
+        assert!(!h.kept_original_twice(owner, row.key, offered));
     }
 
     #[test]
