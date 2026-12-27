@@ -259,7 +259,7 @@ async def measure(exe, folder, project, q, spec, channel, live, used, focus_owne
 
 async def conduct(args, out, live, log, used):
     approved = {}
-    matrix = (feedback.cases() if args.feedback_helper else
+    matrix = (feedback.cases(args.recheck_choices) if args.feedback_helper or args.recheck_choices else
               adaptive.correction_cases() if args.check_correction else
               adaptive.followup() if args.check_handoff else adaptive.cases() if args.adaptive
               else candidate_cases() if args.candidate_start else cases())
@@ -339,7 +339,7 @@ async def conduct(args, out, live, log, used):
 
 def rehearsal_ok(log):
     rows = {row["name"]: row for row in log["cases"]}
-    if "one-file" in rows:
+    if "one-file" in rows or "handoff" in rows:
         return feedback.verify(log)
     if any(name in rows for name in ("from-user", "together", "missing-id")):
         return adaptive.verify(log)
@@ -363,8 +363,8 @@ async def main(args):
     directory = args.output.resolve()
     live = bool(args.run_free)
     def inputs():
-        if args.feedback_helper:
-            return feedback.plan(args.binary, args.base, args.feedback_helper)
+        if args.feedback_helper or args.recheck_choices:
+            return feedback.plan(args.binary, args.base, args.feedback_helper, args.recheck_choices)
         if args.adaptive or args.check_handoff or args.check_correction:
             return adaptive.plan(args.binary, args.base, args.check_handoff, args.check_correction)
         return design(args.binary, args.base, args.candidate_start)
@@ -408,6 +408,8 @@ if __name__ == "__main__":
     cli.add_argument("--base", required=True, type=Path)
     cli.add_argument("--output", required=True, type=Path)
     modes = cli.add_mutually_exclusive_group()
+    modes.add_argument("--recheck-choices", action="store_true",
+                       help="Independent recheck against the earlier numbered-report and narrowing candidate.")
     modes.add_argument("--feedback-helper", type=Path,
                        help="New decision cases. Requires the verification_cycle focus fixture.")
     modes.add_argument("--check-correction", action="store_true",

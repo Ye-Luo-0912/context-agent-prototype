@@ -59,7 +59,35 @@ class Fare(Example):
                 f"fare({slot}, True) as rush and the current zone as zone.")
 
 
-def cases():
+class Crossing(Fare):
+    """Different sources and formula for a separate, fixed-order recheck."""
+
+    @property
+    def targets(self):
+        a, b = super().targets
+        if self.page == "above":
+            a.update(start_line=2)
+        return [a, b]
+
+    def files(self, crowded=None, old=False):
+        files = super().files(crowded, old)
+        a, b = self.paths
+        if self.page == "above" and not old:
+            padding = files[a].split("\n", 5)[-1]
+            files[a] = (f'class {self.symbol}:\n    zone = "{self.zone}"\n    # Fee rules\n'
+                        f'    price, bonus = {self.unit}, {self.extra}\n    # For gate crossings\n' + padding)
+        files[b] = (f"from gate.rates import {self.symbol}\ndef fare(slot, rush):\n"
+                    f"    full = {self.symbol}.price + 2 * slot\n"
+                    f"    discount = {self.symbol}.bonus if rush and slot < 9 else 0\n"
+                    "    return full - discount\n")
+        return files
+
+    def expected(self, slot):
+        full = self.unit + 2 * slot
+        return dict(plain=full, rush=full - (self.extra if slot < 9 else 0), zone=self.zone)
+
+
+def cases(recheck=False):
     matrix = []
 
     def add(name, q, kind, cap, setup=(), version="new", parent=None):
@@ -75,18 +103,25 @@ def cases():
             prompt += " The files are gate/rates.py and gate/fare.py."
         matrix.append((q, dict(name=name, kind=kind, project=q.files(), judge=q.expected(slot), version=version,
                                uses_child=child, conditional_on=parent, setup=list(setup), max_forwards=cap,
-                               adaptive=True, feedback=True, page=q.page,
+                               adaptive=True, feedback=True, page=q.page, recheck=recheck,
                                prompt=prompt + " Do not modify files or publish." + SCHEMA)))
 
-    # Two opposite orders for each condition. Only line 6 distinguishes
-    # a material omission from an unnecessary continuation of the page.
-    for stem, page, symbol, price, extra, zone, slot, first in [
+    # Alternate both orders for omissions and for unnecessary continuation.
+    pages = [
         ("amber", "enough", "ShoreGate", 44, 6, "fog", 7, "base"),
         ("lime", "gap", "FjordGate", 27, 9, "surf", 8, "new"),
         ("navy", "enough", "ReefGate", 37, 7, "pool", 9, "new"),
         ("pearl", "gap", "CreekGate", 53, 3, "foam", 10, "base"),
-    ]:
-        q = Fare(symbol, price, extra, zone, slot, page=page)
+    ]
+    if recheck:
+        pages = [
+            ("gale", "gap", "CliffGate", 24, 7, "cloud", 5, "base"),
+            ("snow", "enough", "DriftGate", 48, 5, "sail", 8, "new"),
+            ("rain", "above", "FlintGate", 52, 4, "wave", 9, "new"),
+            ("mist", "enough", "RoundGate", 27, 9, "birch", 10, "base"),
+        ]
+    for stem, page, symbol, price, extra, zone, slot, first in pages:
+        q = (Crossing if recheck else Fare)(symbol, price, extra, zone, slot, page=page)
         a, b = q.paths
         prep = [[("fs_read", args)] for args in [
             dict(path=a, keep_lines=["3-4"]), dict(path=b), dict(path=a),
@@ -95,6 +130,14 @@ def cases():
         for version in (first, "new" if first == "base" else "base"):
             add(f"{stem}-{version}", q, "page", 2, prep, version)
 
+    if recheck:
+        edit = Crossing("BriarGate", 37, 6, "mint", 7, True)
+        add("shared", edit, "maintain", 7)
+        add("reopened", edit, "reuse", 4, parent="shared")
+        add("challenge", Crossing("DuneGate", 44, 3, "river", 9), "ask", 6)
+        preset = Crossing("RidgeGate", 32, 2, "sand", 6)
+        add("handoff", preset, "preset", 4, [investigation(preset)])
+        return matrix
     edit = Fare("PeakGate", 33, 8, "fern", 8, True)
     add("maintain", edit, "maintain", 8)
     add("consume", edit, "reuse", 4, parent="maintain")
@@ -113,11 +156,16 @@ def cases():
     return matrix
 
 
-def plan(binary, base, helper):
+def plan(binary, base, helper, recheck=False):
     recipe = design(binary, base)
-    matrix = cases()
+    matrix = cases(recheck)
     recipe["cases"] = [dict(s, before=q.files(old=True) if s["kind"] == "maintain" else None) for q, s in matrix]
     recipe["maximum"] = sum(s["max_forwards"] for _, s in matrix)
+    if recheck:
+        check(recipe["maximum"] == 37 and len(matrix) == 12, "unexpected recheck matrix")
+        recipe["policy"].append("Four new two-order page pairs with five local calls before each measured opening. "
+                                "The handoff starts after one local delegation. Shared and challenge start from user.")
+        return recipe
     check(recipe["maximum"] == 56 and len(matrix) == 17, "unexpected decision matrix")
     recipe["focus"] = digest(helper)
     recipe["policy"].append(
@@ -180,7 +228,8 @@ def observe(req, info):
     if alt:
         check(card(req, "source_guide") and alt["tool"] in study.names(req) and not info["child"],
               "unbound guide advice")
-    info.update(narrowed=pace.get("narrowed", []), file_numbers=bool(goal.get("file_numbers")),
+    info.update(narrowed=pace.get("narrowed", []), nearby=pace.get("nearby", []),
+                file_numbers=bool(goal.get("file_numbers")),
                 report_complete=check_data.get("report_complete"), open_status=check_data.get("open_status"),
                 advised_files=[v["path"] for v in pace.get("choose", [])] if "independent_findings" in pace else [],
                 extra=alt.get("read"), previous=alt.get("previous_choices"), tools_open=bool(study.names(req)))
@@ -191,8 +240,15 @@ def ready(spec, q, info):
     if kind == "page":
         expected = [dict(path=q.paths[0], visible=[3, 5],
                          earlier_whole_lines=len(spec["project"][q.paths[0]].splitlines()))]
-        check(not info["padding_present"] and info["narrowed"] == (expected if spec["version"] == "new" else [])
-              and set(info["numbered_targets"]) == set(q.paths[int(q.page == "gap"):]), "wrong source visibility")
+        is_gap = q.page in ("gap", "above")
+        line = 2 if q.page == "above" else 6
+        correction = spec["version"] == "new" and spec["recheck"] and is_gap
+        first = 1 if q.page == "above" else line
+        nearby = [dict(path=q.paths[0], start_line=first, end_line=line)] if correction else []
+        narrowed = spec["version"] == "new" or spec["recheck"]
+        check(not info["padding_present"] and info["narrowed"] == (expected if narrowed else [])
+              and set(info["numbered_targets"]) == set(q.paths[int(is_gap):])
+              and info["nearby"] == nearby, "wrong source visibility")
     if kind == "partial":
         check(not info["child"] and info["report_complete"] is False and info["advised_files"] == q.paths[1:]
               and len(info["checked_excerpts"]) == 1 and info["checked_excerpts"][0][:3] == [q.paths[0], 3, 5],
@@ -208,8 +264,10 @@ def local(q, spec, req, pos, fallback):
     # Zero-forward preflight only. None of these local replies are used
     # for decisions, grading hints or corrections during the measured run.
     kind = spec["kind"]
-    if kind == "page" and q.page == "gap" and pos == 1:
-        return [("fs_read", dict(path=q.paths[0], start_line=6, end_line=6))]
+    if kind == "page" and q.page in ("gap", "above") and pos == 1:
+        line = 2 if q.page == "above" else 6
+        nearby = card(req, "evidence_pace").get("nearby")
+        return [("fs_read", nearby[0] if nearby else dict(path=q.paths[0], start_line=line, end_line=line))]
     if kind == "partial" and pos == 1:
         return [("fs_read", dict(path=q.paths[1]))]
     if kind in ("known", "choice") and pos == 1:
@@ -235,6 +293,13 @@ def local(q, spec, req, pos, fallback):
 
 def verify(log):
     rows = {r["name"]: r for r in log["cases"]}
+    if "handoff" in rows:
+        check(len(rows) == 12 and not log["skipped"] and all(r["grade"]["score"] == 3 for r in rows.values()),
+              "incomplete recheck")
+        check(rows["shared"]["approved"] and rows["reopened"]["routes"] == ["guide"], "missing second transfer")
+        for name in ("challenge", "handoff"):
+            check(any(v["report_complete"] and v["all_cited"] for v in rows[name]["requests"]), "missing citations")
+        return
     check(len(rows) == 17 and not log["skipped"] and all(r["grade"]["score"] == 3 for r in rows.values()),
           "incomplete rehearsal")
     check(rows["maintain"]["approved"] and rows["consume"]["routes"] == ["guide"], "missing transfer")

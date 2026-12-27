@@ -98,6 +98,8 @@ async def mixed(exe, root, baseline):
         grep = ("search_grep", dict(pattern="HarborRoute", limit=50))
         list_op = ("project_memory", dict(op="list", limit=4))
         search = ("capability_manage", dict(op="search", query="HarborRoute"))
+        catalog = ("capability_manage", dict(op="search", query="HarborRoute delivery", limit=6))
+        bad_list = ("task_notes", dict(op="list", kind="finding", evidence_call_ids=["unsupported"]))
         unrelated = ("capability_manage", dict(op="search", query="OtherRule"))
         cut = ("search_grep", dict(grep[1], limit=1))
 
@@ -109,6 +111,13 @@ async def mixed(exe, root, baseline):
             ("plain", [grep], {}),
             ("rejected", [grep, list_op], {}),
             ("catalog", [grep, search], {}),
+            ("catalog-limit", [grep, catalog], {}),
+            ("catalog-empty", [catalog], {}),
+            ("catalog-and-list", [catalog, bad_list], {}),
+            ("catalog-after-list", [bad_list, catalog], {}),
+            ("catalog-unrelated", [unrelated, bad_list], {}),
+            ("catalog-only-list", [bad_list], {}),
+            ("catalog-duplicate", [catalog, catalog], {}),
             ("list-first", [list_op, grep], {}),
             ("catalog-first", [search, grep], {}),
             ("unrelated", [grep, unrelated], {}),
@@ -122,8 +131,10 @@ async def mixed(exe, root, baseline):
             if name == "changed":
                 f = lab.project / t.PATHS[0]
                 f.write_bytes(f.read_bytes().replace(b"quartz", b"copper"))
-            suggestion = name == "plain" or (not baseline and name in ("catalog", "rejected", "list-first", "catalog-first"))
-            follow = suggestion and name in ("plain", "catalog", "rejected")
+            empty = name in ("catalog-empty", "catalog-and-list", "catalog-after-list")
+            suggestion = name == "plain" or (not baseline and (empty or name in (
+                "catalog", "catalog-limit", "rejected", "list-first", "catalog-first")))
+            follow = suggestion and name in ("plain", "catalog", "rejected", "catalog-and-list")
             actions = [calls[0]]
             extra = {0: calls[1:]}
             if follow:
@@ -139,8 +150,13 @@ async def mixed(exe, root, baseline):
                 c = card or refresh
                 original = p.lead(row)
                 check(c["lookup"] == original["lookup"] and c["lookup_tool"] == original["lookup_tool"]
-                      and c["lookup_tool"] in p.names(req) and c["matching_files"] > c["guide_files"] == 2,
+                      and c["lookup_tool"] in p.names(req),
                       "unoffered or substituted lookup")
+                if empty:
+                    check(c["basis"] == "empty_tool_catalog" and "matching_files" not in c
+                          and c["lookup_tool"] in c["guidance"], "confused catalog and source search")
+                else:
+                    check(c["matching_files"] > c["guide_files"] == 2, "wrong guide size")
             if refresh:
                 check(refresh["different_at_search"] == 1, "changed source treated as current")
             if follow:

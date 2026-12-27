@@ -63,7 +63,7 @@ impl ResearchHistory {
 
 /// Number only a disposable, separately priced input copy. Keep blank
 /// lines and exact source strings, including non-ASCII and leading spaces.
-pub(crate) fn number_child_pages(input: &mut ModelInput) -> Option<()> {
+pub(crate) fn number_child_pages(input: &mut ModelInput, history: &ResearchHistory) -> Option<()> {
     for step in &mut input.turn_frame.steps {
         let TurnFrameStep::ToolResult { output, .. } = step else {
             continue;
@@ -75,6 +75,16 @@ pub(crate) fn number_child_pages(input: &mut ModelInput) -> Option<()> {
             continue;
         }
         let mut body: Value = serde_json::from_str(&output.model_content).ok()?;
+        let path = body["path"].as_str()?;
+        if output.metadata["path"] != path {
+            return None;
+        }
+        let file = history
+            .coverage
+            .allowed_paths
+            .iter()
+            .position(|p| p == path)?
+            + 1;
         let text = body.as_object_mut()?.remove("text")?;
         let rows = text
             .as_str()?
@@ -89,6 +99,8 @@ pub(crate) fn number_child_pages(input: &mut ModelInput) -> Option<()> {
         {
             return None;
         }
+        body["file_number"] = json!(file);
+        body["max_quote_lines"] = json!(3);
         body["numbered_lines"] = Value::Array(rows);
         output.model_content = body.to_string();
     }
@@ -119,11 +131,9 @@ pub(super) fn goal(
             );
         }
         if report_only {
-            data["file_numbers"] = json!(
-                "One-based in paths order. Use each once. Claims may also all use exact paths."
-            );
+            data["file_numbers"] = json!((1..=coverage.allowed_paths.len()).collect::<Vec<_>>());
             data["guidance"] = json!(
-                "Return JSON. One claim per file: [file number, first line, last line, finding]. Choose 1-3 actual adjacent lines. Use up to 160 characters for a finding or open question. Optional answers cite one-based claim positions."
+                "Return JSON. Use each file_number once in paths order or use all exact paths. Each claim is [file_number,first,last,finding]. Pick the decisive lines. Use integer bounds with first <= last <= first+2. Include open questions or an empty list. Keep each finding or question within 160 characters. Optional answers cite one-based claim positions."
             );
             data["format"] =
                 json!({"claims":[[1,1,2,"finding"]],"open":[],"answers":{"field":["value",[1]]}});

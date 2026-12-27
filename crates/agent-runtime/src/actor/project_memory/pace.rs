@@ -150,11 +150,12 @@ impl RuntimeActor {
                 "guidance":"No complete independent findings. Check the visible originals yourself and state what remains uncertain."
             });
             if !choose.is_empty() {
-                data["tool"] = json!(self.services.model_transport().model_tool_name("fs.read"));
+                let tool = self.services.model_transport().model_tool_name("fs.read");
+                data["tool"] = json!(tool);
                 data["choose"] = json!(choose);
-                data["guidance"] = json!(
-                    "Independent citations are incomplete. These files lack a checked excerpt or visible whole original. Read the needed files together with this tool or state the gap."
-                );
+                data["guidance"] = json!(format!(
+                    "Independent citations are incomplete. Only these files lack checked excerpts or visible whole pages. Call {tool} once per needed item under choose, in one batch, or state the gap."
+                ));
             }
             let body = data.to_string();
             if body.len() > 768 {
@@ -285,10 +286,22 @@ impl RuntimeActor {
             );
         } else if let Some(pages) = narrowed {
             let mut focused = data.clone();
-            focused["narrowed"] = json!(pages);
+            focused["narrowed"] = json!(pages.pages);
             focused["guidance"] = json!(
-                "Earlier whole reads are now shown in part. Check the requested facts against visible lines. No need to follow pagination. Spend a round only on a specific missing fact, or answer with any limits."
+                "Earlier whole reads are now shown in part. Check each requested field. Answer if all are supported. Use a read only for a specific missing fact, or state the gap."
             );
+            if !pages.nearby.is_empty() {
+                let mut option = focused.clone();
+                let tool = transport.model_tool_name("fs.read");
+                option["tool"] = json!(tool);
+                option["nearby"] = json!(pages.nearby);
+                option["guidance"] = json!(format!(
+                    "A nearby omitted line mentions a quoted name absent from this excerpt. If a requested field is missing, use {tool} with the relevant nearby arguments now. Verify their meaning. Answer directly if supported."
+                ));
+                if option.to_string().len() <= 768 {
+                    focused = option;
+                }
+            }
             if focused.to_string().len() <= 768 {
                 data = focused;
             }

@@ -158,6 +158,8 @@ def verified(directory, used):
                 step["tools_open"] = seen["tools_open"]
                 if seen["narrowed"]:
                     step["visible"] = [r["visible"] for r in seen["narrowed"]]
+                if seen.get("nearby"):
+                    step["nearby"] = [[r["start_line"], r["end_line"]] for r in seen["nearby"]]
                 if seen["extra"]:
                     step["alternative"] = [seen["extra"][k] for k in ("start_line", "end_line")]
                     step["previous_choices"] = seen["previous"]

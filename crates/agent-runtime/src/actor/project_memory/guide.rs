@@ -290,7 +290,7 @@ fn plan(text: String, ranges: Vec<GuideRange>) -> Option<TaskNoteRequest> {
     Some(request)
 }
 
-fn has_word(line: &str, name: &str) -> bool {
+pub(super) fn has_word(line: &str, name: &str) -> bool {
     line.split(|c: char| !(c.is_alphanumeric() || c == '_'))
         .any(|word| word == name)
 }

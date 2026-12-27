@@ -221,13 +221,19 @@ fn empty_local_list(
     listed.then_some(paths)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Discovery {
+    Catalog,
+    ProjectList,
+}
+
 /// A capability search can coincide with the source search. A rejected
 /// project list is not a lookup. Neither sibling supplies a location.
 fn discovery_sibling(
     call: &agent_contracts::ToolCall,
     result: &TurnFrameStep,
     symbol: &str,
-) -> Option<&'static str> {
+) -> Option<Discovery> {
     let TurnFrameStep::ToolResult {
         output,
         facts: Some(facts),
@@ -256,9 +262,21 @@ fn discovery_sibling(
     if call.name == "capability.manage"
         && output.ok
         && output.metadata["op"] == "search"
-        && call.arguments == json!({"op":"search","query":symbol})
+        && call.arguments["op"] == "search"
+        && call
+            .arguments
+            .as_object()?
+            .keys()
+            .all(|k| matches!(k.as_str(), "op" | "query" | "limit"))
+        && call
+            .arguments
+            .get("limit")
+            .is_none_or(|n| n.as_u64().is_some_and(|v| v > 0))
+        && call.arguments["query"]
+            .as_str()
+            .is_some_and(|q| q.len() <= 256 && guide::has_word(q, symbol))
     {
-        return Some("capability_search");
+        return Some(Discovery::Catalog);
     }
     if call.name == PROJECT_MEMORY_TOOL
         && call.arguments["op"] == "list"
@@ -277,16 +295,60 @@ fn discovery_sibling(
         && native.argument_schema_repair()?.pointer == "/op"
         && native.argument_schema_repair() == facts.argument_schema_repair()
     {
-        return Some("rejected_project_list");
+        return Some(Discovery::ProjectList);
     }
     None
+}
+
+/// A tool-catalog miss about the named symbol, alone or alongside
+/// a rejected local list. Neither result came from project memory.
+fn empty_catalog(steps: &[TurnFrameStep], symbol: &str) -> bool {
+    let Some((
+        TurnFrameStep::AssistantToolCalls {
+            calls,
+            response_state,
+            ..
+        },
+        results,
+    )) = steps.split_first()
+    else {
+        return false;
+    };
+    if !(1..=2).contains(&calls.len())
+        || calls.len() != results.len()
+        || response_state.as_ref().is_some_and(|s| !s.items.is_empty())
+        || calls.len() == 2 && calls[0].id == calls[1].id
+    {
+        return false;
+    }
+    let mut catalog = false;
+    for call in calls {
+        let Some(step @ TurnFrameStep::ToolResult { output, .. }) = results.iter().find(
+            |step| matches!(step, TurnFrameStep::ToolResult{output,..} if output.call_id==call.id),
+        ) else {
+            return false;
+        };
+        if call.arguments["op"] == "list" && refusals::invalid_note_arguments(step, call) {
+            continue;
+        }
+        if catalog
+            || discovery_sibling(call, step, symbol) != Some(Discovery::Catalog)
+            || output.metadata["total"] != 0
+            || output.metadata["returned"] != 0
+            || output.metadata["has_more"] != false
+        {
+            return false;
+        }
+        catalog = true;
+    }
+    catalog
 }
 
 fn first_search<'a>(
     steps: &'a [TurnFrameStep],
     input: &ModelInput,
     symbol: &str,
-) -> Option<(Search<'a>, Option<&'static str>)> {
+) -> Option<(Search<'a>, Option<Discovery>)> {
     let (
         TurnFrameStep::AssistantToolCalls {
             calls,
@@ -387,8 +449,9 @@ impl RuntimeActor {
             return None;
         }
         let rejected = refusals::rejected_lookup(steps);
-        if let Some(paths) =
-            empty_local_list(steps, input, owner, symbol).or_else(|| rejected.then(Vec::new))
+        let catalog = empty_catalog(steps, symbol);
+        if let Some(paths) = empty_local_list(steps, input, owner, symbol)
+            .or_else(|| (rejected || catalog).then(Vec::new))
         {
             if !guide::management::still_published(&self.services, key).await {
                 return None;
@@ -396,10 +459,12 @@ impl RuntimeActor {
             let transport = self.services.model_transport();
             let tool = transport.model_tool_name(PROJECT_MEMORY_TOOL);
             let mut data = json!({
-                "basis":if rejected {"rejected_lookup"} else {"empty_task_list"},
+                "basis":if catalog {"empty_tool_catalog"} else if rejected {"rejected_lookup"} else {"empty_task_list"},
                 "lookup_tool":tool,
                 "lookup":{"op":"search","query":key.memory_id,"limit":1},
-                "guidance":if rejected {
+                "guidance":if catalog {
+                    format!("The tool catalog had no match. For the earlier shared guide call {tool} with lookup unchanged. This tool is already available. Inspect the current files before relying on it.")
+                } else if rejected {
                     format!("No project lookup ran. A task-local list takes no limit. Use {tool} with lookup for the earlier project guide. Recheck current sources.")
                 } else {
                     format!("Only the task-local list was empty. To inspect the earlier project guide use {tool} with lookup. Recheck current sources.")
@@ -423,7 +488,7 @@ impl RuntimeActor {
             return Some(msg);
         }
         let (result, sibling) = first_search(steps, input, symbol)?;
-        if sibling != Some("rejected_project_list") && !self.inspection_context(true) {
+        if sibling != Some(Discovery::ProjectList) && !self.inspection_context(true) {
             return None;
         }
         if result.matches.len() <= sources::MAX_OPTIONS {
@@ -466,7 +531,7 @@ impl RuntimeActor {
             "lookup_tool":tool,
             "lookup":{"op":"search","query":key.memory_id,"limit":1},
             "guidance":match sibling {
-                Some("capability_search") => format!("The catalog did not consult project memory. To narrow these matches use {tool} with lookup unchanged, or inspect known files. Verify the originals."),
+                Some(Discovery::Catalog) => format!("The catalog did not consult project memory. To narrow these matches use {tool} with lookup unchanged, or inspect known files. Verify the originals."),
                 Some(_) => format!("The project list was rejected. To narrow these matches use {tool} with lookup unchanged, or inspect known files. Verify the originals."),
                 None => "Matches exceed one read batch. The earlier guide covers a subset at the searched versions. Inspect it if the entry is unclear, or read the active path directly. Verify the current originals.".to_owned()
             }

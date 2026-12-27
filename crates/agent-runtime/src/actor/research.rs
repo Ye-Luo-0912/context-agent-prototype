@@ -1005,9 +1005,15 @@ impl RuntimeActor {
                 self.stop_research(reason).await;
                 return false;
             }
-            if report_only {
+            if report_only
+                && let Some(history) = self
+                    .state
+                    .turn
+                    .as_ref()
+                    .and_then(|turn| turn.research.history.as_ref())
+            {
                 let mut numbered = input.clone();
-                if crate::research::review::number_child_pages(&mut numbered).is_some()
+                if crate::research::review::number_child_pages(&mut numbered, history).is_some()
                     && crate::budget::model_message_tokens(&numbered.into_messages())
                         .saturating_add(output_cap)
                         <= context_window

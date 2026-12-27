@@ -97,6 +97,66 @@ fn packed(turn: &ActiveTurn, input: &ModelInput) -> Vec<(usize, FileBodyWindow)>
     rows
 }
 
+pub(in crate::actor::project_memory) struct NarrowedPages {
+    pub pages: Vec<serde_json::Value>,
+    pub nearby: Vec<GuideRange>,
+}
+
+// Offer a location, never a value. Only compare short literal names
+// quoted in the current request against this same, digest-checked file.
+// A word match in a comment is still just a reason to inspect the line.
+fn adjacent_match(question: &str, source: &str, first: u32, last: u32) -> Option<(u32, u32)> {
+    if question.len() > 4096 || first == 0 || first > last {
+        return None;
+    }
+    let mut names = std::collections::BTreeSet::new();
+    for (open, close) in [('"', '"'), ('`', '`'), ('“', '”')] {
+        let mut tail = question;
+        while let Some((_, rest)) = tail.split_once(open) {
+            let Some((name, more)) = rest.split_once(close) else {
+                break;
+            };
+            tail = more;
+            if (1..=64).contains(&name.len())
+                && name.starts_with(|c: char| c.is_alphabetic() || c == '_')
+                && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+            {
+                names.insert(name);
+                if names.len() > 8 {
+                    return None;
+                }
+            }
+        }
+    }
+    if names.is_empty() {
+        return None;
+    }
+    let mut nearby = Vec::new();
+    for (i, line) in source.lines().enumerate() {
+        let n = u32::try_from(i + 1).ok()?;
+        if n > last.saturating_add(2) {
+            break;
+        }
+        if (first..=last).contains(&n) {
+            names.retain(|name| !has_word(line, name));
+        } else if n >= first.saturating_sub(2) {
+            nearby.push((n, line));
+        }
+    }
+    let mut positions = std::collections::BTreeSet::new();
+    for name in names {
+        let mut hits = nearby.iter().filter(|(_, line)| has_word(line, name));
+        if let Some((n, _)) = hits.next() {
+            if hits.next().is_some() {
+                return None;
+            }
+            positions.insert(*n);
+        }
+    }
+    let (&lo, &hi) = (positions.first()?, positions.last()?);
+    (hi - lo <= 1).then_some((lo, hi))
+}
+
 impl ActiveTurn {
     /// Describe a transition in the actual parent inputs. The complete
     /// page must have its own consumed receipt on this directive. Never
@@ -104,7 +164,7 @@ impl ActiveTurn {
     pub(in crate::actor::project_memory) fn narrowed_pages(
         &self,
         visible: &[FileBodyWindow],
-    ) -> Option<Vec<serde_json::Value>> {
+    ) -> Option<NarrowedPages> {
         let recall = &self.project_recall;
         let previous = &self.view_usage.pressure;
         if recall.directive_revision != Some(self.execution.directive_revision)
@@ -121,7 +181,8 @@ impl ActiveTurn {
             return None;
         }
         let (_, ranges) = selected_ranges(self)?;
-        let mut result = Vec::new();
+        let mut pages = Vec::new();
+        let mut nearby = Vec::new();
         for target in ranges {
             let Some(whole) = previous.previous().iter().find(|w| {
                 w.covers_file
@@ -132,26 +193,42 @@ impl ActiveTurn {
             }) else {
                 continue;
             };
-            if !recall.guide_reads.whole.iter().any(|i| {
-                (recall.lesson_start..previous.consumed_steps()).contains(i)
-                    && original(self, *i).is_some_and(|(_, w)| w == *whole)
-            }) {
+            let Some((output, _)) = recall
+                .guide_reads
+                .whole
+                .iter()
+                .rev()
+                .filter(|&&i| (recall.lesson_start..previous.consumed_steps()).contains(&i))
+                .filter_map(|&i| original(self, i))
+                .find(|(_, w)| w == whole)
+            else {
                 continue;
-            }
+            };
             let (Some(1), Some(total)) = (whole.start_line, whole.end_line) else {
                 continue;
             };
             let Some((start, end)) = contiguous_display(visible, &target, total) else {
                 continue;
             };
-            result.push(
+            if output.model_content.len() <= 32 * 1024
+                && let Some(text) = compact_whole_read(whole, &output.model_content)
+                && let Some((start_line, end_line)) =
+                    adjacent_match(&self.turn_frame.user_message, &text, start, end)
+            {
+                nearby.push(GuideRange {
+                    path: target.path.clone(),
+                    start_line,
+                    end_line,
+                });
+            }
+            pages.push(
                 json!({"path":target.path,"visible":[start,end],"earlier_whole_lines":total}),
             );
-            if result.len() == 2 {
+            if pages.len() == 2 {
                 break;
             }
         }
-        (!result.is_empty()).then_some(result)
+        (!pages.is_empty()).then_some(NarrowedPages { pages, nearby })
     }
 
     /// A gaps-only delegation can omit a page only when its original call
@@ -356,6 +433,40 @@ pub(in crate::actor::project_memory) fn selected_pages(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_unambiguous_nearby_quoted_name_outside_the_display_is_a_lead() {
+        let source = "lane\nroute_id\nrun\nalert\ntimeout\nzone\nnext\n";
+        assert_eq!(
+            adjacent_match("show \"timeout\"", source, 3, 4),
+            Some((5, 5))
+        );
+        assert_eq!(
+            adjacent_match("check `route_id`", source, 3, 4),
+            Some((2, 2))
+        );
+        assert_eq!(adjacent_match("check “zone”", source, 3, 4), Some((6, 6)));
+        assert_eq!(
+            adjacent_match("check “zone” and `timeout`", source, 3, 4),
+            Some((5, 6))
+        );
+        assert_eq!(
+            adjacent_match("`route_id` and `lane`", source, 3, 4),
+            Some((1, 2))
+        );
+        for q in [
+            "timeout",
+            "\"route\"",
+            "\"timeout",
+            "\"next\"",
+            "`run`",
+            "`lane` `zone`",
+        ] {
+            assert_eq!(adjacent_match(q, source, 3, 4), None);
+        }
+        assert_eq!(adjacent_match("`lane`", "lane\na\nlane", 1, 2), None);
+        assert_eq!(adjacent_match("`lane`", "a\nlane\nlane", 1, 1), None);
+    }
 
     #[test]
     fn an_excerpt_cannot_hide_a_hole_or_a_stale_version() {

@@ -417,6 +417,18 @@ impl RuntimeActor {
                     detail["optional"] = serde_json::json!(
                         "Use lookup if helpful, or inspect sources directly. Verify current contents."
                     );
+                    if entry.guide_files.is_some()
+                        && let Some(search) = detail["search_tool"].as_str()
+                    {
+                        let lookup = detail["lookup_tool"].as_str()?;
+                        let mut named = detail.clone();
+                        named["optional"] = serde_json::json!(format!(
+                            "For the shared guide call {lookup} with lookup. For code call {search} with find_source. Both are available now. Check current originals."
+                        ));
+                        if named.to_string().len() <= 768 {
+                            detail = named;
+                        }
+                    }
                 }
             }
             // Before the model decides to look up a unique guide it may

@@ -38,6 +38,9 @@ async def narrow(binary, root, baseline):
     for label, actions, cap, options in [
         ("focus", sequence, 8, {}),
         ("two", [initial, c], 5, {"additional": {0: [marked(1, "4-5")]}}),
+        ("quoted", [initial, b], 5, {"question": t.FOLLOW}),
+        ("partial-word", [initial, b], 5, {"question": 'Inspect `HarborRoute` for "time".'}),
+        ("two-fields", [initial, b], 5, {"question": t.FOLLOW + ' Check "source" too.'}),
         ("once", sequence + [c], 8, {}),
         ("older-mode", sequence, 8, {"mode": "adaptive"}),
         ("already-present", sequence[:4], 7, {}),
@@ -59,11 +62,19 @@ async def narrow(binary, root, baseline):
         if label == "deduplicated":
             check(row["range_references"] and len([w for w in receipts[5] if w["path"] == t.PATHS[0]]) == 1,
                   "missing shortened reference control")
-        expected = label in ("focus", "two", "once", "deduplicated") and not baseline
+        early = label in ("two", "quoted", "partial-word", "two-fields")
+        expected = (early or label in ("focus", "once", "deduplicated")) and not baseline
         check(len(notices) == int(expected), "unexpected transition " + label)
         if expected:
             i, event = notices[0]
-            check(event["basis"] == "provider" and i == (2 if label == "two" else 5), "wrong timing")
+            check(event["basis"] == "provider" and i == (2 if early else 5), "wrong timing")
+            if label in ("quoted", "two", "two-fields"):
+                end = 6 if label == "two-fields" else 5
+                check(event["nearby"] == [dict(path=t.PATHS[0], start_line=5, end_line=end)]
+                      and event["tool"] in p.names(lab.packets[i]) and "47" not in json.dumps(event),
+                      "missing or disclosed field")
+            else:
+                check("nearby" not in event, "invented nearby position")
             items = event["narrowed"]
             check(len(items) == (2 if label == "two" else 1), "lost an eligible page")
             for item in items:
@@ -75,6 +86,7 @@ async def narrow(binary, root, baseline):
                       and [min(w["start_line"] for w in pages), max(w["end_line"] for w in pages)] == item["visible"],
                       "unconfirmed line attribution")
         results[label] = dict(counts(row), narrowed=[item["narrowed"] for _, item in notices],
+                              nearby=[v["nearby"] for _, v in notices if "nearby" in v],
                               coverage=[evidence(q) for q in lab.packets])
     return results
 
@@ -116,6 +128,11 @@ async def excerpts(binary, root, baseline):
         first, last = [s["cards"]["research_goal"] for s in row["surface"] if "research_goal" in s["cards"]]
         check("file_numbers" not in first and ("file_numbers" in last) == (not baseline and key != "unread")
               and last["paths"] == sorted(t.PATHS[:2]), "file positions available without a final full read")
+        if "file_numbers" in last:
+            pages = [json.loads(m["content"]) for m in lab.packets[2]["messages"] if m["role"] == "tool"]
+            check(last["file_numbers"] == [1, 2] and len(pages) == 2 and all(
+                page["max_quote_lines"] == 3 and page["file_number"] == last["paths"].index(page["path"]) + 1
+                for page in pages), "child file number is tied to the wrong path")
         card = t.one(row, "research_check")
         check(card["all_targets_cited"] == valid and card["report_complete"] == valid
               and row["child"] == 2 and row["parent"] == 3 and not row["writes"], "wrong report " + key)
