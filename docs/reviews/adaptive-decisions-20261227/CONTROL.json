@@ -1,0 +1,849 @@
+{
+  "context-choices": {
+    "base": {
+      "sha256": "ac641bf9f5688c2e335b7e51f23dca8d7f481dd382c7acd0e0a010becaa97961",
+      "cases": {
+        "pair": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[true,false],[true,true],[false,true]],
+          "packets": 6,
+          "bytes": 117275,
+          "tools": 69159,
+          "statuses": [{"applied":false,"pending_batch":true},{"applied":true,"scope":"this turn, subject to version and space","selected_files":2},{},{},{}],
+          "reads": 5,
+          "reviews": 1
+        },
+        "reverse": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[false,true],[true,true],[true,false]],
+          "packets": 6,
+          "bytes": 117368,
+          "tools": 69159,
+          "statuses": [{"applied":false,"pending_batch":true},{"applied":true,"scope":"this turn, subject to version and space","selected_files":2},{},{},{}],
+          "reads": 5,
+          "reviews": 1
+        },
+        "focus": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,false],[false,true],[true,true],[true,true],[true,true],[false,true]],
+          "packets": 7,
+          "bytes": 153538,
+          "tools": 81438,
+          "statuses": [{"applied":true,"scope":"this turn, subject to version and space","selected_files":1},{},{},{},{}],
+          "reads": 5,
+          "reviews": 1
+        },
+        "revise": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,true],[true,true],[false,true],[false,true]],
+          "packets": 6,
+          "bytes": 117083,
+          "tools": 69159,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":false,"reason":"Use path:first-last or path:line with positive absolute line numbers","view_unchanged":true},
+            {}
+          ],
+          "reads": 5,
+          "reviews": 1
+        }
+      },
+      "sessions": 4
+    },
+    "binary": {
+      "sha256": "fbc5f4f4c32c1b9381b4e6bac752d934c76a9fdafff4efcfa35dc89498da97f7",
+      "cases": {
+        "pair": {
+          "answer_supported": true,
+          "coverage": [[false,false],[true,true],[false,false],[true,false],[true,true],[true,true]],
+          "packets": 6,
+          "bytes": 117602,
+          "tools": 69219,
+          "statuses": [{"applied":false,"pending_batch":true},{"applied":true,"scope":"this turn, subject to version and space","selected_files":2},{},{},{}],
+          "reads": 5,
+          "reviews": 1
+        },
+        "reverse": {
+          "answer_supported": true,
+          "coverage": [[false,false],[true,true],[false,false],[false,true],[true,true],[true,true]],
+          "packets": 6,
+          "bytes": 117733,
+          "tools": 69219,
+          "statuses": [{"applied":false,"pending_batch":true},{"applied":true,"scope":"this turn, subject to version and space","selected_files":2},{},{},{}],
+          "reads": 5,
+          "reviews": 1
+        },
+        "focus": {
+          "answer_supported": true,
+          "coverage": [[false,false],[true,false],[false,true],[true,true],[true,true],[true,true],[true,true]],
+          "packets": 7,
+          "bytes": 151167,
+          "tools": 81508,
+          "statuses": [{"applied":true,"scope":"this turn, subject to version and space","selected_files":1},{},{},{},{}],
+          "reads": 5,
+          "reviews": 1
+        },
+        "revise": {
+          "answer_supported": true,
+          "coverage": [[false,false],[true,true],[false,true],[true,true],[true,true],[true,true]],
+          "packets": 6,
+          "bytes": 117741,
+          "tools": 69219,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":true,"carried_files":1,"revised_files":1,"scope":"this turn, subject to version and space","selected_files":2},
+            {}
+          ],
+          "reads": 5,
+          "reviews": 1
+        },
+        "expires": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[true,false],[true,true],[true,true],[true,true],[false,false]],
+          "packets": 8,
+          "bytes": 163219,
+          "tools": 91991,
+          "statuses": [{"applied":false,"pending_batch":true},{"applied":true,"scope":"this turn, subject to version and space","selected_files":2},{},{},{},{},{}],
+          "reads": 7,
+          "reviews": 1
+        },
+        "narrow-again": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,false],[false,true],[true,true],[true,true],[false,true],[false,true]],
+          "packets": 7,
+          "bytes": 151326,
+          "tools": 81508,
+          "statuses": [{"applied":true,"scope":"this turn, subject to version and space","selected_files":1},{},{},{},{}],
+          "reads": 5,
+          "reviews": 1
+        },
+        "sum-lines": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[true,false],[true,true],[false,true]],
+          "packets": 6,
+          "bytes": 126132,
+          "tools": 69219,
+          "statuses": [{"applied":false,"pending_batch":true},{"applied":true,"scope":"this turn, subject to version and space","selected_files":2},{},{},{}],
+          "reads": 5,
+          "reviews": 1
+        },
+        "edit-pair": {
+          "answer_supported": true,
+          "coverage": [[false,false],[true,true],[false,false],[true,true],[true,true],[true,true]],
+          "packets": 6,
+          "bytes": 122835,
+          "tools": 69219,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"carried_files":0,"revised_files":2,"scope":"this turn, subject to version and space","selected_files":2},
+            {}
+          ],
+          "reads": 6,
+          "reviews": 1
+        },
+        "missing": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[false,false],[false,false],[false,false]],
+          "packets": 6,
+          "bytes": 117323,
+          "tools": 69219,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":false,"reason":"Use revise only for paths already selected","view_unchanged":true},
+            {}
+          ],
+          "reads": 5,
+          "reviews": 1
+        },
+        "outside-page": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[false,false],[false,false],[false,false]],
+          "packets": 6,
+          "bytes": 119227,
+          "tools": 69219,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":false,"reason":"Choose a smaller interval within one complete native read page","view_unchanged":true},
+            {}
+          ],
+          "reads": 5,
+          "reviews": 1
+        },
+        "bad-sibling": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[true,true],[false,false],[false,false]],
+          "packets": 6,
+          "bytes": 122565,
+          "tools": 69219,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":false,"pending_batch":true},
+            {"applied":false,"reason":"Use one positive inclusive interval per file, at most 64 lines total","view_unchanged":true},
+            {}
+          ],
+          "reads": 6,
+          "reviews": 1
+        },
+        "unmarked": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[true,true],[false,false],[false,false]],
+          "packets": 6,
+          "bytes": 122322,
+          "tools": 69219,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":false,"reason":"Mark each read's own page in one read-only batch, one interval per file","view_unchanged":true},
+            {},
+            {}
+          ],
+          "reads": 6,
+          "reviews": 1
+        },
+        "duplicate": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[true,false],[false,false],[false,false]],
+          "packets": 6,
+          "bytes": 119656,
+          "tools": 69219,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":false,"reason":"Mark each read's own page in one read-only batch, one interval per file","view_unchanged":true},
+            {"applied":false,"reason":"Mark each read's own page in one read-only batch, one interval per file","view_unchanged":true},
+            {}
+          ],
+          "reads": 6,
+          "reviews": 1
+        },
+        "mixed": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[true,true],[false,false],[false,false]],
+          "packets": 6,
+          "bytes": 122265,
+          "tools": 69219,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":false,"reason":"Mark each read's own page in one read-only batch, one interval per file","view_unchanged":true},
+            {"applied":false,"reason":"Mark each read's own page in one read-only batch, one interval per file","view_unchanged":true},
+            {}
+          ],
+          "reads": 6,
+          "reviews": 1
+        },
+        "over-budget": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[true,true],[false,false],[false,false]],
+          "packets": 6,
+          "bytes": 122526,
+          "tools": 69219,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":false,"pending_batch":true},
+            {"applied":false,"reason":"Select at most 64 lines total","view_unchanged":true},
+            {}
+          ],
+          "reads": 6,
+          "reviews": 1
+        },
+        "legacy": {
+          "answer_supported": false,
+          "coverage": [[false,false],[true,true],[false,false],[true,false],[false,false],[false,false]],
+          "packets": 6,
+          "bytes": 116732,
+          "tools": 67347,
+          "statuses": [
+            {"applied":false,"pending_batch":true},
+            {"applied":true,"scope":"this turn, subject to version and space","selected_files":2},
+            {},
+            {"applied":false,"reason":"Extending or revising a selection is unavailable","view_unchanged":true},
+            {}
+          ],
+          "reads": 5,
+          "reviews": 1
+        }
+      },
+      "sessions": 16
+    }
+  },
+  "guide-learning": {
+    "base": {
+      "sha256": "ac641bf9f5688c2e335b7e51f23dca8d7f481dd382c7acd0e0a010becaa97961",
+      "history": {
+        "sequence": [
+          {"offer":[],"recorded":null,"reads":2,"parent":4,"bytes":71302},
+          {"offer":[],"recorded":null,"reads":2,"parent":4,"bytes":72826},
+          {"offer":[],"recorded":null,"reads":2,"parent":4,"bytes":80053},
+          {"offer":[],"recorded":null,"reads":2,"parent":4,"bytes":79945},
+          {"offer":[],"recorded":null,"reads":2,"parent":4,"bytes":79781},
+          {"offer":[],"recorded":null,"reads":2,"parent":4,"bytes":79855}
+        ],
+        "private": true,
+        "stale_suppressed": true
+      },
+      "merge": {
+        "start": {
+          "parent": 5,
+          "tools": [["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90044,
+          "tool_bytes": 57783,
+          "sources": []
+        },
+        "end": {
+          "parent": 5,
+          "tools": [["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90237,
+          "tool_bytes": 57783,
+          "sources": []
+        },
+        "equal": {
+          "parent": 5,
+          "tools": [["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90364,
+          "tool_bytes": 57783,
+          "sources": []
+        },
+        "cover": {
+          "parent": 5,
+          "tools": [["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90364,
+          "tool_bytes": 57783,
+          "sources": []
+        },
+        "distant": {
+          "parent": 5,
+          "tools": [["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90440,
+          "tool_bytes": 57783,
+          "sources": []
+        },
+        "offer": {
+          "parent": 5,
+          "tools": [["project.memory",true],["project.memory",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 89585,
+          "tool_bytes": 57783,
+          "sources": []
+        }
+      },
+      "together": {
+        "setup": {
+          "parent": 5,
+          "tools": [["fs.read",true],["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 98303,
+          "tool_bytes": 57783,
+          "sources": ["selected_lines"]
+        },
+        "parallel": {
+          "parent": 3,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 58893,
+          "tool_bytes": 35934,
+          "sources": []
+        },
+        "last": {
+          "parent": 3,
+          "tools": [["search.grep",true],["fs.read",true],["fs.read",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 57886,
+          "tool_bytes": 35934,
+          "sources": []
+        },
+        "plain": {
+          "parent": 3,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 56264,
+          "tool_bytes": 35031,
+          "sources": []
+        }
+      },
+      "sessions": 19
+    },
+    "binary": {
+      "sha256": "fbc5f4f4c32c1b9381b4e6bac752d934c76a9fdafff4efcfa35dc89498da97f7",
+      "history": {
+        "sequence": [
+          {"offer":[],"recorded":{"index":0,"before":0,"after":1,"prompted":false},"reads":2,"parent":4,"bytes":71342},
+          {"offer":[],"recorded":{"index":0,"before":0,"after":1,"prompted":false},"reads":2,"parent":4,"bytes":72866},
+          {"offer":[[2,2]],"recorded":{"index":0,"before":0,"after":1,"prompted":true},"reads":2,"parent":4,"bytes":80445},
+          {"offer":[[2,2]],"recorded":null,"reads":2,"parent":4,"bytes":80337},
+          {"offer":[[2,3]],"recorded":null,"reads":2,"parent":4,"bytes":80173},
+          {"offer":[],"recorded":null,"reads":2,"parent":4,"bytes":79895}
+        ],
+        "private": true,
+        "stale_suppressed": true
+      },
+      "merge": {
+        "start": {
+          "parent": 5,
+          "tools": [["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90094,
+          "tool_bytes": 57833,
+          "sources": []
+        },
+        "end": {
+          "parent": 5,
+          "tools": [["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90287,
+          "tool_bytes": 57833,
+          "sources": []
+        },
+        "equal": {
+          "parent": 5,
+          "tools": [["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90414,
+          "tool_bytes": 57833,
+          "sources": []
+        },
+        "cover": {
+          "parent": 5,
+          "tools": [["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90414,
+          "tool_bytes": 57833,
+          "sources": []
+        },
+        "distant": {
+          "parent": 5,
+          "tools": [["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90490,
+          "tool_bytes": 57833,
+          "sources": []
+        },
+        "offer": {
+          "parent": 5,
+          "tools": [["project.memory",true],["project.memory",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 90292,
+          "tool_bytes": 57833,
+          "sources": ["adjacent_guides"]
+        },
+        "combine": {
+          "parent": 5,
+          "tools": [["project.memory",true],["project.memory",true],["fs.read",true],["task.notes",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 93152,
+          "tool_bytes": 57833,
+          "sources": ["adjacent_guides"]
+        },
+        "self": {
+          "parent": 5,
+          "tools": [["project.memory",true],["project.memory",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 89713,
+          "tool_bytes": 57833,
+          "sources": []
+        },
+        "same": {
+          "parent": 5,
+          "tools": [["project.memory",true],["project.memory",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 89515,
+          "tool_bytes": 57833,
+          "sources": []
+        },
+        "contained": {
+          "parent": 5,
+          "tools": [["project.memory",true],["project.memory",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 89723,
+          "tool_bytes": 57833,
+          "sources": []
+        },
+        "gap": {
+          "parent": 5,
+          "tools": [["project.memory",true],["project.memory",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 89635,
+          "tool_bytes": 57833,
+          "sources": []
+        },
+        "short": {
+          "parent": 5,
+          "tools": [["project.memory",true],["project.memory",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 1,
+          "delivered": true,
+          "bytes": 89885,
+          "tool_bytes": 57833,
+          "sources": []
+        }
+      },
+      "together": {
+        "setup": {
+          "parent": 5,
+          "tools": [["fs.read",true],["fs.read",true],["task.notes",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [["project.memory",true]],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 98830,
+          "tool_bytes": 57833,
+          "sources": ["selected_lines"]
+        },
+        "parallel": {
+          "parent": 3,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["task.notes",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 63817,
+          "tool_bytes": 35964,
+          "sources": ["renewed_guide"]
+        },
+        "last": {
+          "parent": 3,
+          "tools": [["search.grep",true],["fs.read",true],["fs.read",true],["project.memory",true],["task.notes",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 62786,
+          "tool_bytes": 35964,
+          "sources": ["renewed_guide"]
+        },
+        "plain": {
+          "parent": 3,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["task.notes",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 61170,
+          "tool_bytes": 35061,
+          "sources": ["renewed_guide"]
+        },
+        "partial": {
+          "parent": 3,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 56062,
+          "tool_bytes": 35061,
+          "sources": []
+        },
+        "incomplete": {"parent":3,"tools":[["project.memory",true],["fs.read",true]],"reviews":1,"local_writes":0,"approvals":[],"direct_reads":1,"delivered":true,"bytes":53906,"tool_bytes":35061,"sources":[]},
+        "extra": {
+          "parent": 3,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 3,
+          "delivered": true,
+          "bytes": 59674,
+          "tool_bytes": 35964,
+          "sources": []
+        },
+        "repeat": {
+          "parent": 3,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["fs.read",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 3,
+          "delivered": true,
+          "bytes": 59117,
+          "tool_bytes": 35964,
+          "sources": []
+        },
+        "two-lookups": {
+          "parent": 3,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["project.memory",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 64215,
+          "tool_bytes": 35964,
+          "sources": []
+        },
+        "two-searches": {
+          "parent": 3,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["search.grep",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 59725,
+          "tool_bytes": 35964,
+          "sources": []
+        },
+        "clipped": {
+          "parent": 3,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 59539,
+          "tool_bytes": 35964,
+          "sources": []
+        },
+        "local-only": {
+          "parent": 4,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["task.notes",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 88803,
+          "tool_bytes": 47350,
+          "sources": ["renewed_guide"]
+        },
+        "correction": {
+          "parent": 4,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["task.notes",false],["task.notes",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 86646,
+          "tool_bytes": 47350,
+          "sources": ["renewed_guide","renewed_guide"]
+        },
+        "id-only": {
+          "parent": 4,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["task.notes",false],["task.notes",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 86647,
+          "tool_bytes": 47350,
+          "sources": ["renewed_guide","renewed_guide"]
+        },
+        "with-draft": {
+          "parent": 4,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["task.notes",false],["task.notes",true]],
+          "reviews": 1,
+          "local_writes": 1,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 86759,
+          "tool_bytes": 47350,
+          "sources": ["renewed_guide","renewed_guide"]
+        },
+        "no-retry": {
+          "parent": 5,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["task.notes",false],["task.notes",false]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 105304,
+          "tool_bytes": 58736,
+          "sources": ["renewed_guide","renewed_guide"]
+        },
+        "unknown": {
+          "parent": 4,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["task.notes",false]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 81933,
+          "tool_bytes": 47350,
+          "sources": ["renewed_guide"]
+        },
+        "unrelated-extra": {
+          "parent": 4,
+          "tools": [["project.memory",true],["fs.read",true],["fs.read",true],["search.grep",true],["task.notes",false]],
+          "reviews": 1,
+          "local_writes": 0,
+          "approvals": [],
+          "direct_reads": 2,
+          "delivered": true,
+          "bytes": 82311,
+          "tool_bytes": 47350,
+          "sources": ["renewed_guide"]
+        }
+      },
+      "sessions": 39
+    }
+  },
+  "child-selection": {
+    "base": {
+      "sha256": "ac641bf9f5688c2e335b7e51f23dca8d7f481dd382c7acd0e0a010becaa97961",
+      "cases": {
+        "not-enough": {"decisions":[3,0],"reviews":1,"bytes":52657,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "empty": {"decisions":[3,0],"reviews":1,"bytes":56163,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "foreign": {"decisions":[3,0],"reviews":1,"bytes":56109,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "skip-visible": {"decisions":[3,0],"reviews":1,"bytes":56179,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "hypothesis": {"decisions":[3,0],"reviews":1,"bytes":56197,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "missing-collect": {"decisions":[3,0],"reviews":1,"bytes":55951,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "old": {"decisions":[3,0],"reviews":1,"bytes":52510,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "unavailable": {"decisions":[3,0],"reviews":1,"bytes":56135,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0}
+      },
+      "sessions": 8
+    },
+    "binary": {
+      "sha256": "fbc5f4f4c32c1b9381b4e6bac752d934c76a9fdafff4efcfa35dc89498da97f7",
+      "cases": {
+        "not-enough": {"decisions":[3,0],"reviews":1,"bytes":52687,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "empty": {"decisions":[3,0],"reviews":1,"bytes":56406,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "foreign": {"decisions":[3,0],"reviews":1,"bytes":54432,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "skip-visible": {"decisions":[3,0],"reviews":1,"bytes":55093,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "hypothesis": {"decisions":[3,0],"reviews":1,"bytes":55111,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "missing-collect": {"decisions":[3,0],"reviews":1,"bytes":54558,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "old": {"decisions":[3,0],"reviews":1,"bytes":52510,"tools":[["research.request",false]],"delivered":true,"quotes":[],"differences":0,"followups":0},
+        "duplicate": {"decisions":[3,2],"reviews":1,"bytes":58371,"tools":[["research.request",true]],"delivered":true,"quotes":[0,0],"differences":0,"followups":0},
+        "overlong": {"decisions":[3,2],"reviews":1,"bytes":58615,"tools":[["research.request",true]],"delivered":true,"quotes":[1,1],"differences":0,"followups":0},
+        "missing": {"decisions":[3,2],"reviews":1,"bytes":58539,"tools":[["research.request",true]],"delivered":true,"quotes":[1,1],"differences":0,"followups":0},
+        "extra": {"decisions":[3,2],"reviews":1,"bytes":58331,"tools":[["research.request",true]],"delivered":true,"quotes":[0,0],"differences":0,"followups":0},
+        "unread": {"decisions":[3,2],"reviews":1,"bytes":57896,"tools":[["research.request",true]],"delivered":true,"quotes":[1,1],"differences":0,"followups":0},
+        "outside": {"decisions":[3,2],"reviews":1,"bytes":58351,"tools":[["research.request",true]],"delivered":true,"quotes":[0,0],"differences":0,"followups":0},
+        "unknown-key": {"decisions":[3,2],"reviews":1,"bytes":58391,"tools":[["research.request",true]],"delivered":true,"quotes":[0,0],"differences":0,"followups":0},
+        "bad-json": {"decisions":[3,2],"reviews":1,"bytes":58361,"tools":[["research.request",true]],"delivered":true,"quotes":[0,0],"differences":0,"followups":0},
+        "bare": {"decisions":[3,2],"reviews":1,"bytes":48813,"tools":[["research.request",true]],"delivered":true,"quotes":[2,2],"differences":0,"followups":0},
+        "tentative": {"decisions":[3,2],"reviews":1,"bytes":50239,"tools":[["research.request",true]],"delivered":true,"quotes":[2,2],"differences":1,"followups":1},
+        "reverse": {"decisions":[3,2],"reviews":1,"bytes":50219,"tools":[["research.request",true]],"delivered":true,"quotes":[2,2],"differences":1,"followups":1},
+        "no-open": {"decisions":[3,2],"reviews":1,"bytes":50291,"tools":[["research.request",true]],"delivered":true,"quotes":[2,2],"differences":1,"followups":1},
+        "single-wrapper": {"decisions":[3,2],"reviews":1,"bytes":50289,"tools":[["research.request",true]],"delivered":true,"quotes":[2,2],"differences":1,"followups":1},
+        "unoffered-read": {"decisions":[3,2],"reviews":1,"bytes":55565,"tools":[["research.request",true]],"delivered":true,"quotes":[],"differences":0,"followups":0}
+      },
+      "restore": {
+        "start": {"decisions":[3,2],"reviews":1,"bytes":60420,"tools":[["research.request",true]],"delivered":true,"quotes":[2,2],"differences":1,"followups":1},
+        "resume": {"decisions":[1,0],"reviews":0,"bytes":18595,"tools":[],"delivered":true,"quotes":[2],"differences":0,"followups":0},
+        "changed": {"decisions":[2,0],"reviews":0,"bytes":40303,"tools":[["fs.read",true]],"delivered":true,"quotes":[],"differences":0,"followups":0}
+      },
+      "sessions": 24
+    }
+  },
+  "focus_helper_sha256": "7ff6d035d23a8081f53c672473ff4f02cadeae03db8dd6ea52413494deaaf94b",
+  "session_counts": {"base":31,"binary":79}
+}

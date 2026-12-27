@@ -393,7 +393,7 @@ mode extends `adaptive` and is off by default.
   reset-only candidates even after withdrawal. An explicit selection of
   current original pages can propose a revised or combined local guide.
   Publication still needs its own approved request.
-- In model-selected research, an optional `review` names one short target
+- In model-selected research, an optional `review` can name one short target
   per selected file, up to four files. `intent=collect` can use one batch
   and stop after complete reads. `intent=challenge` requires an independent
   review with a hypothesis. A cited verdict remains a model opinion.
@@ -403,6 +403,13 @@ mode extends `adaptive` and is off by default.
   parent sees only opinions paired with checked excerpts. Oversized
   findings and open questions are counted separately. Citation coverage,
   report completeness and correctness are separate considerations.
+- For `review={"intent":"independent"}`, omit `targets` to let the child
+  cite one 1–3 line span per selected file. An explicit empty list is
+  invalid. With every original still fully visible and no failed reads,
+  the last child slot becomes report-only. `answers` then cites one-based
+  claim positions. Incomplete selection can retain separately verified
+  excerpts without opinions. Missing `open` stays unknown. No range is
+  trusted until checked against authorized current observations.
 - For independent review, the parent may include a provisional
   `parent_answer` on `research.request` (one nonempty line, up to 192
   characters). Rust callers omitting it should pass `parent_answer: None`.
@@ -473,20 +480,29 @@ mode extends `adaptive` and is off by default.
   `plan`. Rust callers constructing `TaskNoteRequest::Retain` should
   pass `plan: None` and `reply: None` for plain retention and handle the new
   `ResearchIntent::Independent` variant in exhaustive matches.
-- A wider direct reread after actual exposure of a selection can keep the
-  same-version page for at most two further consumed parent requests
-  within the joint selection limits. A fresh selection supersedes it.
-  No storage lease or additional model decision is created.
+- Two consecutive wider rereads of different selected files may share
+  the next two consumed parent requests within the same aggregate limits.
+  A shorter direct reread can replace the broad page. To change an
+  existing selection without losing other files, use `["revise","3-5"]`
+  or `["revise","this"]` on each read in a batch. No extra dispatch or
+  storage lease is created.
 - A complete symbol search followed by one complete batch can offer
-  local navigation. A stale lookup can also be paired with one native
-  search. Only original file reads support a retained guide.
+  local navigation. A stale lookup can share a batch with its complete
+  replacement originals and one native search. Only original file reads
+  support a retained guide. Two complementary guides may also be combined
+  locally after checking both publications and all current originals.
+- A `guide_alternative` may show a nearby range learned from matching
+  delivered tasks in this named session. Two distinct tasks and questions
+  and a strict majority are required. Following a suggested expansion
+  cannot reinforce it. Each new consumer still reads current sources.
 - On eligible autonomous inspection turns with checkpoints, a standalone
   `task.notes` retain of a guide may include `reply`. Copy the current
   `lesson_candidate.retain` object and add the optional answer. It goes
   through ordinary review and delivery after the local checkpoint.
   This has no effect on publication, approval or task completion.
-  A refused useful vote on a fresh renewal can prompt one revalidated
-  offer with a different token. See the
+  A refused useful vote or a retain missing the ID on a fresh renewal
+  can prompt one revalidated offer with a different token. A confirmed
+  local save marks the retain action as complete. See the
   [session examples](AGENT_RUNTIME_SESSION.md#保存导航时一并提交普通答复).
 - With `collect` and `gaps_only=true`, fully observed direct ranges can
   jointly satisfy a target at the same rechecked file revision. Ordinary
