@@ -1,0 +1,2118 @@
+{
+  "mode": "Synthetic workflow control. One row per case, never a provider charge or evidence of model adoption.",
+  "revisions": {
+    "2f89bcc8": {
+      "manifest_sha256": "50790cdc3d0d6588d3e56a477a07acfeedb6b2b222efa1c0d19d59a1377eba0a",
+      "inputs": 7323,
+      "windows_session": "a902135c25fb4824a338028cda055beafc5f0310bf83ccfc85ecab298ba8c7f9",
+      "ubuntu_session": "d068d494a33ff9b82877ebabfd2bc2ed775113f3159e29b923d2f28d33797fb0"
+    },
+    "758e3618": {
+      "manifest_sha256": "54b7f47b6676b245c7817fc761f4aafd908083257bc2522bbb449d56e5de0167",
+      "inputs": 7328,
+      "windows_session": "2216d37130b840c369099d2509ec57e832eef094092389ab12eee75be9d004c7",
+      "ubuntu_session": "1bbbe3dd27026edd8f71a0c7b28996d1f6fdaa69cfbc25b3593ddf3d260f7a77"
+    },
+    "b30eb782": {
+      "manifest_sha256": "7e6792f592b800dce955fee8c541a5a40203acd374a0301473ebad0588d12323",
+      "inputs": 7330,
+      "windows_session": "e8e0757877468efe6cf3b7592fac7e96ccf1706c3b32ea639011a02822e9fbc8",
+      "ubuntu_session": "7137b560d570967086bc7b26d7fca4f4394e480d2b71bd07a4b4bd037c5e826a"
+    },
+    "804a14eb": {
+      "manifest_sha256": "7ba2efe2c71c2aed08962354e059f7518c4e259a113eb3b46391c43513a14f25",
+      "inputs": 7331,
+      "windows_session": "473214b351eee8f248a642f7abfdcbe36393df69faaa045d18e50b5f71dad6d1",
+      "ubuntu_session": "91fbcdaa0221811fe9e313822e01923bc0f694989ff2d6785541a3220cbd93c4"
+    }
+  },
+  "byte_comparison": {
+    "base": {
+      "bytes": 89448,
+      "by_request": [
+        15800,
+        17625,
+        19361,
+        18286,
+        18376
+      ],
+      "tool_table_changed": [
+        true,
+        false,
+        false,
+        false
+      ],
+      "prefix_lower_bound": [
+        1024,
+        1024,
+        2048,
+        2048
+      ]
+    },
+    "pilot": {
+      "bytes": 89151,
+      "by_request": [
+        15778,
+        17591,
+        19302,
+        18195,
+        18285
+      ],
+      "tool_table_changed": [
+        true,
+        false,
+        false,
+        false
+      ],
+      "prefix_lower_bound": [
+        1024,
+        1024,
+        2048,
+        2048
+      ]
+    },
+    "replace": {
+      "bytes": 93331,
+      "by_request": [
+        15778,
+        18862,
+        19829,
+        19386,
+        19476
+      ],
+      "tool_table_changed": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "prefix_lower_bound": [
+        1024,
+        3072,
+        3072,
+        4096
+      ]
+    },
+    "repeat-paths": {
+      "bytes": 90607,
+      "by_request": [
+        15778,
+        18872,
+        19339,
+        18264,
+        18354
+      ],
+      "tool_table_changed": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "prefix_lower_bound": [
+        1024,
+        1024,
+        2048,
+        2048
+      ]
+    },
+    "extend": {
+      "bytes": 90420,
+      "by_request": [
+        15778,
+        18860,
+        19302,
+        18195,
+        18285
+      ],
+      "tool_table_changed": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "prefix_lower_bound": [
+        1024,
+        1024,
+        2048,
+        2048
+      ]
+    }
+  },
+  "windows": {
+    "suites": {
+      "safety": {
+        "count": 10,
+        "control_sha256": "7b2f60350cfac0a2406798b08958635a14461415252ab4268a769df555a19228"
+      },
+      "repair": {
+        "count": 20,
+        "control_sha256": "c330e47ab52f65d1972fd8e90ffa9deede2c220817d3407d5598bd3a5735b5be"
+      },
+      "selection": {
+        "count": 32,
+        "control_sha256": "8b42b1b55c180e961b8a243a66bda41c125b43bd0a03410ce69725cb12e43f6a"
+      },
+      "comparison": {
+        "count": 18,
+        "control_sha256": "dbf7254e639569a7c90fa187eb9b11ea298da8a1081acfd6708925dfa4e2aead"
+      },
+      "reply": {
+        "count": 8,
+        "control_sha256": "c23a04bac73fd88f07597447222e97eb96276e24397ffe032fa26c140e81f0fd"
+      },
+      "scope": {
+        "count": 15,
+        "control_sha256": "aa225c87add9dba747d8663a2642e926bc995e8ad8ee1c1e0c89b06def00308d"
+      },
+      "decision": {
+        "count": 51,
+        "control_sha256": "97439e547580534ae8da0805ea2015944521e76801467fb63357dad60daa9f17"
+      }
+    },
+    "scenarios": 154
+  },
+  "before_repair": {
+    "callers/follow": {
+      "delivered": true,
+      "parent": 4,
+      "child": 0,
+      "request_bytes": 56368,
+      "child_bytes": 0,
+      "tools": [
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "capability.manage",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ]
+      ],
+      "writes": 0,
+      "approvals": [],
+      "stopped": [
+        "cumulative_budget"
+      ],
+      "reviews": 0,
+      "child_meter": [],
+      "cards": [
+        [
+          "source_lookup"
+        ],
+        [
+          "evidence_pace"
+        ],
+        [
+          "evidence_pace"
+        ],
+        []
+      ],
+      "fields": 2
+    },
+    "correction": {
+      "delivered": true,
+      "parent": 4,
+      "child": 0,
+      "request_bytes": 79705,
+      "child_bytes": 0,
+      "tools": [
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "research.request",
+          false
+        ]
+      ],
+      "writes": 0,
+      "approvals": [],
+      "stopped": [
+        "final_review_limit"
+      ],
+      "reviews": 1,
+      "child_meter": [],
+      "cards": [
+        [
+          "source_lookup"
+        ],
+        [
+          "evidence_pace"
+        ],
+        [],
+        []
+      ],
+      "fields": 3
+    },
+    "skipped": {
+      "delivered": false,
+      "surfaces": [
+        [
+          1,
+          7
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          3,
+          6
+        ],
+        [
+          4,
+          6
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          6,
+          5
+        ],
+        [
+          7,
+          5
+        ]
+      ],
+      "child": 0,
+      "feedback": true
+    }
+  },
+  "checked_cases": {
+    "repair": {
+      "callers/follow": {
+        "delivered": true,
+        "parent": 4,
+        "child": 0,
+        "request_bytes": 59748,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 0,
+        "fields": 3
+      },
+      "callers/one-slot": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 38636,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "callers/old-mode": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 48266,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "callers/disabled": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 47618,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "callers/ordinary": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 48711,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "callers/cleared": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 48889,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "callers/no-name": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 47122,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "callers/bad-range": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 48937,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "callers/already-paired": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 51478,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "discovery/setup": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 98414,
+        "child_bytes": 0,
+        "writes": 1,
+        "reviews": 1
+      },
+      "discovery/current": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 49724,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "discovery/stale": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 97390,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "discovery/explicit-regex": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 50352,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "discovery/truncated": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 50512,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "discovery/scoped": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 50291,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "discovery/too-late": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 50514,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "discovery/wrong-symbol": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 50376,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "correction": {
+        "delivered": true,
+        "parent": 5,
+        "child": 2,
+        "request_bytes": 97819,
+        "child_bytes": 5454,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3
+      },
+      "skipped": {
+        "delivered": true,
+        "surfaces": [
+          [
+            1,
+            7
+          ],
+          [
+            2,
+            6
+          ],
+          [
+            3,
+            6
+          ],
+          [
+            4,
+            6
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            6,
+            5
+          ],
+          [
+            7,
+            0
+          ]
+        ],
+        "child": 0,
+        "feedback": true
+      },
+      "no-feedback": {
+        "delivered": true,
+        "surfaces": [
+          [
+            1,
+            7
+          ],
+          [
+            2,
+            6
+          ],
+          [
+            3,
+            6
+          ],
+          [
+            4,
+            6
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            6,
+            5
+          ],
+          [
+            7,
+            5
+          ]
+        ],
+        "child": 0,
+        "feedback": false
+      }
+    },
+    "selection": {
+      "selection/replace": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 93331,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/dispatch.py",
+            "4-5"
+          ]
+        ]
+      },
+      "selection/repeat-paths": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 90607,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 2
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ],
+          [
+            "harbor/dispatch.py",
+            "4-5"
+          ]
+        ]
+      },
+      "selection/extend": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 90420,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": true,
+            "carried_files": 1,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 2
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ],
+          [
+            "harbor/dispatch.py",
+            "4-5"
+          ]
+        ]
+      },
+      "selection/batch": {
+        "delivered": true,
+        "parent": 4,
+        "child": 0,
+        "request_bytes": 73128,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "pending_batch": true
+          },
+          {
+            "applied": true,
+            "carried_files": 1,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 3
+          }
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "selection/no-view": {
+        "delivered": true,
+        "parent": 4,
+        "child": 0,
+        "request_bytes": 70470,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": false,
+            "reason": "Extend needs a visible, current line selection on this directive",
+            "view_unchanged": true
+          },
+          {}
+        ],
+        "excerpts": []
+      },
+      "selection/cleared": {
+        "delivered": true,
+        "parent": 6,
+        "child": 0,
+        "request_bytes": 117486,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 0
+          },
+          {
+            "applied": false,
+            "reason": "Extend needs a visible, current line selection on this directive",
+            "view_unchanged": true
+          },
+          {}
+        ],
+        "excerpts": []
+      },
+      "selection/old-mode": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 89996,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "reason": "Extending a selection is unavailable",
+            "view_unchanged": true
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "selection/duplicate": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 89945,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "reason": "Use one positive inclusive interval per file, at most 64 lines total",
+            "view_unchanged": true
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "selection/bad-line": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 92150,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "reason": "Choose a smaller interval within one complete native read page",
+            "view_unchanged": true
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "selection/outside-page": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 89399,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "reason": "Choose a smaller interval within one complete native read page",
+            "view_unchanged": true
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "selection/bytes": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 100113,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "reason": "Choose a smaller interval within one complete native read page",
+            "view_unchanged": true
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "selection/lines": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 91455,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "reason": "Select at most 64 lines total",
+            "view_unchanged": true
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "selection/bad-sibling": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 94835,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "pending_batch": true
+          },
+          {
+            "applied": false,
+            "reason": "Choose a smaller interval within one complete native read page",
+            "view_unchanged": true
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "selection/mixed-modes": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 94811,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "reason": "Mark each read's own page in one read-only batch, one interval per file",
+            "view_unchanged": true
+          },
+          {
+            "applied": false,
+            "reason": "Mark each read's own page in one read-only batch, one interval per file",
+            "view_unchanged": true
+          },
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "selection/unmarked": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 94670,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "reason": "Mark each read's own page in one read-only batch, one interval per file",
+            "view_unchanged": true
+          },
+          {},
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "selection/failed-read": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 94305,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "selections": [
+          {
+            "applied": true,
+            "scope": "this turn, subject to version and space",
+            "selected_files": 1
+          },
+          {
+            "applied": false,
+            "pending_batch": true
+          },
+          {},
+          {}
+        ],
+        "excerpts": [
+          [
+            "harbor/policy.py",
+            "3-5"
+          ]
+        ]
+      },
+      "renewal/setup": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 98426,
+        "child_bytes": 0,
+        "writes": 1,
+        "reviews": 1
+      },
+      "renewal/skip": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 95996,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3
+      },
+      "renewal/joint-skip": {
+        "delivered": true,
+        "parent": 4,
+        "child": 0,
+        "request_bytes": 76701,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3
+      },
+      "renewal/reversed": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 95899,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3
+      },
+      "renewal/bad-range": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 95455,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3
+      },
+      "renewal/selected-subset": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 95313,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "renewal/one-mark": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 95148,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "renewal/non-member": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 95050,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "renewal/narrow-sibling": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 95282,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "renewal/unconfirmed": {
+        "delivered": false,
+        "parent": 4,
+        "child": 0,
+        "request_bytes": 74191,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 0
+      },
+      "renewal/save": {
+        "delivered": true,
+        "parent": 6,
+        "child": 0,
+        "request_bytes": 123684,
+        "child_bytes": 0,
+        "writes": 1,
+        "reviews": 1,
+        "fields": 3
+      },
+      "renewal/replay": {
+        "delivered": true,
+        "parent": 6,
+        "child": 0,
+        "request_bytes": 116815,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "renewal/withdraw": {
+        "delivered": true,
+        "parent": 2,
+        "child": 0,
+        "request_bytes": 37743,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 0
+      },
+      "renewal/private": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 49036,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "renewal/share": {
+        "delivered": true,
+        "parent": 2,
+        "child": 0,
+        "request_bytes": 37280,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 0
+      },
+      "renewal/reuse": {
+        "delivered": true,
+        "parent": 4,
+        "child": 0,
+        "request_bytes": 71355,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3
+      }
+    },
+    "comparison": {
+      "comparison/no-candidate": {
+        "delivered": true,
+        "parent": 3,
+        "child": 2,
+        "request_bytes": 60214,
+        "child_bytes": 5498,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3,
+        "answer_from_lines": {
+          "lane": "quartz",
+          "timeout": 47,
+          "alert": "cobalt"
+        },
+        "complete_quotes": true,
+        "target_citations": true,
+        "open_questions": 0,
+        "parent_reads": []
+      },
+      "comparison/blind": {
+        "delivered": true,
+        "parent": 3,
+        "child": 2,
+        "request_bytes": 60723,
+        "child_bytes": 5470,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3,
+        "comparison": [
+          4,
+          [
+            false,
+            false
+          ]
+        ],
+        "tentative": {
+          "lane": "quartz",
+          "alert": "quartz",
+          "timeout": 47
+        },
+        "answer_from_lines": {
+          "lane": "quartz",
+          "timeout": 47,
+          "alert": "cobalt"
+        },
+        "complete_quotes": true,
+        "target_citations": true,
+        "open_questions": 0,
+        "parent_reads": []
+      },
+      "comparison/change": {
+        "delivered": true,
+        "parent": 4,
+        "child": 2,
+        "request_bytes": 82172,
+        "child_bytes": 5474,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3,
+        "comparison": [
+          5,
+          [
+            true,
+            false
+          ]
+        ],
+        "tentative": {
+          "lane": "quartz",
+          "alert": "quartz",
+          "timeout": 47
+        },
+        "answer_from_lines": {
+          "lane": "quartz",
+          "timeout": 47,
+          "alert": "cobalt"
+        },
+        "complete_quotes": true,
+        "target_citations": true,
+        "open_questions": 0,
+        "parent_reads": [
+          [
+            "harbor/policy.py",
+            1,
+            6,
+            true
+          ]
+        ]
+      },
+      "comparison/keep": {
+        "delivered": true,
+        "parent": 4,
+        "child": 2,
+        "request_bytes": 85411,
+        "child_bytes": 5466,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3,
+        "comparison": [
+          5,
+          [
+            true,
+            true
+          ]
+        ],
+        "tentative": {
+          "lane": "quartz",
+          "alert": "cobalt",
+          "timeout": 47
+        },
+        "answer_from_lines": {
+          "lane": "quartz",
+          "timeout": 47,
+          "alert": "cobalt"
+        },
+        "complete_quotes": true,
+        "target_citations": true,
+        "open_questions": 0,
+        "parent_reads": [
+          [
+            "harbor/policy.py",
+            1,
+            6,
+            true
+          ],
+          [
+            "harbor/dispatch.py",
+            1,
+            5,
+            true
+          ]
+        ]
+      },
+      "comparison/wrong-and-new": {
+        "delivered": true,
+        "parent": 4,
+        "child": 2,
+        "request_bytes": 82334,
+        "child_bytes": 5502,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3,
+        "comparison": [
+          5,
+          [
+            true,
+            false
+          ]
+        ],
+        "tentative": {
+          "lane": "quartz",
+          "alert": "quartz",
+          "timeout": 47
+        },
+        "answer_from_lines": {
+          "lane": "quartz",
+          "timeout": 47,
+          "alert": "cobalt"
+        },
+        "complete_quotes": true,
+        "target_citations": true,
+        "open_questions": 0,
+        "parent_reads": [
+          [
+            "harbor/policy.py",
+            1,
+            6,
+            true
+          ]
+        ]
+      },
+      "comparison/ignore-unsupported": {
+        "delivered": true,
+        "parent": 3,
+        "child": 2,
+        "request_bytes": 60709,
+        "child_bytes": 5522,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3,
+        "comparison": [
+          4,
+          [
+            false,
+            false
+          ]
+        ],
+        "tentative": {
+          "lane": "quartz",
+          "alert": "quartz",
+          "timeout": 47
+        },
+        "answer_from_lines": {
+          "lane": "quartz",
+          "timeout": 47,
+          "alert": "cobalt"
+        },
+        "complete_quotes": true,
+        "target_citations": false,
+        "open_questions": 0,
+        "parent_reads": []
+      },
+      "comparison/fill-gap": {
+        "delivered": true,
+        "parent": 5,
+        "child": 2,
+        "request_bytes": 102507,
+        "child_bytes": 4999,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3,
+        "comparison": [
+          5,
+          [
+            true,
+            null
+          ]
+        ],
+        "tentative": {
+          "lane": "quartz",
+          "alert": "quartz",
+          "timeout": 47
+        },
+        "answer_from_lines": {
+          "lane": "quartz",
+          "timeout": 47,
+          "alert": "cobalt"
+        },
+        "complete_quotes": false,
+        "target_citations": false,
+        "open_questions": 1,
+        "parent_reads": [
+          [
+            "harbor/policy.py",
+            1,
+            6,
+            true
+          ],
+          [
+            "harbor/dispatch.py",
+            4,
+            5,
+            false
+          ]
+        ]
+      },
+      "comparison/disjoint": {
+        "delivered": true,
+        "parent": 4,
+        "child": 2,
+        "request_bytes": 82584,
+        "child_bytes": 5482,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3,
+        "comparison": [
+          5,
+          [
+            false,
+            false
+          ]
+        ],
+        "tentative": {
+          "lane": "quartz",
+          "alert": "quartz",
+          "timeout": 47
+        },
+        "answer_from_lines": {
+          "lane": "quartz",
+          "timeout": 47,
+          "alert": "cobalt"
+        },
+        "complete_quotes": true,
+        "target_citations": true,
+        "open_questions": 0,
+        "parent_reads": [
+          [
+            "harbor/policy.py",
+            1,
+            2,
+            false
+          ]
+        ]
+      },
+      "comparison/ordinary": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 54538,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "comparison/collect": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 54932,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "comparison/challenge": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 55090,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "comparison/blank": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 54968,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "comparison/multiline": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 55018,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "comparison/long": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 56252,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "comparison/old-mode": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 52948,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "restore/ask": {
+        "delivered": true,
+        "parent": 3,
+        "child": 2,
+        "request_bytes": 60535,
+        "child_bytes": 5462,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3
+      },
+      "restore/again": {
+        "delivered": true,
+        "parent": 1,
+        "child": 0,
+        "request_bytes": 18697,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 0,
+        "fields": 3
+      },
+      "restore/stale": {
+        "delivered": true,
+        "parent": 2,
+        "child": 0,
+        "request_bytes": 40203,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 0
+      }
+    },
+    "safety": {
+      "setup": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 98414,
+        "child_bytes": 0,
+        "writes": 1,
+        "reviews": 1
+      },
+      "paired": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 55656,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "reverse": {
+        "delivered": true,
+        "parent": 5,
+        "child": 0,
+        "request_bytes": 101472,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1,
+        "fields": 3
+      },
+      "read": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 50378,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "directory": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 47365,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "parent": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 50864,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "limited": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 40398,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "one-success": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 51196,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "drive": {
+        "delivered": true,
+        "parent": 3,
+        "child": 0,
+        "request_bytes": 50858,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      },
+      "change": {
+        "delivered": true,
+        "parent": 6,
+        "child": 0,
+        "request_bytes": 108469,
+        "child_bytes": 0,
+        "writes": 0,
+        "reviews": 1
+      }
+    }
+  },
+  "ubuntu": {
+    "suites": {
+      "safety": {
+        "count": 9,
+        "control_sha256": "c5c051509055fbcd8d73003625050ee3639e204ce95ed3a939cea015d97752af"
+      },
+      "repair": {
+        "count": 20,
+        "control_sha256": "522822e9f4d97b46b81dd602094499d45ce8463b66f985b281a97773313cd439"
+      },
+      "selection": {
+        "count": 32,
+        "control_sha256": "863ebb6519b7a460c2fcf3f5b0bdf73d8b3771dfc644ee368f6b7826e05b70a2"
+      },
+      "comparison": {
+        "count": 18,
+        "control_sha256": "ae7b72d847947142a1dca7d19c0a88dc202d4b5d1a682f2ff66800acd95045a8"
+      },
+      "reply": {
+        "count": 8,
+        "control_sha256": "d16e2de92d6a4799a7cab9785de979074e31dd1a4b49094939dc6b12c6494377"
+      },
+      "scope": {
+        "count": 15,
+        "control_sha256": "4faa9e7c38946afecb5682b0c4ee401abbfa9b83b682d094c30784906cb37289"
+      },
+      "decision": {
+        "count": 51,
+        "control_sha256": "484f3ada7cf9e7fe11bcac19b87b3c44739a7f6c72bdcee086fd5e2ec1f94eba"
+      }
+    },
+    "scenarios": 153,
+    "byte_comparison": {
+      "replace": 93341,
+      "repeat-paths": 90617,
+      "extend": 90430
+    }
+  },
+  "cross_platform": {
+    "compared": 153,
+    "only_on_windows": [
+      "safety/drive"
+    ],
+    "different_fields": {
+      "request_bytes": 151
+    }
+  },
+  "inputs": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates",
+    "rustfmt.toml",
+    "scripts",
+    "docs/TOOL_INVENTORY.json",
+    "docs/experiments/terminal-bench-pilot/selection.lock.json",
+    ".github/workflows/ci.yml",
+    "docs/reviews/core-verification-audit-20261125/zero-ack.ndjson"
+  ],
+  "argument_mapping": {
+    "base": "2f89bcc8",
+    "prior": "758e3618",
+    "nav": "b30eb782",
+    "binary": "804a14eb",
+    "cycle": "verification_cycle.rs"
+  },
+  "verification": {
+    "windows": {
+      "profile": "unoptimized, no debug symbols, no incremental build, default worker stacks",
+      "rust": {
+        "passed": 4808,
+        "failed": 0,
+        "ignored": 35,
+        "executables": 149,
+        "docs": 18,
+        "log_sha256": "4bb2c9fa8d36ba6872950fdea1b6119e9cb697a27814f376656f61fbbdc10119"
+      },
+      "python": {
+        "passed": 762,
+        "skipped": 22,
+        "suites": {
+          "main": {
+            "passed": 662,
+            "skipped": 22,
+            "log_sha256": "71c6dadd7ef287f58155e2dbc11ce60e6618be02642b53947e32aac1d906a797"
+          },
+          "v3": {
+            "passed": 40,
+            "skipped": 0,
+            "log_sha256": "16dc3bcf613a7cd9c762bac8f0874f997784b6982d703984cd7818037a53f11b"
+          },
+          "v4": {
+            "passed": 31,
+            "skipped": 0,
+            "log_sha256": "712421e46ffbcc303456ee24c47b8bf3362e2ca36dfc5f43474006c8a3ac08a7"
+          },
+          "billing": {
+            "passed": 29,
+            "skipped": 0,
+            "log_sha256": "ffd22eeeed26d33bc6e95749a1f1ad1d02b57340131e641c2360d4ae8d47d8f3"
+          }
+        }
+      },
+      "client": {
+        "passed": 152,
+        "skipped": 1,
+        "assembly_check_files_sha256": "d7d5c98fcc4204a09eaa65b2e99a7b4e5a99dc5f66519e91124dc771e3ddc9fc",
+        "host_sha256": "b0fd75e30be981f2a0a01c90273bcf3f21f8b0ace009c7aea01274c8b3b3a130",
+        "session_sha256": "0df18fc66bfd2849a7d831b0b45c202998a6ee6fa2a9dbe303baa616f1e60465",
+        "log_sha256": "7ea1775f0bb56264c07c5e952df517ec2dcfc7bdd76c3215d3c1eef99c705a02"
+      },
+      "clippy_sha256": "442f3774bffd7caf69e15656401b6f428b27ac4bb800afa1ba72dbd06d7a0e59",
+      "fmt": "passed",
+      "initial_python": {
+        "initial_main_errors": [
+          "test_campaign_cli_setup_refuses_second_time",
+          "test_l0_identity_mismatch_refuses",
+          "test_l0_identity_ok_runs_checks",
+          "test_reset_requires_yes_and_reseeds_only_with_yes",
+          "test_second_setup_rejected_without_touching_files"
+        ],
+        "initial_log_sha256": "69ee704c82f0dbe7014742c8da778ae1013ec1bb924d7e3e6ca09644e0f15631",
+        "git_checkout_targeted_passed": 7,
+        "targeted_log_sha256": "c9d4b9d1e53da8712ce8a621b6f136d682c18de5fb00ad97b0c7b395c2b6cca1"
+      },
+      "native_groups": {
+        "safety": {
+          "seconds": 27.66,
+          "log_sha256": "6ac6bc4cc94316f561e27c32ece1c22836537e2393a2cc6d8ea73f58d1d9f380"
+        },
+        "repair": {
+          "seconds": 56.41,
+          "log_sha256": "2d6e0163046303481a57709c42caf072fe2d6362166393d2e45e999c2b22f6db"
+        },
+        "selection": {
+          "seconds": 62.66,
+          "log_sha256": "9e896dc844d43728d7347031f6d3cd79013c863285d5d73da25d54c6dc27d44b"
+        },
+        "comparison": {
+          "seconds": 46.61,
+          "log_sha256": "d8b23c605bf73978c9cc12bd8d275a9abbcce90b69fa4b9ec97ac074015a707d"
+        },
+        "reply": {
+          "seconds": 18.38,
+          "log_sha256": "5579b73c3c4404be15c3b85596f6761c010f222d6859c40e4bc0d5aca39e1677"
+        },
+        "scope": {
+          "seconds": 37.09,
+          "log_sha256": "34c4dab79390ce953e2e4b4973815ddac59f1d3fa1a68c4a68352493fec56653"
+        },
+        "decision": {
+          "seconds": 107.49,
+          "log_sha256": "aa1f953b0bc830cafac527b172d5e7c2d84947311df86c878785f2984132dfcf"
+        },
+        "recovery": {
+          "seconds": 14.52,
+          "log_sha256": "94747b2c458e6785d3cfd11fed5c69790f7e43f322d92a8e7840f1626115237b"
+        },
+        "judgment": {
+          "seconds": 110.56,
+          "log_sha256": "03dd9553dfbdcd7bd22d92b8fcfa22798d46997cf70e566c9f10c535298b6aec"
+        },
+        "agency": {
+          "seconds": 161.69,
+          "log_sha256": "c7e82fafe641be296f53b372bc0fa18f76cb0c89e3165a0d26f6fd02a49307f1"
+        },
+        "pace": {
+          "seconds": 117.8,
+          "log_sha256": "dfad2e1c9c7a76524bb9f03aa3d0a8f707a3363719331048e76e0b95539162f0"
+        },
+        "deliberate": {
+          "seconds": 238.91,
+          "log_sha256": "c19b03f44ab6620d63259cfbe7d57f4e28ba1aac8550d21d1d0f2c9ef684fe54"
+        },
+        "history": {
+          "seconds": 32.41,
+          "log_sha256": "a2e4169fde8c2a37effd9c6f09c13487ac2ee7bb29d6258851ddba3071f374a1"
+        },
+        "core": {
+          "seconds": 128.34,
+          "log_sha256": "42603a3300a9dee0d1b2eb40b52b35f34f8da02732987b017449a0264b4a2494"
+        },
+        "busy": {
+          "seconds": 59.41,
+          "log_sha256": "6a5db8b23c96080b09f51c5758b2e2ae22ed1b922c007c717db47da9ea63536b"
+        },
+        "small": {
+          "seconds": 58.33,
+          "log_sha256": "edaa064984ac4aec147c9000fb555d7f7919a453cc83c0767445c3cdb2db674d"
+        },
+        "long": {
+          "seconds": 9.83,
+          "log_sha256": "a7000da3fd5646e3673e669554e188839083ffeecae00601a4022ee51bea8914"
+        },
+        "research": {
+          "seconds": 9.09,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "handoff": {
+          "seconds": 16.39,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "pressure": {
+          "seconds": 125.5,
+          "log_sha256": "ad555cb52f589c735f40a32a0262e81265ef16f9a4eaac9d2b59ad642632abc3"
+        },
+        "reviews": {
+          "seconds": 56.45,
+          "log_sha256": "b732654c9957dbd828f1967ed05de9080c090d7f41ee79a8d77227794d847f9d"
+        },
+        "inquiry": {
+          "seconds": 53.27,
+          "log_sha256": "65e2c9106a319f738050d53d672743b6c67a951c681127952b41833e20597b88"
+        },
+        "investigation": {
+          "seconds": 21.7,
+          "log_sha256": "0a9484b77f157a0712d4b4c4774ba05cff18f39fec89c910c0c168770fa97b89"
+        },
+        "transfer": {
+          "seconds": 128.52,
+          "log_sha256": "0acfcee355ea972ae3e0a67093a09a4c9ca5a35c3b15b4d19d9d15b1778ab34b"
+        },
+        "learning": {
+          "seconds": 120.14,
+          "log_sha256": "9222cdd578de6827afdf4baaaea6589cbbeb192c08f8a95704ae03ed2d62260e"
+        }
+      },
+      "focus_fixture_sha256": "af35539c8fc592adac3ec9c54b045915fb7560dcc7587535e5d52804d1b2602e"
+    },
+    "ubuntu": {
+      "profile": "unoptimized, no debug symbols, no incremental build, default worker stacks",
+      "rust": {
+        "passed": 4841,
+        "failed": 0,
+        "ignored": 33,
+        "executables": 149,
+        "docs": 18,
+        "log_sha256": "d7cfc8aca1d55576973ff8d18db0f461e829e971c55eb96e655a2d2e4c459606"
+      },
+      "python": {
+        "passed": 747,
+        "skipped": 37,
+        "suites": {
+          "main": {
+            "passed": 648,
+            "skipped": 36,
+            "log_sha256": "bdeaddde18509f006ca58cd12043540b09827e85b3bee88d100052c46ee1d5a2"
+          },
+          "v3": {
+            "passed": 39,
+            "skipped": 1,
+            "log_sha256": "8461a95528d340121a03c80a146503582a7ab811f3758a435839dbe7a81a941c"
+          },
+          "v4": {
+            "passed": 31,
+            "skipped": 0,
+            "log_sha256": "9fe98e9787322c1f215c0b50185fd3923e12e21234c266d744e5dc5ed4e2ebfb"
+          },
+          "billing": {
+            "passed": 29,
+            "skipped": 0,
+            "log_sha256": "52e3698732fcb1f3aee7b3eeefdd96373eeb08bb242e75211a0df597d0287d5d"
+          }
+        }
+      },
+      "client": {
+        "passed": 152,
+        "skipped": 1,
+        "assembly_check_files_sha256": "d7d5c98fcc4204a09eaa65b2e99a7b4e5a99dc5f66519e91124dc771e3ddc9fc",
+        "host_sha256": "9603a11b140f88aa7dd74086c2845a72094cb5ea96efbf77cd7739a2bd557ecb",
+        "session_sha256": "07cf0196ce1ea3534eb2792e665b3036c575102b6c7e9e46d49b51b025133ed3",
+        "log_sha256": "f3c873c3ed4703f4914a4c3ab66ca397bef883fbf218a9d2e1877fe0a7dbcf87"
+      },
+      "clippy_sha256": "9b7cce25ed3e6b1a01dc536b5eeb47ac0282e485f6e9448b8c0548a48f5046d3",
+      "fmt": "passed",
+      "native_groups": {
+        "safety": {
+          "seconds": 19.42,
+          "log_sha256": "2886f1e8f6f374c5eb5efaf849e85fd61fc399a93178aea5af066024f4fb1d1d"
+        },
+        "repair": {
+          "seconds": 46.81,
+          "log_sha256": "c9943ba999314ff92d13db76a02d01ab977fef554b89f90ec6837efe9264b64b"
+        },
+        "selection": {
+          "seconds": 50.55,
+          "log_sha256": "aef95e08ca72edf76d55be174e25f94102c6e704ebb7a2bd6f58476cf44323be"
+        },
+        "comparison": {
+          "seconds": 30.42,
+          "log_sha256": "7ff514d00c9b32e3330f3f87816fe095845ace266ea4e6ceb2f26a94d46e589c"
+        },
+        "reply": {
+          "seconds": 14.59,
+          "log_sha256": "cf6c8bb7a04272f2be4f2dd31a809a33b6ca357bb6e50d65716188a91f49829b"
+        },
+        "scope": {
+          "seconds": 26.24,
+          "log_sha256": "9e59b635c3cce212e4eae0010966790f29b1bb5d0fc0318e156526803ccbf939"
+        },
+        "decision": {
+          "seconds": 78.23,
+          "log_sha256": "bdb7aa49bb7d1ba2fff79693ec31f86adaa2ea27b2b01dcefcd2fa5cec9d04b0"
+        },
+        "recovery": {
+          "seconds": 11.51,
+          "log_sha256": "760b7c0781bdbe34ba10328510047cd085445eafdcb7d2759a8d063ba47c0172"
+        },
+        "judgment": {
+          "seconds": 90.15,
+          "log_sha256": "d6af08272595c7b7e061d3522ad34f0a94484ee9d2d82040c13780a9267034be"
+        },
+        "agency": {
+          "seconds": 121.4,
+          "log_sha256": "f85e93259871e33f06fcdfd9fec132ae3704bdd93bf088962878bc65a590d796"
+        },
+        "pace": {
+          "seconds": 88.81,
+          "log_sha256": "0d6a1dfbe491051114528d4deea0ee26f83bee5251ac5f1efcc712db66fd1435"
+        },
+        "deliberate": {
+          "seconds": 187.64,
+          "log_sha256": "7ff7895475215192ce7e2a2379aeb4206a2a8e9990c4f5b8f900f131be459af5"
+        },
+        "history": {
+          "seconds": 23.03,
+          "log_sha256": "ec34506dbfc7d46aa33ee6e19eaa103886dbe85e7507fc60d26beca373792127"
+        },
+        "core": {
+          "seconds": 119.11,
+          "log_sha256": "098d14904b16d0a3943d57aafc8a2458dc9e322f5d7280c023af90a5bca17ad3"
+        },
+        "busy": {
+          "seconds": 51.74,
+          "log_sha256": "fdc2427697a399f3aadcfbe45cb13c6542f5469064b4c01088384564be191598"
+        },
+        "small": {
+          "seconds": 34.49,
+          "log_sha256": "8de4b6fcb09725290dcfb62e6ebb58f0ed7b7ede8c30ddddfb8280943f3a10c1"
+        },
+        "long": {
+          "seconds": 9.01,
+          "log_sha256": "610b0c84c9399c1d2a213fdfd918f46c5f6011e7e6e7aac4e0aff852af6b6177"
+        },
+        "research": {
+          "seconds": 5.85,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "handoff": {
+          "seconds": 17.74,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "pressure": {
+          "seconds": 17.62,
+          "log_sha256": "6dd6bdf193845a3b7917f8ac0ee31232a0b5017ef41a8a03a60207ab3ced9b31"
+        },
+        "reviews": {
+          "seconds": 39.15,
+          "log_sha256": "0feec128eea0045726f2f067770d8540209b3af5e11d0725e3e3524370c36d88"
+        },
+        "inquiry": {
+          "seconds": 35.42,
+          "log_sha256": "0ab32535fbd577d489d40caa98ada9641b0b7462c38ac467207c212e3192cb55"
+        },
+        "investigation": {
+          "seconds": 15.18,
+          "log_sha256": "efe9f04ea72d76ee492622a67fa6aed05ca31d899128c23147c51e30fc88c5ca"
+        },
+        "transfer": {
+          "seconds": 100.75,
+          "log_sha256": "a02a1ada475c8c01ac6f333d9d300e9b7746561baf0c1692d8ad6b7db45ca597"
+        },
+        "learning": {
+          "seconds": 106.02,
+          "log_sha256": "359c6f4ceda49bb465cfe2388587019f1275dbe7d3f804a693061e892cfddcf0"
+        }
+      },
+      "focus_fixture_sha256": "eed4096e3abc244a049b5494fb9bb4aaee14ddb2012ec9b770a397a158b6715c"
+    }
+  },
+  "native_commands": {
+    "safety": [
+      "selection_safety_loopback",
+      "--output",
+      "--base {nav}"
+    ],
+    "repair": [
+      "decision_repair_loopback",
+      "--output",
+      "--base {prior}"
+    ],
+    "selection": [
+      "selection_transfer_loopback",
+      "--output",
+      "--base {base}"
+    ],
+    "comparison": [
+      "independent_comparison_loopback",
+      "--output",
+      ""
+    ],
+    "reply": [
+      "peer_reply_loopback",
+      "--output",
+      ""
+    ],
+    "scope": [
+      "inspection_scope_loopback",
+      "--output",
+      ""
+    ],
+    "decision": [
+      "decision_paths_loopback",
+      "--output",
+      ""
+    ],
+    "recovery": [
+      "discovery_recovery_loopback",
+      "--output",
+      ""
+    ],
+    "judgment": [
+      "judgment_loopback",
+      "--output",
+      ""
+    ],
+    "agency": [
+      "agency_loopback",
+      "--output",
+      "--adapter {cycle}"
+    ],
+    "pace": [
+      "pace_loopback",
+      "--output",
+      "--adapter {cycle}"
+    ],
+    "deliberate": [
+      "deliberate_loopback",
+      "--output",
+      ""
+    ],
+    "history": [
+      "adaptive_history_loopback",
+      "--output",
+      "--adapter {cycle}"
+    ],
+    "core": [
+      "adaptive_loopback",
+      "--output",
+      "--adapter {cycle}"
+    ],
+    "busy": [
+      "adaptive_cost_loopback",
+      "--output",
+      "--decoys 13"
+    ],
+    "small": [
+      "adaptive_cost_loopback",
+      "--output",
+      "--decoys 0"
+    ],
+    "long": [
+      "long_context_resume_native",
+      "--output",
+      "--context dynamic --seed a65de974e91ac63b"
+    ],
+    "research": [
+      "research_choice_loopback",
+      "--output",
+      ""
+    ],
+    "handoff": [
+      "task_handoff_loopback",
+      "--output",
+      ""
+    ],
+    "pressure": [
+      "context_evidence_native",
+      "--work",
+      "--pressure"
+    ],
+    "reviews": [
+      "review_recovery_native",
+      "--work",
+      ""
+    ],
+    "inquiry": [
+      "inquiry_loopback",
+      "--output",
+      ""
+    ],
+    "investigation": [
+      "investigation_lesson_loopback",
+      "--output",
+      ""
+    ],
+    "transfer": [
+      "transfer_loopback",
+      "--output",
+      ""
+    ],
+    "learning": [
+      "learning_loopback",
+      "--output",
+      "--adapter {cycle}"
+    ]
+  }
+}

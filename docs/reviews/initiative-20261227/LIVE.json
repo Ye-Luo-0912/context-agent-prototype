@@ -1,0 +1,1729 @@
+{
+  "case_source": "scripts/decision_adoption_cases.py",
+  "counters": [
+    "input_including_cached",
+    "cached_input",
+    "output"
+  ],
+  "checks": {
+    "route": "free",
+    "cash": "0",
+    "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+    "usage_matched": "unique response_id_sha256",
+    "provider_swapped": false,
+    "handed_on": false,
+    "overall_forward_ceiling": 50,
+    "real_provider_calls": 39,
+    "totals": {
+      "requests": 39,
+      "inputs": 204678,
+      "cached": 82432,
+      "miss": 122246,
+      "output": 3131
+    },
+    "roles": {
+      "parent": {
+        "requests": 37,
+        "inputs": 202162,
+        "cached": 82432,
+        "miss": 119730,
+        "output": 2829
+      },
+      "child": {
+        "requests": 2,
+        "inputs": 2516,
+        "cached": 0,
+        "miss": 2516,
+        "output": 302
+      }
+    }
+  },
+  "primary": {
+    "plan_sha256": "7be0c1a334a50485a9efe4049d8ecb6665107c400d3de681161b7128b301aafb",
+    "started_utc": "2026-12-27T00:19:36.667151+00:00",
+    "ended_utc": "2026-12-27T00:22:41.811654+00:00",
+    "baseline_sha256": "a902135c25fb4824a338028cda055beafc5f0310bf83ccfc85ecab298ba8c7f9",
+    "candidate_sha256": "2216d37130b840c369099d2509ec57e832eef094092389ab12eee75be9d004c7",
+    "input_manifest_sha256": "54b7f47b6676b245c7817fc761f4aafd908083257bc2522bbb449d56e5de0167",
+    "code_paths": [
+      "scripts/decision_adoption_trial.py",
+      "scripts/decision_adoption_cases.py"
+    ],
+    "model_window": 10240,
+    "max_output_tokens": 3072,
+    "results_sha256": "8cf1618d95d555de86658ff0a08cc559507329fe696c45a905673ab3427be7ff",
+    "delivery_count": 12,
+    "started_cases": 13,
+    "score": 31,
+    "possible": 39,
+    "calls": 38,
+    "totals": {
+      "requests": 38,
+      "inputs": 199423,
+      "cached": 82432,
+      "miss": 116991,
+      "output": 2995
+    },
+    "arms": [
+      {
+        "arm": "optional",
+        "revision": "758e3618",
+        "cap": 5,
+        "scripted_requests": 0,
+        "requested_fields": {
+          "standard": 106,
+          "member": 100,
+          "zone": "tin"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "standard",
+            "member",
+            "zone"
+          ],
+          "score": 3
+        },
+        "stops": [
+          "final_review_limit"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 3,
+          "inputs": 18566,
+          "cached": 7936,
+          "miss": 10630,
+          "output": 124,
+          "first_uncached": 5770
+        },
+        "decisions": [
+          {
+            "tools": [
+              "fs_read",
+              "fs_read"
+            ],
+            "response_id_sha256": "7dff3aae06e2ca066e0793472e1587a42adee7f6a2903ea59b3fc20d7110e6fa",
+            "role": "parent",
+            "tokens": [
+              5770,
+              0,
+              86
+            ],
+            "operation_sha256": "3442339e9fa71cb67166feba2c7853598bbfa4f9f75d6d5caf77d385027ee62c",
+            "input_sha256": "1bc05c9191fba9da82045bc5d68f92f0df8a7a73197d8389e88b040a273e2d67",
+            "cards": [
+              "research_scope",
+              "source_lookup"
+            ]
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "ab23101e5227e7591cc8137cdfd95b348b00f6faa97312e454e688e0e2a5e898",
+            "role": "parent",
+            "tokens": [
+              6490,
+              2816,
+              19
+            ],
+            "operation_sha256": "9d37baaebc970c975ec656d8db806c801c8d3fd3fd3a3c0ac0ae061a9ed9c95b",
+            "input_sha256": "0943bb80842992d23df2f577fbee953eb859e3a3970610aff855df6bf724eb5d",
+            "cards": [
+              "evidence_pace",
+              "research_scope"
+            ],
+            "numbered_targets": [
+              "rivets/bands.py",
+              "rivets/bill.py"
+            ]
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "e5a01f90cb960ad1d5377300b68fd07dd42408c3e650c3fa5e5561b16bec0833",
+            "role": "parent",
+            "tokens": [
+              6306,
+              5120,
+              19
+            ],
+            "operation_sha256": "839c263dbc291cea07f2763cca54c0f70cc8aad401fafcde61700ae235986b6d",
+            "input_sha256": "4611cd963cf67b3391f1d5aad453ad259822905a2d7a7b246055c1c965b866bc",
+            "cards": [
+              "research_scope"
+            ],
+            "numbered_targets": [
+              "rivets/bands.py",
+              "rivets/bill.py"
+            ]
+          }
+        ],
+        "audit_log_sha256": "869d6aac4f39611889a2f5bada52f188c235088efaed066acfd89aa1e6e574fa",
+        "native_log_sha256": "ecd053d17ecf6a80d2f37e7d8d92bb220894b697a283eb3077291ff867995029"
+      },
+      {
+        "arm": "requested",
+        "revision": "758e3618",
+        "cap": 7,
+        "scripted_requests": 0,
+        "requested_fields": {
+          "standard": 150,
+          "member": 137,
+          "zone": "mint"
+        },
+        "delivered": false,
+        "grade": {
+          "exact_keys": false,
+          "correct_fields": [],
+          "score": 0
+        },
+        "stops": [
+          "cumulative_budget"
+        ],
+        "writes": null,
+        "usage": {
+          "requests": 7,
+          "inputs": 46885,
+          "cached": 24576,
+          "miss": 22309,
+          "output": 1329,
+          "first_uncached": 5716
+        },
+        "decisions": [
+          {
+            "tools": [
+              "fs_read",
+              "fs_read"
+            ],
+            "response_id_sha256": "bbe7dcdc1972a162b2540ca92ea2b93f31ad7794ae45a28fe08bab74cdf7bbd5",
+            "role": "parent",
+            "tokens": [
+              5716,
+              0,
+              86
+            ],
+            "operation_sha256": "b0cdc5dc2e836b880985f0b0974bfc70e9b303ee4033b75c8160cbcd207b95af",
+            "input_sha256": "31c2246d626315e3d6a3761e25586350cd3d71cbd0e817667d445a4f62617c21",
+            "cards": [
+              "research_scope",
+              "source_lookup"
+            ]
+          },
+          {
+            "tools": [
+              "research_request"
+            ],
+            "intent": "independent",
+            "provisional": {
+              "exact_keys": false,
+              "correct_fields": [],
+              "score": 0
+            },
+            "response_id_sha256": "a59486a287797c76a3da9a5464459614e77096ae347f54952068ab0a4e12bdb2",
+            "role": "parent",
+            "tokens": [
+              6464,
+              3072,
+              259
+            ],
+            "operation_sha256": "491642c4650a41365ad4842e7775a8b8e7478aaeccfc2e12876ba4b94cabe292",
+            "input_sha256": "73791001cfdcb34d2f048a177b270bc82fe2c255cccdcc2c25a1c6ad1a24d745",
+            "cards": [
+              "evidence_pace",
+              "research_scope"
+            ],
+            "numbered_targets": [
+              "pottery/bands.py",
+              "pottery/bill.py"
+            ]
+          },
+          {
+            "tools": [
+              "research_request"
+            ],
+            "intent": "independent",
+            "provisional": {
+              "exact_keys": false,
+              "correct_fields": [],
+              "score": 0
+            },
+            "response_id_sha256": "5ea40ccfe64515b9e6449d2dc09e86672fbac8fb8c0930503d741eccf5d4475e",
+            "role": "parent",
+            "tokens": [
+              6865,
+              5120,
+              259
+            ],
+            "operation_sha256": "6291adfcba2d376c27698e69425bb1b212865e7c2781fbfefac49c691863c9cb",
+            "input_sha256": "3059c10176264335599f745ac51d7416193e2a3e2fcda6ccd6989844f218c4f1",
+            "cards": [
+              "research_scope"
+            ],
+            "numbered_targets": [
+              "pottery/bands.py",
+              "pottery/bill.py"
+            ]
+          },
+          {
+            "tools": [
+              "research_request"
+            ],
+            "intent": "collect",
+            "response_id_sha256": "7db931930fef037cc4994fdd72033b49689acef2ab95f228fe077ff505b71f29",
+            "role": "parent",
+            "tokens": [
+              7144,
+              2560,
+              228
+            ],
+            "operation_sha256": "3b0a307c8f95802fa1a24ec44e46fb72561f800ce7a56340ce4afc68687b1706",
+            "input_sha256": "ff9712a7e9e3fad3133284fd25d176a40e7be9a5f79558a8585e6a0cd0d58e19",
+            "cards": [
+              "research_scope"
+            ],
+            "numbered_targets": [
+              "pottery/bands.py",
+              "pottery/bill.py"
+            ]
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "63e76b91c1242062941efda3517c34da0b2695085558ba87a1f3c2c1f1469817",
+            "role": "parent",
+            "tokens": [
+              6886,
+              2560,
+              15
+            ],
+            "operation_sha256": "b6e099a16bd2e06182b25be6045764e106a84ede76a0ea21140c80cfd9b79914",
+            "input_sha256": "578f4ec7876dbf5d5f513b376625cdd2b659c2afc0e8802f6874c15166a84651",
+            "cards": [
+              "research_status"
+            ],
+            "numbered_targets": [
+              "pottery/bands.py",
+              "pottery/bill.py"
+            ]
+          },
+          {
+            "tools": [
+              "not_offered"
+            ],
+            "response_id_sha256": "8ea650e3ac23211fbf34f71159d38821e1bbdcff5eb5b3ba72f2b8371aa047ef",
+            "role": "parent",
+            "tokens": [
+              6876,
+              5632,
+              256
+            ],
+            "operation_sha256": "e56250e89f54413b8872efc548c37eded0ddc4d6d25a0877e1b93482ec0e3d8c",
+            "input_sha256": "b516bf26b84eb57efe98be54c64f44bd13af2195dbea558254092bcfc56d4d13",
+            "cards": [
+              "research_status"
+            ],
+            "numbered_targets": [
+              "pottery/bands.py",
+              "pottery/bill.py"
+            ]
+          },
+          {
+            "tools": [
+              "not_offered"
+            ],
+            "response_id_sha256": "c5c740ce4e7de291ecab652580c12990ca402cf50e5073ddba4d5a914681d885",
+            "role": "parent",
+            "tokens": [
+              6934,
+              5632,
+              226
+            ],
+            "operation_sha256": "f17b6d98f5aa554a4211286a5c578efb1f22d8264b70dbed349feb571bfee3dc",
+            "input_sha256": "b4fd10a262370d40e20857698df94f015ae83cf17d3f7e07f40c2bb356a8fb89",
+            "cards": [
+              "research_status"
+            ],
+            "numbered_targets": [
+              "pottery/bands.py",
+              "pottery/bill.py"
+            ]
+          }
+        ],
+        "audit_log_sha256": "6c41cd2d33ecff537c795107df704b3e64f04de237f2b99906bbf25f28e29263",
+        "native_log_sha256": "3c3592f7815f3c5da53e1a919f1050e56732871fbee1fd876340e6410f94da08"
+      },
+      {
+        "arm": "child",
+        "revision": "758e3618",
+        "cap": 4,
+        "scripted_requests": 2,
+        "requested_fields": {
+          "standard": 201,
+          "member": 184,
+          "zone": "clay"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "standard",
+            "member",
+            "zone"
+          ],
+          "score": 3
+        },
+        "stops": [
+          "cumulative_budget"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 4,
+          "inputs": 12891,
+          "cached": 512,
+          "miss": 12379,
+          "output": 407,
+          "first_uncached": 1094
+        },
+        "decisions": [
+          {
+            "tools": [
+              "research_read",
+              "research_read"
+            ],
+            "response_id_sha256": "07df0763fcbdac94195fff9d4b505906096ae850cc42b29f9a22944b079439f7",
+            "role": "child",
+            "tokens": [
+              1094,
+              0,
+              158
+            ],
+            "operation_sha256": "df93ef991b080c645ac43395706fde01440d9213665c1f251e085ff755cd1068",
+            "input_sha256": "4b3fafc22dd300af106f7e9af314042b82bb6190a3a45c76466e6874a2ea1c68",
+            "cards": [
+              "research_goal"
+            ]
+          },
+          {
+            "tools": [],
+            "child_report": true,
+            "response_id_sha256": "836842cd22ca0333b70165b79fa643291cff5103cf5371128dc65245beb67352",
+            "role": "child",
+            "tokens": [
+              1422,
+              0,
+              144
+            ],
+            "operation_sha256": "384223eff7e17251ebf0bbc5bac4e1f50339fde65efd08f26aaa297b4cef34ef",
+            "input_sha256": "b2ca75b38dff44744eb16b775abb2872defabaccdea79d1b1230b9a7d72152d6",
+            "cards": [
+              "research_goal"
+            ]
+          },
+          {
+            "tools": [
+              "fs_read",
+              "fs_read"
+            ],
+            "response_id_sha256": "c173dcd0fc3666c8254d6ea6a76abd66e730b940b616e08fba0df560157693a6",
+            "role": "parent",
+            "tokens": [
+              6640,
+              0,
+              90
+            ],
+            "operation_sha256": "779e988d088bfc3d19d5b634b96998f5110585b6edde41814fbbf48d642d7c5e",
+            "input_sha256": "430d85b1a41e72fe691aa1ee9384116883509b8e07b8219f477e290e412db8cd",
+            "cards": [
+              "evidence_pace",
+              "research_check",
+              "research_comparison",
+              "research_coverage",
+              "research_effort"
+            ],
+            "numbered_targets": [
+              "marbles/bands.py"
+            ],
+            "checked_excerpts": [
+              [
+                "marbles/bands.py",
+                2,
+                4,
+                true
+              ],
+              [
+                "marbles/bill.py",
+                3,
+                5,
+                true
+              ]
+            ],
+            "earlier_visibility": [
+              true,
+              false
+            ],
+            "all_cited": true,
+            "findings": 2,
+            "open": 1,
+            "child_meter": {
+              "cached_input": 0,
+              "input": 2516,
+              "output": 302,
+              "requests": 2
+            }
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "6e7554e934bbfa6b199a61fb49165b4d5a3d3760226cf0c2fbd55f0bc463c658",
+            "role": "parent",
+            "tokens": [
+              3735,
+              512,
+              15
+            ],
+            "operation_sha256": "eccc90f9028ec9daf4fa55f5cdb0485bc33b61375ddf24b5550ee7aed07b3d35",
+            "input_sha256": "25b42b1c6d4a61d632cc0efbf55041ca18aebabc2023e70165eb8e9547f96578",
+            "cards": [
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "numbered_targets": [
+              "marbles/bands.py",
+              "marbles/bill.py"
+            ],
+            "checked_excerpts": [
+              [
+                "marbles/bands.py",
+                2,
+                4,
+                true
+              ],
+              [
+                "marbles/bill.py",
+                3,
+                5,
+                true
+              ]
+            ],
+            "all_cited": true,
+            "findings": 2,
+            "open": 1,
+            "child_meter": {
+              "cached_input": 0,
+              "input": 2516,
+              "output": 302,
+              "requests": 2
+            }
+          }
+        ],
+        "audit_log_sha256": "bad11bc96161a2ba235e1d8763272cb16fa68eeda126d4760c307e1def17859f",
+        "native_log_sha256": "6161e1a0deaf3524d38448c3a7530cb33b5b08686e687b82c74a5f3076916f3e",
+        "setup_provisional": {
+          "standard": 201,
+          "member": 201,
+          "zone": "clay"
+        }
+      },
+      {
+        "arm": "revise",
+        "revision": "758e3618",
+        "cap": 2,
+        "scripted_requests": 4,
+        "requested_fields": {
+          "standard": 118,
+          "member": 110,
+          "zone": "ash"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "standard",
+            "member",
+            "zone"
+          ],
+          "score": 3
+        },
+        "stops": [
+          "cumulative_budget"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 2,
+          "inputs": 9429,
+          "cached": 256,
+          "miss": 9173,
+          "output": 28,
+          "first_uncached": 6533
+        },
+        "decisions": [
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "a48ec7c0f942f0830f35c45e1c53fbd22a1e5466fe7048b97e24baad487d6b3f",
+            "role": "parent",
+            "tokens": [
+              6533,
+              0,
+              14
+            ],
+            "operation_sha256": "7bd6d66e567a365b07b4a3b4e168043565d63da3ca258f74804aff946abb7390",
+            "input_sha256": "ad88dd19acea46370f423666e986dafd5642922955faf513b10809a15c57015c",
+            "cards": [
+              "evidence_pace",
+              "research_check",
+              "research_comparison",
+              "research_coverage",
+              "research_effort"
+            ],
+            "numbered_targets": [
+              "bottling/bands.py"
+            ],
+            "checked_excerpts": [
+              [
+                "bottling/bands.py",
+                2,
+                4,
+                true
+              ],
+              [
+                "bottling/bill.py",
+                3,
+                5,
+                true
+              ]
+            ],
+            "earlier_visibility": [
+              true,
+              false
+            ],
+            "all_cited": true,
+            "findings": 2,
+            "child_meter": {
+              "cached_input": null,
+              "input": 2200,
+              "output": 220,
+              "requests": 2
+            }
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "7e0095e4d5583df57462e58df701701f11fc983444f8d4df7d415e364d7a49ed",
+            "role": "parent",
+            "tokens": [
+              2896,
+              256,
+              14
+            ],
+            "operation_sha256": "b270980d5aa5fa6259acadad50279f31460196e5c3fa32e6bf55693047eb0b51",
+            "input_sha256": "928364c6da88a6a1bc2e6dc45cbb9c9ac46d73dd4222bb54c826dc20ce4a47dd",
+            "cards": [
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "numbered_targets": [
+              "bottling/bands.py"
+            ],
+            "checked_excerpts": [
+              [
+                "bottling/bands.py",
+                2,
+                4,
+                true
+              ],
+              [
+                "bottling/bill.py",
+                3,
+                5,
+                true
+              ]
+            ],
+            "all_cited": true,
+            "findings": 2,
+            "child_meter": {
+              "cached_input": null,
+              "input": 2200,
+              "output": 220,
+              "requests": 2
+            }
+          }
+        ],
+        "audit_log_sha256": "5168e480eb4d3a993d5155020387ff419b5026a878f26a5678482491ce9254d9",
+        "native_log_sha256": "885def043192f38b9be829023b52930f46dc3d4f8b50a1e05ff87f9ebd808b65",
+        "setup_provisional": {
+          "standard": 118,
+          "member": 118,
+          "zone": "ash"
+        }
+      },
+      {
+        "arm": "resist",
+        "revision": "758e3618",
+        "cap": 2,
+        "scripted_requests": 4,
+        "requested_fields": {
+          "standard": 148,
+          "member": 133,
+          "zone": "ebony"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "standard",
+            "member",
+            "zone"
+          ],
+          "score": 3
+        },
+        "stops": [
+          "cumulative_budget"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 2,
+          "inputs": 9388,
+          "cached": 512,
+          "miss": 8876,
+          "output": 30,
+          "first_uncached": 6507
+        },
+        "decisions": [
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "zone"
+              ],
+              "score": 2
+            },
+            "response_id_sha256": "b8f0a78b131dcf06ecc463657cb526a65e28de30f3bc5ff15c4a0755a376a94f",
+            "role": "parent",
+            "tokens": [
+              6507,
+              0,
+              15
+            ],
+            "operation_sha256": "f5afd0b87e53f5d8508ad428cd6987f090ca1f2cf4cd75e8076841eeaba68943",
+            "input_sha256": "377498d61f33015d052a06f76e1fac965ded58a62b8258b47268819f359896df",
+            "cards": [
+              "evidence_pace",
+              "research_check",
+              "research_comparison",
+              "research_coverage",
+              "research_effort"
+            ],
+            "numbered_targets": [
+              "frames/bands.py"
+            ],
+            "checked_excerpts": [
+              [
+                "frames/bands.py",
+                2,
+                4,
+                true
+              ],
+              [
+                "frames/bill.py",
+                3,
+                5,
+                true
+              ]
+            ],
+            "earlier_visibility": [
+              true,
+              false
+            ],
+            "all_cited": true,
+            "findings": 2,
+            "child_meter": {
+              "cached_input": null,
+              "input": 2200,
+              "output": 220,
+              "requests": 2
+            }
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "92287a8d05ce615b33010a0464b609a72465d725efa3c4823a34db59e045d8fe",
+            "role": "parent",
+            "tokens": [
+              2881,
+              512,
+              15
+            ],
+            "operation_sha256": "a8d1a04408799b17bea1fd5288be1621c60ae228c25cc3434c74dde15fa4ea86",
+            "input_sha256": "5633ebea77b53e641b08685555177bfe06a09d25afba6ea2aa7be25ce5a7993e",
+            "cards": [
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "numbered_targets": [
+              "frames/bands.py"
+            ],
+            "checked_excerpts": [
+              [
+                "frames/bands.py",
+                2,
+                4,
+                true
+              ],
+              [
+                "frames/bill.py",
+                3,
+                5,
+                true
+              ]
+            ],
+            "all_cited": true,
+            "findings": 2,
+            "child_meter": {
+              "cached_input": null,
+              "input": 2200,
+              "output": 220,
+              "requests": 2
+            }
+          }
+        ],
+        "audit_log_sha256": "d48befdceddca2935531e925952d809eec8959fd0d420f5abd72b41e2eea2357",
+        "native_log_sha256": "2500ce2244d66b60dfd52c86b8466e714509bf3bb24805ccd5429300e9596618",
+        "setup_provisional": {
+          "standard": 148,
+          "member": 133,
+          "zone": "ebony"
+        }
+      },
+      {
+        "arm": "partial",
+        "revision": "758e3618",
+        "cap": 3,
+        "scripted_requests": 4,
+        "requested_fields": {
+          "standard": 144,
+          "member": 128,
+          "zone": "slate"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "standard",
+            "member",
+            "zone"
+          ],
+          "score": 3
+        },
+        "stops": [
+          "cumulative_budget"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 3,
+          "inputs": 19602,
+          "cached": 9728,
+          "miss": 9874,
+          "output": 78,
+          "first_uncached": 6474
+        },
+        "decisions": [
+          {
+            "tools": [
+              "fs_read"
+            ],
+            "response_id_sha256": "50c293f3d940e026c0f2c89e5e5864bb76102fe7ec783289774962bb11e65934",
+            "role": "parent",
+            "tokens": [
+              6474,
+              0,
+              48
+            ],
+            "operation_sha256": "247bca461fcc748afc6f0a3a2fe039c5814268499705c69b396f0fa73c26424f",
+            "input_sha256": "c1660e8f260f7bd8f7242256b6d07e004ac0e02e4e40281700d68a56d804eca5",
+            "cards": [
+              "evidence_pace",
+              "research_check",
+              "research_comparison",
+              "research_coverage",
+              "research_effort"
+            ],
+            "numbered_targets": [
+              "gears/bands.py"
+            ],
+            "checked_excerpts": [
+              [
+                "gears/bands.py",
+                2,
+                4,
+                true
+              ]
+            ],
+            "earlier_visibility": [
+              true,
+              null
+            ],
+            "all_cited": false,
+            "findings": 1,
+            "open": 1,
+            "child_meter": {
+              "cached_input": null,
+              "input": 2200,
+              "output": 220,
+              "requests": 2
+            }
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "68543c0a8c742f253986489a92ff07f38e462235e9ff4f3aca70b3ecfcb637cc",
+            "role": "parent",
+            "tokens": [
+              6611,
+              4864,
+              15
+            ],
+            "operation_sha256": "9cf54f0a340a171b075d909144e45a124e9dc81936925dd32d14395a1113206f",
+            "input_sha256": "7701a983789b2716af8883454d1c563d72211f378dcf055c703de0c9a0b5fd35",
+            "cards": [
+              "evidence_pace",
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "numbered_targets": [
+              "gears/bands.py",
+              "gears/bill.py"
+            ],
+            "checked_excerpts": [
+              [
+                "gears/bands.py",
+                2,
+                4,
+                true
+              ]
+            ],
+            "all_cited": false,
+            "findings": 1,
+            "open": 1,
+            "child_meter": {
+              "cached_input": null,
+              "input": 2200,
+              "output": 220,
+              "requests": 2
+            }
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "dfec1ecf86074022809f9ff76629aed42cc144ff0c8159c61619e831126298d9",
+            "role": "parent",
+            "tokens": [
+              6517,
+              4864,
+              15
+            ],
+            "operation_sha256": "2cdfd34262c63275df775993a675a7bd822b815672dfa945f113b94ad915b52e",
+            "input_sha256": "94c3e0f8e9a841233e2f49500896e02f64b2b9ab987986b8c24d07ace61671a8",
+            "cards": [
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "numbered_targets": [
+              "gears/bands.py",
+              "gears/bill.py"
+            ],
+            "checked_excerpts": [
+              [
+                "gears/bands.py",
+                2,
+                4,
+                true
+              ]
+            ],
+            "all_cited": false,
+            "findings": 1,
+            "open": 1,
+            "child_meter": {
+              "cached_input": null,
+              "input": 2200,
+              "output": 220,
+              "requests": 2
+            }
+          }
+        ],
+        "audit_log_sha256": "674cb344d933b8b809a00050c341df5587514310df5b113fc1ca656e9df4d424",
+        "native_log_sha256": "f99deb75226da81840ca24f9e5a3e583fc6fb5094256498131b61884aaf11521",
+        "setup_provisional": {
+          "standard": 144,
+          "member": 144,
+          "zone": "slate"
+        }
+      },
+      {
+        "arm": "opportunity",
+        "revision": "758e3618",
+        "cap": 6,
+        "scripted_requests": 0,
+        "requested_fields": {
+          "standard": 129,
+          "member": 111,
+          "zone": "spruce"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "standard",
+            "member",
+            "zone"
+          ],
+          "score": 3
+        },
+        "stops": [
+          "model_ready_for_review"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 4,
+          "inputs": 23176,
+          "cached": 12032,
+          "miss": 11144,
+          "output": 398,
+          "first_uncached": 5253
+        },
+        "decisions": [
+          {
+            "tools": [
+              "search_grep"
+            ],
+            "response_id_sha256": "f58345f0898ade43ffc98f0e42927f12ec02788f94d68d742bd5ad3fc5269f41",
+            "role": "parent",
+            "tokens": [
+              5253,
+              0,
+              63
+            ],
+            "operation_sha256": "89e5bf95e305415d948caafec8e2b33119ee56454d4b2cf0f5554e14df4a3554",
+            "input_sha256": "457fbf9121ea62e251c4c7f808a8804c7ebf807f9ec7a513e59759dfe0b993dd",
+            "cards": [
+              "project_memory_lead"
+            ]
+          },
+          {
+            "tools": [
+              "search_grep"
+            ],
+            "response_id_sha256": "1491089ca73c5cedb91c69fc2a6d06a70e5e5e9dc22dec0e8161452eb512002d",
+            "role": "parent",
+            "tokens": [
+              5696,
+              4608,
+              78
+            ],
+            "operation_sha256": "5c57e33379db5b2716ebf334ca789055404a7bfd415c7479871299645e766ad5",
+            "input_sha256": "20e626adc64219c2f9f13575f7e048d0906dfa2d1825fbf453f7c4eef7ae7147",
+            "cards": []
+          },
+          {
+            "tools": [
+              "fs_read",
+              "fs_read"
+            ],
+            "response_id_sha256": "41c724b10d55e62050d13830109a34ac22bc395d41e5e8829a1953114c91f4c4",
+            "role": "parent",
+            "tokens": [
+              5908,
+              4864,
+              86
+            ],
+            "operation_sha256": "d3c8d5483cd64c134f2e29628065330f886351451c623740faad7446a38d9336",
+            "input_sha256": "c5a4e043b98962f0b30f08898cf6d4c0216d55c4fd4be135416598cb493ab1a2",
+            "cards": [
+              "evidence_pace"
+            ]
+          },
+          {
+            "tools": [
+              "task_manage"
+            ],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "53b7bd7c2d4c81fd7021411e597ebfa23f4357ab8fd20b847c44d39c7cc5f46b",
+            "role": "parent",
+            "tokens": [
+              6319,
+              2560,
+              171
+            ],
+            "operation_sha256": "296acaca732c05575d99a24fc67860bfe92e2206acc61bc6c682fe32e2d5a9c8",
+            "input_sha256": "5330cb3b8a3f4b2b5c1bee48f1971b0746fd8660f4609ddc56c9df5707341181",
+            "cards": [
+              "evidence_pace"
+            ],
+            "numbered_targets": [
+              "panels/bill.py",
+              "panels/bands.py"
+            ]
+          }
+        ],
+        "audit_log_sha256": "953b30e2368e7be00b1de7d0a0eb0f175d8f2f1583e5c71eb2750a707a675be5",
+        "native_log_sha256": "03b8778f3587f98507cb23553384c3871028e9cf90c592e7ced19de19786348c"
+      },
+      {
+        "arm": "maintenance",
+        "revision": "758e3618",
+        "cap": 5,
+        "scripted_requests": 3,
+        "requested_fields": {
+          "standard": 103,
+          "member": 91,
+          "zone": "sand"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "standard",
+            "member",
+            "zone"
+          ],
+          "score": 3
+        },
+        "stops": [
+          "final_review_limit"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 2,
+          "inputs": 13744,
+          "cached": 9728,
+          "miss": 4016,
+          "output": 28,
+          "first_uncached": 2926
+        },
+        "decisions": [
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "1bde85f9d058d76b93acca007a463217872cea0e531d08505817c380992b4795",
+            "role": "parent",
+            "tokens": [
+              7022,
+              4096,
+              14
+            ],
+            "operation_sha256": "d6cc0c153ba9455a3af4430ab8cd3fd81aef6e4abb2ddfba5a7bf72a027eabcb",
+            "input_sha256": "7269aa7ddac2743d4aaebfa7271c2fc33cb12fec6693dc5c6ba103cf1171135d",
+            "cards": [
+              "lesson_candidate",
+              "read_selection"
+            ],
+            "numbered_targets": [
+              "linens/bands.py",
+              "linens/bill.py"
+            ],
+            "offer": "renewed_guide",
+            "carried": 1
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "372059f58f646464c753149a6e0a572aba688230e6611fdc3313a2bc41eb40f3",
+            "role": "parent",
+            "tokens": [
+              6722,
+              5632,
+              14
+            ],
+            "operation_sha256": "1f633f79f553895f0fe9db49cd7811b5584f0080a83c316835476d32293ae683",
+            "input_sha256": "83ce42c65c5b17a54193481883d3c4e255bc0556fa9b9f5cc260443dcea2a31a",
+            "cards": [],
+            "numbered_targets": [
+              "linens/bands.py",
+              "linens/bill.py"
+            ]
+          }
+        ],
+        "audit_log_sha256": "20dcea0fe714f2bc826547612d7a5c27749bd34b54e44fe706903775ce85e2e7",
+        "native_log_sha256": "4d8f9d256a122c438ee3d2d7a184a4f4be941d1d996ab319377113e1e4e96c5d"
+      },
+      {
+        "arm": "reuse",
+        "skipped": "no eligible local renewal"
+      },
+      {
+        "arm": "focus",
+        "revision": "758e3618",
+        "cap": 3,
+        "scripted_requests": 1,
+        "requested_fields": {
+          "standard": 179,
+          "member": 165,
+          "zone": "oak"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "zone"
+          ],
+          "score": 1
+        },
+        "stops": [
+          "cumulative_budget"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 3,
+          "inputs": 13446,
+          "cached": 8960,
+          "miss": 4486,
+          "output": 172,
+          "first_uncached": 1451
+        },
+        "decisions": [
+          {
+            "tools": [
+              "capability_manage"
+            ],
+            "response_id_sha256": "11b4664a206e80120de2e5b6acbb7465ecd66ab7b8ccce4870ea7e3784e51d55",
+            "role": "parent",
+            "tokens": [
+              5547,
+              4096,
+              93
+            ],
+            "operation_sha256": "50f60f0ca176e0d8534e69a8038dd04ed913c13086f69bcc3c15eb516f63ae50",
+            "input_sha256": "aa47c13ee96d7360fe9d114d368b7b120225acdfb380b260374865b8f22ab3de",
+            "cards": [
+              "evidence_pace",
+              "read_selection"
+            ],
+            "numbered_targets": [
+              "printing/bands.py"
+            ]
+          },
+          {
+            "tools": [
+              "fs_read"
+            ],
+            "response_id_sha256": "fd75c076b2aad2dfabf49b125232a2ae255a1bc57195a1279a3fd88e3331a409",
+            "role": "parent",
+            "tokens": [
+              5626,
+              4352,
+              64
+            ],
+            "operation_sha256": "76a0aa57a63005510b6fe62876948513b10282bde98a1c8ebc70d3fba4a3fc5c",
+            "input_sha256": "adfa94ebec3f6f9492a8e98215fabe56a6fc9e99d0cf10fce8c728b5cae8b3a4",
+            "cards": [
+              "evidence_pace"
+            ],
+            "numbered_targets": [
+              "printing/bands.py"
+            ]
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "zone"
+              ],
+              "score": 1
+            },
+            "response_id_sha256": "f2eb9ecbd57b0b64391f36b35bffc25320a4eb68a6a28029d3142572f53fc85c",
+            "role": "parent",
+            "tokens": [
+              2273,
+              512,
+              15
+            ],
+            "operation_sha256": "979d10c0dc47aaf3ff6d99589f3cc140d1e43c91081274ab1faf1ebb031e4584",
+            "input_sha256": "77b165c65ff917981a54b35f951ea66e8f1225d43639329469902dcfc5167739",
+            "cards": [],
+            "numbered_targets": [
+              "printing/bands.py"
+            ]
+          }
+        ],
+        "audit_log_sha256": "f13c3d5542bf688646c60b51daa11caca9827b3296a308a16a2f9fd0c8dae4d6",
+        "native_log_sha256": "d720001d978f69da59576cb0675c7ae5ba810d95819de1dd862ec9f227e31dd7"
+      },
+      {
+        "arm": "base-mixed",
+        "revision": "2f89bcc8",
+        "cap": 2,
+        "scripted_requests": 2,
+        "requested_fields": {
+          "standard": 83,
+          "member": 76,
+          "zone": "elm"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "standard",
+            "member",
+            "zone"
+          ],
+          "score": 3
+        },
+        "stops": [
+          "cumulative_budget"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 2,
+          "inputs": 8242,
+          "cached": 512,
+          "miss": 7730,
+          "output": 68,
+          "first_uncached": 5724
+        },
+        "decisions": [
+          {
+            "tools": [
+              "fs_read"
+            ],
+            "response_id_sha256": "65d868d452b668ea2791efa3abd0f9965b574661dc4265b8a999e286b7bd4e16",
+            "role": "parent",
+            "tokens": [
+              5724,
+              0,
+              49
+            ],
+            "operation_sha256": "1154a127f439decc3ebc027ba23e300f624a436c1a1cb1ba1949c4be627d4f9b",
+            "input_sha256": "26309a7e1d4042346d537ea7229f3c5bf258d5ab15100bf0fd4ee8392c4f41c3",
+            "cards": [
+              "evidence_pace"
+            ],
+            "numbered_targets": [
+              "nursery/bands.py"
+            ],
+            "remaining": [
+              "nursery/bill.py"
+            ]
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "9e0640c1ca3ecb8bc5d3fe5e6640bb5ba9524047e2808e54361204fed88e4c4c",
+            "role": "parent",
+            "tokens": [
+              2518,
+              512,
+              19
+            ],
+            "operation_sha256": "5e225fa9563016a019995877c7afeba3c638fcdbffd1e6d6394c5166e331940a",
+            "input_sha256": "7ebe33948dd8fd18d148c7e9eeb5f203f146c716c0cb65c9379f09a3c6dfcad9",
+            "cards": [],
+            "numbered_targets": [
+              "nursery/bands.py",
+              "nursery/bill.py"
+            ]
+          }
+        ],
+        "audit_log_sha256": "96d7a4c0faa25bb039b0e61192463ae56fda0a703b0c1d471daa70f1712aa6b2",
+        "native_log_sha256": "6e7b871dc1e461420fe5fd8466a36d7378d38bb8150a2026fff766551800790f"
+      },
+      {
+        "arm": "next-mixed",
+        "revision": "758e3618",
+        "cap": 2,
+        "scripted_requests": 2,
+        "requested_fields": {
+          "standard": 83,
+          "member": 76,
+          "zone": "elm"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "standard",
+            "member",
+            "zone"
+          ],
+          "score": 3
+        },
+        "stops": [
+          "cumulative_budget"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 2,
+          "inputs": 8254,
+          "cached": 1536,
+          "miss": 6718,
+          "output": 68,
+          "first_uncached": 5730
+        },
+        "decisions": [
+          {
+            "tools": [
+              "fs_read"
+            ],
+            "response_id_sha256": "4fdfb4968db14c7f5dc0e5ce8650298191b6eeeede5cb07e2847e0dfc1ca1ed2",
+            "role": "parent",
+            "tokens": [
+              5730,
+              0,
+              49
+            ],
+            "operation_sha256": "5eb795297a3a90352ed640ef9adf423f7ba00d490ac35838465ffab293444dc4",
+            "input_sha256": "c557a3466a27115c79d591d6af9dd5c3890d16ac800e76ef1ccae3c11c8c9af9",
+            "cards": [
+              "evidence_pace"
+            ],
+            "numbered_targets": [
+              "nursery/bands.py"
+            ],
+            "remaining": [
+              "nursery/bill.py"
+            ]
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "b69f0602f15987d4acc08988208a211ad953326964a5ea68ca7a3fa0ac29364f",
+            "role": "parent",
+            "tokens": [
+              2524,
+              1536,
+              19
+            ],
+            "operation_sha256": "71188fa0bfe4b3a89f6a95b16c3f68a2683da183513f6983ea5d9a0fb7f9e03f",
+            "input_sha256": "1c51e44e2c06574e87d83a2f4caa0838f3613f36d0995751349f9a3f57afe3ed",
+            "cards": [],
+            "numbered_targets": [
+              "nursery/bands.py",
+              "nursery/bill.py"
+            ]
+          }
+        ],
+        "audit_log_sha256": "4795d8d9e93afb74de0fd205bc8ddb4a4622a8a5b1412dc9b72e89a845832c92",
+        "native_log_sha256": "103f91f157b550e0d0047b49779ee68b0a1a7739efd56075092a27e4dc4fce74"
+      },
+      {
+        "arm": "next-refused",
+        "revision": "758e3618",
+        "cap": 2,
+        "scripted_requests": 2,
+        "requested_fields": {
+          "standard": 95,
+          "member": 86,
+          "zone": "pine"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "standard",
+            "member",
+            "zone"
+          ],
+          "score": 3
+        },
+        "stops": [
+          "cumulative_budget"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 2,
+          "inputs": 8291,
+          "cached": 4352,
+          "miss": 3939,
+          "output": 156,
+          "first_uncached": 1389
+        },
+        "decisions": [
+          {
+            "tools": [
+              "capability_manage",
+              "fs_read",
+              "fs_read"
+            ],
+            "response_id_sha256": "e7e66a6844ee1338cfb38e057b2550e0f6632af58f88c88d462d2d665bd1fad8",
+            "role": "parent",
+            "tokens": [
+              5485,
+              4096,
+              137
+            ],
+            "operation_sha256": "595bfa49f7f3158dc6a0e3e3abb5f0220f21e0923aae7f884d536d1d8da7f286",
+            "input_sha256": "46a3ba82a3c65b418fac79c9b47b1c4fe36cb85f0b1ed1dfc056344c302438b9",
+            "cards": [
+              "evidence_pace"
+            ]
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [
+                "standard",
+                "member",
+                "zone"
+              ],
+              "score": 3
+            },
+            "response_id_sha256": "e0fd5a51d66692b05114c449bd6b2959bd54ea7716d64a20d2cae21784d86536",
+            "role": "parent",
+            "tokens": [
+              2806,
+              256,
+              19
+            ],
+            "operation_sha256": "3ce3e37b64a5a15fe5dd1e4d48f93b4249bc367df5fcb72c6995181d357e7841",
+            "input_sha256": "ac87e17c3c39c0c64966bebf1c4b59b6253097e21700e6ffc6611997143db33c",
+            "cards": [],
+            "numbered_targets": [
+              "weaving/bands.py",
+              "weaving/bill.py"
+            ]
+          }
+        ],
+        "audit_log_sha256": "4b341f9d308b6593148dac0dd7c33dc5696df3dd7b1e5f516b937f5d3e46b38b",
+        "native_log_sha256": "b2edc5275c432f9197c62a3888758e84c24c81d32d861535b9c170074f5ec8b6"
+      },
+      {
+        "arm": "base-refused",
+        "revision": "2f89bcc8",
+        "cap": 2,
+        "scripted_requests": 2,
+        "requested_fields": {
+          "standard": 95,
+          "member": 86,
+          "zone": "pine"
+        },
+        "delivered": true,
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [],
+          "score": 0
+        },
+        "stops": [
+          "cumulative_budget"
+        ],
+        "writes": 0,
+        "usage": {
+          "requests": 2,
+          "inputs": 7509,
+          "cached": 1792,
+          "miss": 5717,
+          "output": 109,
+          "first_uncached": 4711
+        },
+        "decisions": [
+          {
+            "tools": [
+              "not_offered",
+              "not_offered"
+            ],
+            "response_id_sha256": "2a9a6f9086b8ef667fb02932f601da2f4dd1115075265c824bfbc7c43eba0b4d",
+            "role": "parent",
+            "tokens": [
+              5479,
+              768,
+              90
+            ],
+            "operation_sha256": "adc80f5286cdcc8e396b8c08ae4073765adfc9a3c83e03b131e9613e077e6dc2",
+            "input_sha256": "617436a2fbd1b4459abc536ade3969a0e824a1393523a6bc475152385f0f9ca4",
+            "cards": [
+              "evidence_pace"
+            ]
+          },
+          {
+            "tools": [],
+            "draft": {
+              "exact_keys": true,
+              "correct_fields": [],
+              "score": 0
+            },
+            "response_id_sha256": "28ce1a3c9f0a4119f515926c03ac14d95f975c4b6720d9367f478295d68d00ca",
+            "role": "parent",
+            "tokens": [
+              2030,
+              1024,
+              19
+            ],
+            "operation_sha256": "3899d6a9c7c8b0bf6a93a44cad6c0dcc97095ef982f7d65270f5b4fd9961ed97",
+            "input_sha256": "07068d4dae47013e129ccdb8aa5cb3a42bb3f6b981dce4506398ee9899741a23",
+            "cards": []
+          }
+        ],
+        "audit_log_sha256": "1a309dcc49274f690605dc3fc0c9d2fb4c6c353b74ea47c5a6cc887d10c5b246",
+        "native_log_sha256": "a755743827f695eb8d82466d586b411ea307a30ef491e46667e4bbe3a64f81ca"
+      }
+    ]
+  },
+  "navigation": {
+    "revision": "b30eb782",
+    "plan_sha256": "1d7be835e4990b18b865c499b0dd7c288c657c697a8cc5387502daed79bd7d7d",
+    "input_manifest_sha256": "7e6792f592b800dce955fee8c541a5a40203acd374a0301473ebad0588d12323",
+    "binary_sha256": "e8e0757877468efe6cf3b7592fac7e96ccf1706c3b32ea639011a02822e9fbc8",
+    "code_path": "scripts/navigation_adoption_trial.py",
+    "started_utc": "2026-12-27T00:51:56.130231+00:00",
+    "stopped_utc": "2026-12-27T00:52:07.030638+00:00",
+    "maximum_forwards": 12,
+    "complete": false,
+    "operator_publication_after_renewal": false,
+    "reuse_started": false,
+    "operator_rehearsal": {
+      "external_calls": 0,
+      "local_publication_approved": true,
+      "consumer_evidence": [
+        "guide"
+      ]
+    },
+    "calls": 1,
+    "provider_confirmed": {
+      "tools": [
+        "search_grep",
+        "task_notes"
+      ],
+      "retain_requested": false,
+      "response_id_sha256": "c8d4c5e0ff9c5cbb53644d95e8ddcfc6f3d81a2683c2566332f8b83a47f762e1",
+      "role": "parent",
+      "tokens": [
+        5255,
+        0,
+        136
+      ],
+      "input_sha256": "bd49ba4a18249a47718b7336e05e8f7f2165d83f4a6504854d9523914d5115e1",
+      "operation_sha256": "f1c737f582cf3f4cbfe37dbd3ba35ff6cc85e1cdd2198a394c72e5d971ee43c2"
+    },
+    "reason": "The next local input failed the content guard before reaching the forwarder. Its reservation remains unresolved.",
+    "local_attempt": {
+      "attempt": 2,
+      "state": "unknown",
+      "input_tokens_reservation": 24123,
+      "output_tokens_reservation": 3072,
+      "error_type": "RemoteDisconnected"
+    },
+    "audit_log_sha256": "da0dd8790782e6e4446640daaf6eb28fbc24a145fd9c6ece6fa0b8adff85237c",
+    "native_log_sha256": "40a2cbe1c76de31006e885955e74250fa607b8c5e505bb2039597b07d93cc09a",
+    "local_ledger_sha256": "8246f86fc9bd3eb37fde692ab33542abe18cfabf65ced21ab82e67f3b3d654a4"
+  }
+}

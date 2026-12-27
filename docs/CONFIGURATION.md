@@ -403,6 +403,14 @@ mode extends `adaptive` and is off by default.
   parent sees only opinions paired with checked excerpts. Oversized
   findings and open questions are counted separately. Citation coverage,
   report completeness and correctness are separate considerations.
+- For independent review, the parent may include a provisional
+  `parent_answer` on `research.request` (one nonempty line, up to 192
+  characters). Rust callers omitting it should pass `parent_answer: None`.
+  It stays in the original parent call. The child and the retained handoff
+  get the question and targets without that field. A first handoff with
+  checked excerpts may carry `research_comparison`. Its visibility entries
+  refer to the parent request before delegation, in target order. A null
+  entry indicates a missing excerpt. No conclusion is inferred.
 - A confirmed last provider request can be reserved for a text reply
   on eligible read-only tasks. This neither waives evidence requirements
   nor changes the task's completion policy.
@@ -425,6 +433,17 @@ mode extends `adaptive` and is off by default.
   a verified search on the same versions. No rejected argument supplies
   a path. `guide_choice` can bring back an earlier project lookup after
   an ambiguous search or an empty, unfiltered task-local listing.
+- With context blocks and read-together enabled, each read in a batch
+  may add a new file to a visible selection with `keep_lines` set to
+  `["extend","this"]` or `["extend","3-5"]`. Only selections on the same
+  directive with confirmed versions and prior exposure qualify. The joint
+  limits remain eight files, 64 lines and 4,096 bytes. An invalid group
+  leaves the previous selection in effect. An initial single-file selection
+  can keep symbol search available for one follow-up decision.
+- Confirmed invalid read scopes can omit absolute and parent-directory
+  arguments from the next request. The original call remains in the local
+  audit. Keep outbound checks enabled. A failed scope or malformed local
+  list can remind the model of a previously acknowledged project lookup.
 - `evidence_pace.if_supported` may identify the available submission
   tool, current anchor revision and visible read IDs. The model can
   answer normally, submit a standalone supported answer for review,
@@ -435,6 +454,13 @@ mode extends `adaptive` and is off by default.
   ranges on the same versions can prompt comparison. Two explicit
   dismissals without a filled visit can prompt a local preference review.
   These options never update or revoke a publication.
+- A single backtick-quoted identifier in the user's directive can find a
+  unique, evidence-bound published guide when ordinary discovery has no
+  match. Tool observations keep their normal overlap threshold. After an
+  ambiguous search, `guide_refresh` can indicate how many sources differed
+  at search time. Inspect the publication and reread the current originals
+  before choosing new lines. The model can mark them during those reads,
+  change the resulting proposal, retain a task-local copy or skip it.
 - Only a `renewed_guide` can take an edited `plan` with `op=retain`.
   Keep the exact candidate ID and path order. The original bindings
   and versions are checked again. Existing wire requests can omit
@@ -455,6 +481,10 @@ mode extends `adaptive` and is off by default.
   the settled request allocation is now spent, an optional review can
   be skipped. Stale sources and outstanding obligations still block an
   unsupported submission.
+- When all targets of a gaps-only collection were already covered, the
+  parent may see `research_status.child_decisions=0`. A durable stop and
+  acknowledgment of that notice allow an eligible last text reply stating
+  the limitation. No independent opinion was obtained.
 - Transport adapters that rename tools should implement
   `ModelTransport::model_tool_name` and forward the method in wrappers.
   The default preserves canonical names. The method only formats hints.
