@@ -11,6 +11,21 @@ use crate::{
 };
 
 pub const MAX_TASK_NOTES: usize = 16;
+
+/// One explicitly quoted source identifier, not an unqualified keyword
+/// or a path. Shared by navigation proposals and opt-in guide discovery.
+pub fn quoted_guide_symbol(text: &str) -> Option<&str> {
+    let mut parts = text.split('`');
+    parts.next()?;
+    let name = parts.next()?;
+    parts.next()?;
+    (parts.next().is_none()
+        && (4..=48).contains(&name.len())
+        && name.as_bytes()[0].is_ascii_alphabetic()
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
+    .then_some(name)
+}
+
 pub const MAX_TASK_NOTE_TEXT: usize = 400;
 pub const MAX_TASK_NOTE_SOURCES: usize = 4;
 pub const MAX_TASK_NOTE_BYTES: usize = 8192;

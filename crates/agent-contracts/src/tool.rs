@@ -2253,9 +2253,11 @@ impl ResearchReview {
                         .any(|previous| previous.path == r.path)
             })
         {
-            return Err(
-                "review needs one 1-3 line target per selected file, up to four files".into(),
-            );
+            return Err(if self.intent == ResearchIntent::Independent {
+                "Independent review needs one target per file (up to four). Lines are inclusive: end_line must be between start_line and start_line + 2. Pick the decisive lines, not a whole long file. Omit gaps_only and hypothesis.".into()
+            } else {
+                "review needs one 1-3 line target per selected file, up to four files".into()
+            });
         }
         match (&self.intent, &self.hypothesis) {
             (ResearchIntent::Collect, None) => Ok(()),

@@ -385,7 +385,7 @@ pub(in crate::actor::project_memory) async fn guide_in_search(
     key: Key,
     search: &agent_contracts::SearchObservation,
     matched: &std::collections::BTreeSet<&str>,
-) -> Option<usize> {
+) -> Option<(usize, usize)> {
     let until = Instant::now() + std::time::Duration::from_millis(35);
     let found = head(services, key.memory_id, key.revision, until)
         .await
@@ -393,14 +393,14 @@ pub(in crate::actor::project_memory) async fn guide_in_search(
     if found.key != key || !(2..=MAX_TASK_NOTE_SOURCES).contains(&found.files.len()) {
         return None;
     }
+    let mut changed = 0;
     for w in &found.files {
-        if !matched.contains(w.path.as_str())
-            || search.files.get(&w.path)?.to_string() != *w.revision.as_ref()?
-        {
+        if !matched.contains(w.path.as_str()) {
             return None;
         }
+        changed += usize::from(search.files.get(&w.path)?.to_string() != *w.revision.as_ref()?);
     }
-    Some(found.files.len())
+    Some((found.files.len(), changed))
 }
 
 pub(in crate::actor) async fn confirm(services: &RuntimeServices, keys: &[Key]) -> AgentResult<()> {

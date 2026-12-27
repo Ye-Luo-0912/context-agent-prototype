@@ -310,7 +310,18 @@ async def renew(binary, root):
                 channel=ch,
             )
 
-        late = await reuse("observation", BROADER)
+        # Keep the original one-symbol question. A uniquely named public
+        # guide is now discoverable even without a second shared keyword.
+        named = await reuse("named", BROADER)
+        check(p.lead(named).get("basis") == "directive" and len(named["hits"]) == 1,
+              "explicitly named guide did not reach this new task")
+        mark(named, dict(t.EXPECTED, lane="copper"))
+        check([v["route"] for v in p.checkpoint_rows(root, named["task"])] == ["guide"],
+              "confirmed use of the named guide missing")
+
+        # The module has no guide of its own. Its native search can still
+        # discover the class guide, which must not earn opening-route credit.
+        late = await reuse("observation", BROADER.replace("`HarborRoute`", "the `policy` import"))
         check(
             t.one(late, "project_memory_lead").get("basis") == "observation"
             and not t.cards(late, "guide_choice"),
@@ -334,7 +345,8 @@ async def renew(binary, root):
             "skip-deferred", [p.find], session_name="preferences", owner=rated["task"], channel=ch
         )
         check(
-            p.lead(suppressed).get("task_preference") == "defer" and not t.cards(suppressed, "guide_choice"),
+            p.lead(suppressed).get("task_preference") == "defer" and not t.cards(suppressed, "guide_choice")
+            and not t.cards(suppressed, "guide_refresh"),
             "local preference ignored",
         )
     return lab.rows

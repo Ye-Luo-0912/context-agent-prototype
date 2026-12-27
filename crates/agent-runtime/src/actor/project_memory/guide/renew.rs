@@ -26,6 +26,43 @@ fn exact_versions(files: &[FileBodyWindow]) -> Option<BTreeMap<String, String>> 
     Some(versions)
 }
 
+/// An import may be the first occurrence while a nearby use determines
+/// the answer. Extend only a proposed pointer on a rechecked whole page.
+/// Do not move the start, join distant ranges, or edit a model selection.
+fn nearby_uses(question: &str, pages: &Pages) -> Option<TaskNoteRequest> {
+    let mut proposal = from_pages(question, pages)?;
+    let symbol = subject(question)?;
+    let TaskNoteRequest::Plan { plan, .. } = &mut proposal else {
+        return None;
+    };
+    let TaskNotePlan::Guide { ranges } = plan.as_mut() else {
+        return None;
+    };
+    for range in ranges {
+        let body = pages.get(&range.path)?;
+        let lines = body.lines().count();
+        for (index, line) in body.lines().enumerate() {
+            if !has_word(line, symbol) {
+                continue;
+            }
+            let end = (index + 2).min(lines) as u32;
+            if end <= range.end_line {
+                continue;
+            }
+            let longer = GuideRange {
+                end_line: end,
+                ..range.clone()
+            };
+            if !longer.valid() {
+                break;
+            }
+            *range = longer;
+        }
+    }
+    proposal.validate().ok()?;
+    Some(proposal)
+}
+
 pub(in crate::actor::project_memory) async fn notice(
     services: &RuntimeServices,
     turn: &ActiveTurn,
@@ -280,7 +317,7 @@ impl Renewal {
             if pages.len() != seen.len() || pages.keys().any(|p| !seen.contains(p)) {
                 return None;
             }
-            from_pages(&turn.turn_frame.user_message, &pages)?
+            nearby_uses(&turn.turn_frame.user_message, &pages)?
         };
         let TaskNoteRequest::Plan { evidence_paths, .. } = &note else {
             return None;
@@ -320,5 +357,27 @@ impl Renewal {
             return Err(fail());
         }
         self.still_current(services).await.ok_or_else(fail)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_short_current_use_can_extend_the_import_but_a_distant_match_cannot() {
+        let pages = Pages::from([
+            ("a.py".into(), "class RouteName:\n    value = 1\n".into()),
+            ("b.py".into(), "from a import RouteName\n\ndef fee():\n    n = RouteName.value\n    return n\n\n\n\n\n# RouteName".into()),
+        ]);
+        let TaskNoteRequest::Plan { plan, .. } =
+            nearby_uses("Inspect `RouteName`.", &pages).unwrap()
+        else {
+            panic!()
+        };
+        let TaskNotePlan::Guide { ranges } = *plan else {
+            panic!()
+        };
+        assert_eq!((ranges[1].start_line, ranges[1].end_line), (1, 5));
     }
 }

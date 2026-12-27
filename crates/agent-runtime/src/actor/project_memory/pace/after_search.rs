@@ -300,10 +300,19 @@ impl RuntimeActor {
             return None;
         };
         let [q] = calls.as_slice() else { return None };
+        // An unadorned ASCII identifier is also literal under the default
+        // search syntax. Respect explicit regex mode and any scope filters.
+        // A result limit is safe only because search() verifies completeness.
         if q.name != "search.grep"
-            || q.arguments["literal"] != true
+            || q.arguments.get("literal").is_some_and(|v| v != true)
             || q.arguments["pattern"] != symbol
-            || q.arguments.as_object()?.len() != 2
+            || q.arguments
+                .as_object()?
+                .keys()
+                .any(|k| !matches!(k.as_str(), "literal" | "pattern" | "limit"))
+            || q.arguments
+                .get("limit")
+                .is_some_and(|n| n.as_u64().is_none_or(|v| v == 0))
             || !self.inspection_context(true)
         {
             return None;
@@ -312,13 +321,34 @@ impl RuntimeActor {
         if result.matches.len() <= sources::MAX_OPTIONS {
             return None;
         }
-        let count = guide::management::guide_in_search(
+        let (count, changed) = guide::management::guide_in_search(
             &self.services,
             key,
             result.observed,
             &result.matches,
         )
         .await?;
+        // Never offer stale locations as a current route. The model can
+        // inspect the existing public version if there is room to check the
+        // files, optionally save the result locally, and still answer.
+        if changed > 0 {
+            if budget.actions < 3 {
+                return None;
+            }
+            let body = json!({
+                "matching_files":result.matches.len(),"guide_files":count,
+                "different_at_search":changed,
+                "lookup_tool":self.services.model_transport().model_tool_name(PROJECT_MEMORY_TOOL),
+                "lookup":{"op":"search","query":key.memory_id,"limit":1},
+                "guidance":"The earlier guide has changed sources. Do not rely on old locations. Read current files directly or use lookup to check which files to revisit for an optional local revision."
+            }).to_string();
+            if body.len() > 768 {
+                return None;
+            }
+            let mut msg = ModelMessage::user(body);
+            msg.name = Some("guide_refresh".into());
+            return Some(msg);
+        }
         let body = json!({
             "matching_files":result.matches.len(),"guide_files":count,
             "lookup_tool":self.services.model_transport().model_tool_name(PROJECT_MEMORY_TOOL),

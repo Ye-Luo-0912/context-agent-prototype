@@ -3660,6 +3660,7 @@ impl RuntimeActor {
                             .deliberate_guides()
                             .then(|| self.parent_reserve()),
                         &final_inputs.actual.body_cache_stats.file_body_windows,
+                        self.independent_repair(),
                     )
                 })
                 .flatten();
@@ -4517,6 +4518,7 @@ impl RuntimeActor {
                 return AfterMaterialization::Done;
             }
         }
+        let mut research_status_shown = false;
         if !research_included
             && let Some(note) = self
                 .state
@@ -4528,7 +4530,8 @@ impl RuntimeActor {
                 final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
                     self.closeout_body_bytes(input)
                 });
-            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            research_status_shown =
+                final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         // Quote the wire-repacked parent and its minimum advisory only after
         // bounded wire repacking succeeds, so oversized pre-repack frames never
@@ -4951,6 +4954,7 @@ impl RuntimeActor {
                 turn.execution.directive_revision,
                 research_included,
                 admitted_quotes.as_deref(),
+                research_status_shown,
             );
         }
         if self.services.transfer()

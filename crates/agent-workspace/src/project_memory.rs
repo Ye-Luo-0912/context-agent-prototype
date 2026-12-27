@@ -312,14 +312,42 @@ impl Workspace {
         &self,
         observations: Vec<String>,
     ) -> AgentResult<Option<ProjectMemoryMatch>> {
+        self.discover_match(observations, false).await
+    }
+
+    /// A deliberate, user-named investigation may discover a single
+    /// published guide without a second shared keyword. No note text,
+    /// location, freshness or authority is granted by this hint.
+    pub async fn discover_project_directive(
+        &self,
+        directive: String,
+    ) -> AgentResult<Option<ProjectMemoryMatch>> {
+        self.discover_match(vec![directive], true).await
+    }
+
+    async fn discover_match(
+        &self,
+        observations: Vec<String>,
+        named_guide: bool,
+    ) -> AgentResult<Option<ProjectMemoryMatch>> {
         let scope = self.project_memory_scope()?;
         tokio::task::spawn_blocking(move || {
             let Some(catalog) = scope.search_catalog()? else {
                 return Ok(None);
             };
-            let entry = observations
+            let related = observations
                 .iter()
-                .find_map(|text| catalog.index().related(&text.to_lowercase()))
+                .find_map(|text| catalog.index().related(&text.to_lowercase()));
+            let fallback = named_guide && related.is_none();
+            let entry = related
+                .or_else(|| {
+                    if !fallback {
+                        return None;
+                    }
+                    catalog
+                        .index()
+                        .unique_guide_name(observations.first()?, &catalog.catalog.entries)
+                })
                 .and_then(|(index, terms, count)| {
                     catalog
                         .catalog
@@ -327,8 +355,8 @@ impl Workspace {
                         .get(index)
                         .map(|entry| (entry, terms, count))
                 });
-            Ok(
-                entry.map(|(entry, matching_observation_terms, related_count)| {
+            Ok(entry
+                .map(|(entry, matching_observation_terms, related_count)| {
                     let note = &entry.note;
                     let guide = note.basis.as_ref().and_then(|basis| {
                         let plan = basis.plan.as_deref()?;
@@ -369,8 +397,12 @@ impl Workspace {
                             ))
                         }),
                     }
-                }),
-            )
+                })
+                .filter(|matched| {
+                    !fallback
+                        || matched.guide_revision.is_some()
+                            && matched.guide_files.is_some_and(|n| n >= 2)
+                }))
         })
         .await
         .map_err(|error| storage("discovery worker", error))?

@@ -11,6 +11,7 @@ pub(in crate::actor) mod management;
 pub(in crate::actor) mod renew;
 pub(super) mod usage;
 mod visibility;
+pub(super) use agent_contracts::quoted_guide_symbol as subject;
 pub(super) use visibility::Visibility;
 pub(super) use visibility::selected_pages;
 
@@ -291,18 +292,6 @@ fn plan(text: String, ranges: Vec<GuideRange>) -> Option<TaskNoteRequest> {
 fn has_word(line: &str, name: &str) -> bool {
     line.split(|c: char| !(c.is_alphanumeric() || c == '_'))
         .any(|word| word == name)
-}
-
-pub(super) fn subject(question: &str) -> Option<&str> {
-    let mut parts = question.split('`');
-    parts.next()?;
-    let name = parts.next()?;
-    parts.next()?;
-    (parts.next().is_none()
-        && (4..=48).contains(&name.len())
-        && name.as_bytes()[0].is_ascii_alphabetic()
-        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
-    .then_some(name)
 }
 
 pub(super) fn from_pages(question: &str, pages: &Pages) -> Option<TaskNoteRequest> {

@@ -12,6 +12,7 @@ const MAX_STEPS: usize = 96;
 #[derive(Clone, Copy)]
 pub(super) enum SearchReason {
     Initial,
+    Selected,
     ReadFailed,
     Unresolved,
     Changed,
@@ -89,6 +90,52 @@ pub(super) fn after_first_exchange(steps: &[TurnFrameStep]) -> Option<SearchReas
 }
 
 impl RuntimeActor {
+    /// One explicit selection can still leave its callers unknown. Offer
+    /// workspace search for the user's symbol on that decision only.
+    fn first_selection(&self, turn: &ActiveTurn, steps: &[TurnFrameStep]) -> bool {
+        let [
+            TurnFrameStep::AssistantToolCalls {
+                calls,
+                response_state: None,
+                ..
+            },
+            TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                disposition: ToolResultDisposition::PersistObservation,
+                ..
+            },
+        ] = steps
+        else {
+            return false;
+        };
+        let [call] = calls.as_slice() else {
+            return false;
+        };
+        if call.name != "fs.read"
+            || call.id.is_empty()
+            || call.id != output.call_id
+            || output.metadata["keep_lines_status"]["applied"] != true
+            || turn.autonomous_review_pending
+            || turn.view_usage.selection_revision != Some(turn.execution.directive_revision)
+            || !self.services.read_together()
+            || !self.inspection_task()
+            || !self.can_follow_lookup()
+        {
+            return false;
+        }
+        let Some(page) = crate::actor::evidence_review::admitted_file_window(output, facts) else {
+            return false;
+        };
+        crate::actor::read_view::selected_ranges(turn).is_some_and(|(at, selected)| {
+            at + 1 == turn.turn_frame.steps.len()
+                && matches!(selected.as_slice(), [w] if w.path == page.path && w.revision == page.revision)
+                && turn.execution.fact_for(&page.path).is_some_and(|f| {
+                    f.freshness == ResourceFreshness::Fresh && page.revision.as_ref() == Some(&f.digest)
+                })
+        })
+    }
+
     fn search_route(&self) -> Option<(&str, SearchReason)> {
         if !self.services.transfer() || self.state.recovery_required {
             return None;
@@ -104,6 +151,8 @@ impl RuntimeActor {
             || self.services.deliberate_guides() && super::refusals::single_refusal(steps)
         {
             SearchReason::Initial
+        } else if self.first_selection(turn, steps) {
+            SearchReason::Selected
         } else if self.services.adaptive_guides() {
             after_first_exchange(steps)?
         } else {
@@ -138,6 +187,7 @@ impl RuntimeActor {
                 "tool":self.services.model_transport().model_tool_name("search.grep"),
                 "find_source":search,
                 "optional": match reason {
+                    SearchReason::Selected=>"You selected lines from one file. To find other uses of the named symbol, search the source with find_source now and read the relevant matches together. Capability search only lists tools. Skip if supported.",
                     SearchReason::ReadFailed=>"The file read failed. Locate the symbol with this available tool. Verify matches.",
                     SearchReason::Changed=>"Recheck complete changed sources. Use this search for current implementations.",
                     _=>"Search the workspace directly if needed. Verify matches within the requested scope."
@@ -147,7 +197,7 @@ impl RuntimeActor {
             return Some(note);
         }
         let optional = match reason {
-            SearchReason::Initial => {
+            SearchReason::Initial | SearchReason::Selected => {
                 "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
             }
             SearchReason::ReadFailed => {

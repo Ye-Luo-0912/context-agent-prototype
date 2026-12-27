@@ -258,23 +258,38 @@ fn project_memory_continuation_message(output: &ToolOutput) -> Option<ModelMessa
     Some(message)
 }
 
+enum Discovery<'a> {
+    Directive(&'a str),
+    Observations(Vec<String>),
+}
+
 impl RuntimeActor {
     async fn project_memory_index_match(&self, directive: &str) -> bool {
-        self.project_memory_match(vec![directive.to_owned()])
+        self.project_memory_match(Discovery::Directive(directive))
             .await
             .is_some()
     }
 
-    async fn project_memory_match(&self, observations: Vec<String>) -> Option<ProjectMemoryMatch> {
+    async fn project_memory_match(&self, source: Discovery<'_>) -> Option<ProjectMemoryMatch> {
         let workspace = self.services.project_memory_workspace()?;
-        tokio::time::timeout(
-            std::time::Duration::from_millis(35),
-            workspace.discover_project_match(observations),
-        )
-        .await
-        .ok()?
-        .ok()
-        .flatten()
+        let lookup = async {
+            match source {
+                Discovery::Directive(text) if self.services.deliberate_guides() => {
+                    workspace.discover_project_directive(text.to_owned()).await
+                }
+                Discovery::Directive(text) => {
+                    workspace
+                        .discover_project_match(vec![text.to_owned()])
+                        .await
+                }
+                Discovery::Observations(items) => workspace.discover_project_match(items).await,
+            }
+        };
+        tokio::time::timeout(std::time::Duration::from_millis(35), lookup)
+            .await
+            .ok()?
+            .ok()
+            .flatten()
     }
 
     /// Recheck only new native observations. The search tool remains the
@@ -314,12 +329,14 @@ impl RuntimeActor {
             return true;
         }
         let from_directive = if fresh_directive {
-            self.project_memory_match(vec![directive.to_owned()]).await
+            self.project_memory_match(Discovery::Directive(directive))
+                .await
         } else {
             None
         };
         let from_observation = if from_directive.is_none() && !observations.is_empty() {
-            self.project_memory_match(observations).await
+            self.project_memory_match(Discovery::Observations(observations))
+                .await
         } else {
             None
         };

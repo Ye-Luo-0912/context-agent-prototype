@@ -19,6 +19,69 @@ fn unique(calls: &[ToolCall]) -> bool {
         && calls.iter().all(|c| !c.id.is_empty() && seen.insert(&c.id))
 }
 
+/// Recognize an invalid, read-only independent request without copying its
+/// paths, proposed answer or proposed limits into a later instruction.
+pub(super) fn invalid_independent(steps: &[TurnFrameStep]) -> bool {
+    let [
+        TurnFrameStep::AssistantToolCalls { calls, .. },
+        TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            disposition: ToolResultDisposition::PersistObservation,
+            ..
+        },
+    ] = steps
+    else {
+        return false;
+    };
+    let [call] = calls.as_slice() else {
+        return false;
+    };
+    if call.name != agent_contracts::RESEARCH_REQUEST_TOOL
+        || call.id.is_empty()
+        || call.id != output.call_id
+        || call.name != output.tool_name
+        || output.ok
+        || output.failure_class() != Some(ToolFailureClass::InvalidRequest)
+        || output.artifact_ref.is_some()
+    {
+        return false;
+    }
+    let Some(native) = output.native_execution_facts() else {
+        return false;
+    };
+    if ![facts.as_ref(), &native].iter().all(|f| {
+        f.may_mutate_workspace() == Some(false)
+            && f.resource_touches().is_empty()
+            && f.approval_refusal().is_none()
+            && f.failure_diagnosis()
+                .is_some_and(|d| d.class == ToolFailureClass::InvalidRequest)
+    }) {
+        return false;
+    }
+    serde_json::from_value::<agent_contracts::ResearchRequest>(call.arguments.clone()).is_ok_and(
+        |r| {
+            r.review
+                .as_ref()
+                .is_some_and(|goal| goal.intent == agent_contracts::ResearchIntent::Independent)
+                && r.validate().is_err()
+        },
+    )
+}
+
+impl RuntimeActor {
+    pub(in crate::actor) fn independent_repair(&self) -> bool {
+        self.inspection_task()
+            && self.state.turn.as_ref().is_some_and(|turn| {
+                turn.turn_frame
+                    .steps
+                    .get(turn.project_recall.lesson_start..)
+                    .and_then(|steps| steps.last_chunk::<2>())
+                    .is_some_and(|pair| invalid_independent(pair))
+            })
+    }
+}
+
 /// Only one wholly rejected group can re-offer a source action. It carries
 /// no path, search predicate or instruction into the new hint.
 pub(super) fn single_refusal(steps: &[TurnFrameStep]) -> bool {
@@ -151,6 +214,72 @@ mod tests {
         ModelResponseState, ToolExecutionFacts, ToolOutput, tool_failure_output,
     };
     use serde_json::json;
+
+    #[test]
+    fn independent_repair_requires_a_matching_invalid_read_only_request() {
+        let name = agent_contracts::RESEARCH_REQUEST_TOOL;
+        let mut frame = TurnFrame::new("Check this condition.");
+        frame.push_tool_calls(vec![ToolCall {
+            name: name.into(),
+            id: "check".into(),
+            arguments: json!({"question":"Check.", "paths":["rule.py"], "gaps_only":true,
+                "review":{"intent":"independent","targets":[{"path":"rule.py","start_line":1,"end_line":3}]}}),
+        }]);
+        let facts = ToolExecutionFacts::empty()
+            .with_mutation_bound(false)
+            .with_failure(agent_contracts::RuntimeDiagnosis {
+                class: ToolFailureClass::InvalidRequest,
+                hint: "invalid".into(),
+            });
+        let output = tool_failure_output(
+            "check",
+            name,
+            ToolFailureClass::InvalidRequest,
+            "invalid",
+            "fix",
+            json!({}),
+        )
+        .with_native_execution_facts(facts.clone());
+        frame.push_tool_result(output, None, facts.clone());
+        assert!(invalid_independent(&frame.steps));
+        for case in 0..9 {
+            let mut f = frame.clone();
+            let [
+                TurnFrameStep::AssistantToolCalls { calls, .. },
+                TurnFrameStep::ToolResult {
+                    output,
+                    facts: binding,
+                    disposition,
+                    ..
+                },
+            ] = f.steps.as_mut_slice()
+            else {
+                unreachable!()
+            };
+            match case {
+                0 => calls[0].id = "different".into(),
+                1 => calls[0].arguments["gaps_only"] = json!(false),
+                2 => calls[0].arguments["review"]["intent"] = json!("challenge"),
+                3 => output.ok = true,
+                4 => *binding = None,
+                5 => *binding = Some(Box::new(facts.clone().with_mutation_bound(true))),
+                6 => output.metadata = json!({}),
+                7 => *disposition = ToolResultDisposition::TransientNoPersist,
+                _ => {
+                    *binding = Some(Box::new(facts.clone().with_failure(
+                        agent_contracts::RuntimeDiagnosis {
+                            class: ToolFailureClass::ApprovalDenied,
+                            hint: "denied".into(),
+                        },
+                    )))
+                }
+            }
+            assert!(
+                !invalid_independent(&f.steps),
+                "unexpected eligibility at {case}"
+            );
+        }
+    }
 
     #[test]
     fn only_paired_read_only_inspection_misses_can_preserve_read_options() {

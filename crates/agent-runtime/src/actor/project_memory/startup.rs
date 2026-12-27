@@ -110,6 +110,15 @@ fn only_inspection(steps: &[TurnFrameStep], checked_handoff: bool) -> bool {
                     observed = true;
                     continue;
                 }
+                // A malformed request supplied no evidence. Only allow it
+                // in an otherwise observed inspection with a subsequent
+                // confirmed handoff or confirmed no-child decision.
+                if observed
+                    && checked_handoff
+                    && super::refusals::invalid_independent(&steps[i.saturating_sub(1)..=i])
+                {
+                    continue;
+                }
                 let Some(f) = facts else { return false };
                 if f.may_mutate_workspace() != Some(false)
                     || f.approval_refusal().is_some()
@@ -273,6 +282,9 @@ impl RuntimeActor {
                                 } else {
                                     turn.research
                                         .excerpts_received(turn.execution.directive_revision)
+                                        || turn
+                                            .research
+                                            .skip_notice_received(turn.execution.directive_revision)
                                 },
                             )
                     })

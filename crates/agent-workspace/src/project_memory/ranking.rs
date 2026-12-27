@@ -124,6 +124,31 @@ impl MemoryIndex {
         ))
     }
 
+    /// A quoted name can include underscores, so use its rarest posting
+    /// to limit the candidates and compare the original, case-sensitive
+    /// name in the published note itself. A path or summary is not a title.
+    pub(super) fn unique_guide_name(
+        &self,
+        directive: &str,
+        entries: &[Publication],
+    ) -> Option<(usize, Vec<String>, usize)> {
+        let symbol = agent_contracts::quoted_guide_symbol(directive)?;
+        let posting = terms(&symbol.to_ascii_lowercase())
+            .iter()
+            .filter_map(|term| self.postings.get(term))
+            .min_by_key(|list| list.len())?;
+        let mut matches = posting.iter().copied().filter(|i| {
+            entries
+                .get(*i)
+                .is_some_and(|e| agent_contracts::quoted_guide_symbol(&e.note.text) == Some(symbol))
+        });
+        let only = matches.next()?;
+        matches
+            .next()
+            .is_none()
+            .then(|| (only, vec![symbol.to_owned()], 1))
+    }
+
     fn rank(&self, query: &str) -> Arc<[usize]> {
         let mut scores = vec![0; self.text.len()];
         for term in terms(query) {

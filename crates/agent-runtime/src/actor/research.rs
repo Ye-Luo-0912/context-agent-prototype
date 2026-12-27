@@ -21,6 +21,7 @@ pub(super) struct ResearchState {
     // Counts only, never part of an independent child's context or a
     // substitute for reauthorizing its actual scope on cold restore.
     parent_pages_skipped: usize,
+    skip_recorded: bool,
     history: Option<Box<ResearchHistory>>,
     decisions: usize,
     cost: spend::Observed,
@@ -46,6 +47,7 @@ struct ReplyBasis {
 enum HandoffView {
     Coverage,
     AllTargetExcerpts,
+    CollectionSkipped,
 }
 
 impl ReplyBasis {
@@ -74,8 +76,11 @@ impl ResearchState {
         revision: u64,
         included: bool,
         shown: Option<&[agent_contracts::GuideRange]>,
+        status_shown: bool,
     ) {
-        let view = if !included
+        let view = if !included && status_shown && self.skipped_collection() {
+            Some(HandoffView::CollectionSkipped)
+        } else if !included
             || self.choice.is_none()
             || !self.closed
             || !self
@@ -96,6 +101,25 @@ impl ResearchState {
 
     pub(super) fn consume_excerpts(&mut self, op: OperationId, revision: u64) {
         self.reply_basis.consume(op, revision);
+    }
+
+    fn skipped_collection(&self) -> bool {
+        self.skip_recorded
+            && self.closed
+            && self.decisions == 0
+            && self.handoff.is_none()
+            && self.choice.as_ref().is_some_and(|choice| {
+                choice.request.collection_only()
+                    && choice.request.gaps_only == Some(true)
+                    && self.parent_pages_skipped == choice.request.paths.len()
+            })
+    }
+
+    /// Allows the last settled reply to state the limitation. The notice
+    /// supplies neither a child opinion nor a successful verification.
+    pub(super) fn skip_notice_received(&self, revision: u64) -> bool {
+        self.reply_basis.consumed == Some((revision, HandoffView::CollectionSkipped))
+            && self.skipped_collection()
     }
 
     /// Reserving a reply cannot attest to a conclusion or replace final
@@ -166,6 +190,12 @@ impl ResearchState {
         if self.parent_pages_skipped > 0 {
             data["parent_pages_skipped"] = serde_json::json!(self.parent_pages_skipped);
         }
+        if self.skipped_collection() {
+            data["child_decisions"] = serde_json::json!(0);
+            data["guidance"] = serde_json::json!(
+                "No child ran. The gaps-only collection skipped all targets already visible to you. Research is closed for this turn. Use your own checked evidence and disclose any missing independent review."
+            );
+        }
         let mut note = ModelMessage::user(data.to_string());
         note.name = Some("research_status".into());
         Some(note)
@@ -192,6 +222,7 @@ impl ResearchState {
 
     fn close(&mut self) {
         self.closed = true;
+        self.skip_recorded = false;
         self.reply_basis = ReplyBasis::default();
         self.operation_id = None;
         self.history = None;
@@ -1044,6 +1075,7 @@ impl RuntimeActor {
         if let Err(error) = self.core.emit_event_durable(event).await {
             tracing::warn!(%error, ?reason, "could not persist read-only research stop");
         } else {
+            research.skip_recorded = matches!(reason, ResearchStopReason::ParentPagesVisible);
             research.handoff = handoff;
         }
     }
@@ -1209,6 +1241,49 @@ impl RuntimeActor {
 #[cfg(test)]
 mod receipt_tests {
     use super::*;
+
+    #[test]
+    fn skipped_collection_needs_a_durable_stop_and_its_own_consumed_notice() {
+        let config = ResearchConfig::new(
+            crate::research::ResearchMode::Sequential,
+            vec!["entry.rs".into()],
+        )
+        .unwrap()
+        .with_model_dispatch(true);
+        let choice = config.select(serde_json::from_value(serde_json::json!({
+            "question":"Check the entry.", "paths":["entry.rs"], "gaps_only":true,
+            "review":{"intent":"collect","targets":[{"path":"entry.rs","start_line":1,"end_line":1}]}
+        })).unwrap()).unwrap();
+        let mut state = ResearchState {
+            closed: true,
+            choice: Some(choice),
+            parent_pages_skipped: 1,
+            stop_reason: Some(ResearchStopReason::ParentPagesVisible),
+            ..Default::default()
+        };
+        let id = OperationId::new();
+        let other = OperationId::new();
+        for (recorded, shown, op, revision) in [
+            (false, true, id, 1),
+            (true, false, id, 1),
+            (true, true, other, 1),
+            (true, true, id, 2),
+        ] {
+            state.skip_recorded = recorded;
+            state.stage_excerpts(id, 1, false, None, shown);
+            state.consume_excerpts(op, revision);
+            assert!(!state.skip_notice_received(1));
+        }
+        state.stage_excerpts(id, 1, false, None, true);
+        state.consume_excerpts(id, 1);
+        assert!(state.skip_notice_received(1));
+        assert!(!state.excerpts_received(1));
+        assert!(!state.handoff_received(1));
+        state.decisions = 1;
+        assert!(!state.skip_notice_received(1));
+        state.close();
+        assert!(!state.skip_notice_received(1));
+    }
 
     #[test]
     fn only_the_last_complete_parent_packet_and_its_own_ack_can_reserve_a_reply() {

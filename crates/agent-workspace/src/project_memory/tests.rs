@@ -48,6 +48,99 @@ fn note() -> TaskNote {
 }
 
 #[tokio::test]
+async fn exact_guide_discovery_is_directive_only_and_never_selects_between_namesakes() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    let home = temp.path().join("sessions");
+    let writer = session(&project, &home, "writer").await;
+    let reader = session(&project, &home, "reader").await;
+    let question = "Inspect `ParcelCode`.".to_owned();
+    let mut guide = note();
+    guide.text = "Selected references to `ParcelCode`.".into();
+    let mut ranges = vec![];
+    let example = guide.evidence.remove(0);
+    for path in ["a.rs", "b.rs"] {
+        let mut evidence = example.clone();
+        evidence.call_id = path.into();
+        let revision = Some(ContentDigest::sha256_bytes(path.as_bytes()).to_string());
+        evidence.resources = vec![agent_contracts::ResourceKey {
+            path: path.into(),
+            revision: revision.clone(),
+        }];
+        evidence.observed_body = Some(agent_contracts::FileBodyWindow {
+            path: path.into(),
+            revision,
+            start_line: Some(1),
+            end_line: Some(2),
+            complete: true,
+            covers_file: true,
+        });
+        guide.evidence.push(evidence);
+        ranges.push(agent_contracts::GuideRange {
+            path: path.into(),
+            start_line: 1,
+            end_line: 1,
+        });
+    }
+    guide.basis = Some(agent_contracts::TaskNoteBasis {
+        scope: agent_contracts::TaskNoteScope::Sources,
+        plan: Some(Box::new(agent_contracts::TaskNotePlan::Guide { ranges })),
+        directive_id: None,
+        directive_digest: None,
+    });
+    let id = writer.publish_project_note(guide.clone()).await.unwrap();
+    let found = reader
+        .discover_project_directive(question.clone())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.record.memory_id, id);
+    assert_eq!(found.record.matching_observation_terms, ["ParcelCode"]);
+    assert_eq!(found.guide_files, Some(2));
+    assert!(found.guide_revision.is_some());
+    assert!(
+        reader
+            .discover_project_match(vec![question.clone()])
+            .await
+            .unwrap()
+            .is_none()
+    );
+    for unrelated in [
+        "Inspect ParcelCode.",
+        "`parcelcode`",
+        "`ParcelCode` or `Anything`",
+        "`ParcelCode.rs`",
+    ] {
+        assert!(
+            reader
+                .discover_project_directive(unrelated.into())
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+    guide.id = "alternate".into();
+    writer.publish_project_note(guide).await.unwrap();
+    assert!(
+        reader
+            .discover_project_directive(question)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let mut ordinary = note();
+    ordinary.text = "A comment about `SomeName`.".into();
+    writer.publish_project_note(ordinary).await.unwrap();
+    assert!(
+        reader
+            .discover_project_directive("Inspect `SomeName`.".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
 async fn revision_binds_approved_content_and_compares_the_full_base_under_lock() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");

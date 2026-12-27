@@ -41,6 +41,16 @@ fn room(local: usize, feedback: Option<agent_contracts::CumulativeBudgetFeedback
 }
 
 impl RuntimeActor {
+    /// A lookup is useful only when a read and a reply can still follow it.
+    pub(super) fn can_follow_lookup(&self) -> bool {
+        room(
+            self.decision_round_limit()
+                .saturating_sub(self.research_decisions_used()),
+            self.services.model_transport().cumulative_budget_feedback(),
+        )
+        .is_some_and(|budget| budget.actions >= 2)
+    }
+
     fn ready_choice(
         &self,
         input: &ModelInput,
