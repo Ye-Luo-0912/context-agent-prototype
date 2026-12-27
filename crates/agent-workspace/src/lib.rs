@@ -3176,10 +3176,9 @@ fn clean_relative(relative: &Path) -> AgentResult<PathBuf> {
             Component::Normal(part) => clean.push(part),
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(AgentError::InvalidRequest(format!(
-                    "path must stay inside workspace: {}",
-                    relative.display()
-                )));
+                return Err(AgentError::InvalidRequest(
+                    "path must stay inside workspace. Use a relative path without a root, drive or parent traversal.".into()
+                ));
             }
         }
     }
@@ -3214,6 +3213,19 @@ mod tests {
     use super::*;
     use agent_contracts::{ArgumentDigest, EffectId, OperationId, ToolOperationIdentity, TurnId};
     use std::path::Path;
+
+    #[test]
+    fn rejected_paths_do_not_enter_the_error_body() {
+        for path in ["/home/private-marker/data", "../private-marker/data"] {
+            let error = clean_relative(Path::new(path)).unwrap_err().to_string();
+            assert!(error.contains("path must stay inside workspace"));
+            assert!(!error.contains("private-marker"));
+        }
+        assert_eq!(
+            clean_relative(Path::new("./src")).unwrap(),
+            Path::new("src")
+        );
+    }
 
     #[tokio::test]
     async fn search_scope_membership_needs_exactly_one_regular_file_addition() {

@@ -263,17 +263,24 @@ impl RuntimeActor {
         if budget.actions < 2 {
             return None;
         }
-        if let Some(paths) = empty_local_list(steps, input, owner, symbol) {
+        let rejected = refusals::rejected_lookup(steps);
+        if let Some(paths) =
+            empty_local_list(steps, input, owner, symbol).or_else(|| rejected.then(Vec::new))
+        {
             if !guide::management::still_published(&self.services, key).await {
                 return None;
             }
             let transport = self.services.model_transport();
             let tool = transport.model_tool_name(PROJECT_MEMORY_TOOL);
             let mut data = json!({
-                "basis":"empty_task_list",
+                "basis":if rejected {"rejected_lookup"} else {"empty_task_list"},
                 "lookup_tool":tool,
                 "lookup":{"op":"search","query":key.memory_id,"limit":1},
-                "guidance":format!("Only the task-local list was empty. To inspect the earlier project guide use {tool} with lookup. Recheck current sources.")
+                "guidance":if rejected {
+                    format!("No project lookup ran. A task-local list takes no limit. Use {tool} with lookup for the earlier project guide. Recheck current sources.")
+                } else {
+                    format!("Only the task-local list was empty. To inspect the earlier project guide use {tool} with lookup. Recheck current sources.")
+                }
             });
             if !paths.is_empty() {
                 let mut extra = data.clone();

@@ -13,6 +13,7 @@ const MAX_STEPS: usize = 96;
 pub(super) enum SearchReason {
     Initial,
     Selected,
+    LookupFailed,
     ReadFailed,
     Unresolved,
     Changed,
@@ -151,6 +152,12 @@ impl RuntimeActor {
             || self.services.deliberate_guides() && super::refusals::single_refusal(steps)
         {
             SearchReason::Initial
+        } else if self.services.deliberate_guides()
+            && super::refusals::rejected_lookup(steps)
+            && self.inspection_task()
+            && self.can_follow_lookup()
+        {
+            SearchReason::LookupFailed
         } else if self.first_selection(turn, steps) {
             SearchReason::Selected
         } else if self.services.adaptive_guides() {
@@ -187,6 +194,7 @@ impl RuntimeActor {
                 "tool":self.services.model_transport().model_tool_name("search.grep"),
                 "find_source":search,
                 "optional": match reason {
+                    SearchReason::LookupFailed=>"Use find_source for workspace text search if in scope. Omit path for the workspace root. Task-local notes are separate from project memory.",
                     SearchReason::Selected=>"You selected lines from one file. To find other uses of the named symbol, search the source with find_source now and read the relevant matches together. Capability search only lists tools. Skip if supported.",
                     SearchReason::ReadFailed=>"The file read failed. Locate the symbol with this available tool. Verify matches.",
                     SearchReason::Changed=>"Recheck complete changed sources. Use this search for current implementations.",
@@ -197,7 +205,7 @@ impl RuntimeActor {
             return Some(note);
         }
         let optional = match reason {
-            SearchReason::Initial | SearchReason::Selected => {
+            SearchReason::Initial | SearchReason::Selected | SearchReason::LookupFailed => {
                 "If you need locations, use the available workspace text search. Capability discovery lists tools. Respect the requested scope and verify relevant matches."
             }
             SearchReason::ReadFailed => {

@@ -1,5 +1,5 @@
-//! A pre-dispatch refusal can carry arbitrary guessed paths and arguments.
-//! Keep the call/result identity and the audit trail. Drop the arguments only
+//! A rejected tool or invalid read can carry arbitrary guessed paths.
+//! Keep call/result identity and the audit trail. Drop the arguments only
 //! from the preparation copy, before any budgeting, compaction or dispatch.
 use super::*;
 use agent_contracts::{MAX_MODEL_TOOL_CALLS_PER_ROUND, ToolCall, ToolFailureClass};
@@ -19,26 +19,34 @@ fn unique(calls: &[ToolCall]) -> bool {
         && calls.iter().all(|c| !c.id.is_empty() && seen.insert(&c.id))
 }
 
-/// Recognize an invalid, read-only independent request without copying its
-/// paths, proposed answer or proposed limits into a later instruction.
-pub(super) fn invalid_independent(steps: &[TurnFrameStep]) -> bool {
-    let [
-        TurnFrameStep::AssistantToolCalls { calls, .. },
-        TurnFrameStep::ToolResult {
-            output,
-            facts: Some(facts),
-            disposition: ToolResultDisposition::PersistObservation,
-            ..
-        },
-    ] = steps
+fn invalid_read_path(step: &TurnFrameStep, call: &ToolCall) -> bool {
+    use std::path::{Component, Path};
+    if !matches!(call.name.as_str(), "fs.read" | "fs.list" | "search.grep")
+        || !call.arguments["path"].as_str().is_some_and(|path| {
+            Path::new(path).components().any(|c| {
+                matches!(
+                    c,
+                    Component::ParentDir | Component::RootDir | Component::Prefix(_)
+                )
+            })
+        })
+    {
+        return false;
+    }
+    invalid_read_only_request(step, call)
+}
+
+fn invalid_read_only_request(step: &TurnFrameStep, call: &ToolCall) -> bool {
+    let TurnFrameStep::ToolResult {
+        output,
+        facts: Some(facts),
+        disposition: ToolResultDisposition::PersistObservation,
+        ..
+    } = step
     else {
         return false;
     };
-    let [call] = calls.as_slice() else {
-        return false;
-    };
-    if call.name != agent_contracts::RESEARCH_REQUEST_TOOL
-        || call.id.is_empty()
+    if call.id.is_empty()
         || call.id != output.call_id
         || call.name != output.tool_name
         || output.ok
@@ -50,13 +58,80 @@ pub(super) fn invalid_independent(steps: &[TurnFrameStep]) -> bool {
     let Some(native) = output.native_execution_facts() else {
         return false;
     };
-    if ![facts.as_ref(), &native].iter().all(|f| {
+    [facts.as_ref(), &native].iter().all(|f| {
         f.may_mutate_workspace() == Some(false)
             && f.resource_touches().is_empty()
             && f.approval_refusal().is_none()
             && f.failure_diagnosis()
                 .is_some_and(|d| d.class == ToolFailureClass::InvalidRequest)
-    }) {
+    })
+}
+
+fn rejected_local_list(step: &TurnFrameStep, call: &ToolCall) -> bool {
+    let TurnFrameStep::ToolResult {
+        output,
+        facts: Some(facts),
+        ..
+    } = step
+    else {
+        return false;
+    };
+    if call.name != "task.notes"
+        || call.arguments["op"] != "list"
+        || call.arguments.as_object().is_none_or(|a| a.len() != 2)
+        || !call.arguments["limit"].is_u64()
+        || output.ok
+        || output.call_id != call.id
+        || output.tool_name != call.name
+        || output.failure_class() != Some(ToolFailureClass::SchemaMismatch)
+        || output.metadata["executed"] != false
+        || output.artifact_ref.is_some()
+    {
+        return false;
+    }
+    let Some(native) = output.native_execution_facts() else {
+        return false;
+    };
+    native.argument_schema_repair().is_some()
+        && native.argument_schema_repair() == facts.argument_schema_repair()
+        && [facts.as_ref(), &native].iter().all(|f| {
+            f.may_mutate_workspace() == Some(false)
+                && f.approval_refusal().is_none()
+                && f.resource_touches().is_empty()
+                && f.failure_diagnosis().is_none()
+        })
+}
+
+/// A failed filesystem lookup or malformed local list must never count
+/// as a completed search of the project catalog.
+pub(super) fn rejected_lookup(steps: &[TurnFrameStep]) -> bool {
+    let Some((TurnFrameStep::AssistantToolCalls { calls, .. }, results)) = steps.split_first()
+    else {
+        return false;
+    };
+    calls.len() <= 2
+        && calls.len() == results.len()
+        && unique(calls)
+        && calls.iter().all(|call| {
+            results.iter().any(|result| {
+                (call.name == "search.grep" && invalid_read_path(result, call))
+                    || rejected_local_list(result, call)
+            })
+        })
+}
+
+/// Recognize an invalid, read-only independent request without copying its
+/// paths, proposed answer or proposed limits into a later instruction.
+pub(super) fn invalid_independent(steps: &[TurnFrameStep]) -> bool {
+    let [TurnFrameStep::AssistantToolCalls { calls, .. }, result] = steps else {
+        return false;
+    };
+    let [call] = calls.as_slice() else {
+        return false;
+    };
+    if call.name != agent_contracts::RESEARCH_REQUEST_TOOL
+        || !invalid_read_only_request(result, call)
+    {
         return false;
     }
     serde_json::from_value::<agent_contracts::ResearchRequest>(call.arguments.clone()).is_ok_and(
@@ -169,20 +244,14 @@ pub(in crate::actor) fn project_unavailable(frame: &mut TurnFrame) {
             continue;
         };
         if calls.len() != results.len()
-            || !results.iter().any(|s| {
-                matches!(
-                    s,
-                    TurnFrameStep::ToolResult {
-                        disposition: ToolResultDisposition::TransientNoPersist,
-                        ..
-                    }
-                )
-            })
+            || !results.iter().any(|step| matches!(step,
+                TurnFrameStep::ToolResult { output, .. } if !output.ok &&
+                    matches!(output.failure_class(), Some(ToolFailureClass::SurfaceUnavailable | ToolFailureClass::InvalidRequest))))
             || !unique(calls)
         {
             continue;
         }
-        let mut changed = false;
+        let mut omitted = None;
         for call in calls {
             let mut paired = results.iter_mut().filter(
                 |s| matches!(s, TurnFrameStep::ToolResult{output,..} if output.call_id==call.id),
@@ -190,19 +259,29 @@ pub(in crate::actor) fn project_unavailable(frame: &mut TurnFrame) {
             let Some(result) = paired.next() else {
                 continue;
             };
-            if paired.next().is_some() || !refused(result, call) {
+            if paired.next().is_some() {
                 continue;
             }
+            let replacement = if refused(result, call) {
+                omitted.get_or_insert("unavailable_tool_arguments");
+                "Tool unavailable in that request. Not executed. Arguments omitted. Use an exact name from the current tools."
+            } else if invalid_read_path(result, call) {
+                omitted = Some("rejected_read_arguments");
+                "Invalid read request. Arguments omitted. Use a workspace-relative path within the requested scope. For workspace-wide text search omit path."
+            } else {
+                continue;
+            };
             call.arguments = serde_json::json!({});
             if let TurnFrameStep::ToolResult { output, .. } = result {
-                output.model_content="Tool unavailable in that request. Not executed. Arguments omitted. Use an exact name from the current tools.".into();
+                output.model_content = replacement.into();
             }
-            changed = true;
         }
         // A Responses carrier can contain the original function arguments.
         // Use the existing explicit public replay fallback for this group.
-        if changed && let Some(old) = response_state.take() {
-            *response_state = Some(old.omit("unavailable_tool_arguments"));
+        if let Some(reason) = omitted
+            && let Some(old) = response_state.take()
+        {
+            *response_state = Some(old.omit(reason));
         }
     }
 }
@@ -431,6 +510,86 @@ mod tests {
         );
         project_unavailable(&mut outgoing);
         assert_eq!(wire, outgoing.messages());
+    }
+
+    #[test]
+    fn invalid_read_scope_omits_only_the_rejected_arguments_from_the_prompt() {
+        let mut original = frame();
+        let TurnFrameStep::AssistantToolCalls { calls, .. } = &mut original.steps[0] else {
+            unreachable!()
+        };
+        calls[0].name = "search.grep".into();
+        calls[0].arguments = json!({"path":"../reject-marker","pattern":"InspectName"});
+        let facts = ToolExecutionFacts::empty()
+            .with_mutation_bound(false)
+            .with_failure(agent_contracts::RuntimeDiagnosis {
+                class: ToolFailureClass::InvalidRequest,
+                hint: "invalid".into(),
+            });
+        let TurnFrameStep::ToolResult {
+            output,
+            disposition,
+            facts: recorded,
+            ..
+        } = &mut original.steps[2]
+        else {
+            unreachable!()
+        };
+        *output = tool_failure_output(
+            "a",
+            "search.grep",
+            ToolFailureClass::InvalidRequest,
+            "invalid",
+            "check",
+            json!({}),
+        )
+        .with_native_execution_facts(facts.clone());
+        output.model_content = "invalid: ../reject-marker".into();
+        *recorded = Some(Box::new(facts));
+        *disposition = ToolResultDisposition::PersistObservation;
+        let mut projected = original.clone();
+        project_unavailable(&mut projected);
+        let wire = projected.messages();
+        let assistant = wire.iter().find(|m| !m.tool_calls.is_empty()).unwrap();
+        assert_eq!(assistant.tool_calls[0].arguments, json!({}));
+        assert_eq!(
+            assistant.tool_calls[1].arguments,
+            json!({"path":"allowed.rs"})
+        );
+        let state = assistant.response_state.as_ref().unwrap();
+        assert!(state.items.is_empty());
+        assert_eq!(
+            state.omitted_reason.as_deref(),
+            Some("rejected_read_arguments")
+        );
+        assert!(!json!(wire).to_string().contains("reject-marker"));
+        assert!(json!(original).to_string().contains("reject-marker"));
+        assert!(!rejected_lookup(&original.steps));
+        for case in 0..5 {
+            let mut unchanged = original.clone();
+            let [
+                TurnFrameStep::AssistantToolCalls { calls, .. },
+                _,
+                TurnFrameStep::ToolResult { facts, output, .. },
+            ] = unchanged.steps.as_mut_slice()
+            else {
+                unreachable!()
+            };
+            match case {
+                0 => calls[0].arguments["path"] = json!("./src"),
+                1 => {
+                    *facts = Some(Box::new(
+                        ToolExecutionFacts::empty().with_mutation_bound(true),
+                    ))
+                }
+                2 => *facts = None,
+                3 => output.call_id = "different".into(),
+                _ => calls[0].name = "edit.patch".into(),
+            }
+            let before = unchanged.messages();
+            project_unavailable(&mut unchanged);
+            assert_eq!(before, unchanged.messages(), "case {case}");
+        }
     }
 
     #[test]
