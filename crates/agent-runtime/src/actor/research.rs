@@ -31,6 +31,9 @@ pub(super) struct ResearchState {
     handoff: Option<ResearchHandoff>,
     // Only the last parent packet, never a checkpoint or a child claim.
     reply_basis: ReplyBasis,
+    // Directive revision and original call position only. Neither the
+    // child's history nor the retained research choice gets the answer.
+    parent_answer_at: Option<(u64, usize)>,
 }
 
 #[derive(Default)]
@@ -348,6 +351,9 @@ impl RuntimeActor {
             let offered = turn.tool_surface.as_ref().is_some_and(|surface| {
                 surface.specs.iter().any(|s| {
                     s.name == RESEARCH_REQUEST_TOOL
+                        && (request.parent_answer.is_none()
+                            || self.services.deliberate_guides()
+                                && s.input_schema["properties"].get("parent_answer").is_some())
                         && (request.review.is_none()
                             || self.services.deliberate_guides()
                                 && s.input_schema["properties"].get("review").is_some())
@@ -384,7 +390,12 @@ impl RuntimeActor {
             {
                 return Err("unconfirmed_request");
             }
+            let has_answer = request.parent_answer.is_some();
             let choice = config.select(request)?;
+            turn.research.parent_answer_at = has_answer.then_some((
+                turn.execution.directive_revision,
+                turn.turn_frame.steps.len(),
+            ));
             let cap = choice
                 .request
                 .max_decisions
@@ -407,6 +418,72 @@ impl RuntimeActor {
             Err(reason) => serde_json::json!({"status":"refused","reason":reason}),
         };
         output.model_content = output.metadata.to_string();
+    }
+
+    /// Only the first parent packet after the handoff can compare the
+    /// admitted candidate with newly checked lines. This is a visibility
+    /// report, never a verdict on either model's interpretation.
+    pub(super) fn parent_comparison(
+        &self,
+        input: &ModelInput,
+        quoted: &[agent_contracts::GuideRange],
+    ) -> Option<ModelMessage> {
+        let turn = self.state.turn.as_ref()?;
+        let (revision, through) = turn.research.parent_answer_at?;
+        let pressure = &turn.view_usage.pressure;
+        if quoted.is_empty()
+            || revision != turn.execution.directive_revision
+            || through != pressure.consumed_steps().checked_add(1)?
+            || turn.turn_frame.steps.len() != through.checked_add(1)?
+            || input.turn_frame.user_message != turn.turn_frame.user_message
+        {
+            return None;
+        }
+        let TurnFrameStep::AssistantToolCalls { calls, .. } =
+            turn.turn_frame.steps.get(through.checked_sub(1)?)?
+        else {
+            return None;
+        };
+        let [call] = calls.as_slice() else {
+            return None;
+        };
+        // Do not inject a second copy of an answer, or reconstruct one
+        // whose original call has already rolled out of the parent input.
+        if call.name != RESEARCH_REQUEST_TOOL
+            || call.arguments["parent_answer"].as_str().is_none()
+            || !matches!(input.turn_frame.steps.as_slice(),
+                [.., TurnFrameStep::AssistantToolCalls {calls: sent, ..}, TurnFrameStep::ToolResult {output, ..}]
+                if sent == calls && output.ok && output.call_id == call.id && output.tool_name == call.name)
+        {
+            return None;
+        }
+        let (goal, coverage) = turn.research.parent_targets()?;
+        if goal.intent != agent_contracts::ResearchIntent::Independent {
+            return None;
+        }
+        let before = goal
+            .targets
+            .iter()
+            .map(|target| {
+                if !quoted.contains(target) {
+                    return None;
+                }
+                let (_, version) = coverage.revisions().find(|(p, _)| *p == target.path)?;
+                Some(agent_contracts::visible_body_windows_cover(
+                    pressure.previous(),
+                    &target.path,
+                    Some(&version),
+                    Some(target.start_line),
+                    Some(target.end_line),
+                ))
+            })
+            .collect::<Vec<_>>();
+        let mut note = ModelMessage::user(serde_json::json!({
+            "quoted_lines_visible_before":before,
+            "guidance":"In research_check target order, true means these lines at this version were in your request before delegation. Null means no checked excerpt. Compare parent_answer against the originals. Change only what the evidence warrants. A cited opinion can be wrong."
+        }).to_string());
+        note.name = Some("research_comparison".into());
+        Some(note)
     }
 
     fn research_local_deadline(&self) -> tokio::time::Instant {

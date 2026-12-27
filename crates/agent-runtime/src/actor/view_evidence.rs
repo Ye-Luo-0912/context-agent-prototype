@@ -17,6 +17,8 @@ mod question;
 #[derive(Default)]
 pub(super) struct ViewUsage {
     pub(super) pressure: read_view::Pressure,
+    /// Only an explicit choice on this directive can be extended.
+    pub(super) selection_revision: Option<u64>,
     // This is a list of full windows in one admitted request, not cached bodies.
     shown: Vec<FileBodyWindow>,
     pub(super) acknowledged: bool,
@@ -27,8 +29,9 @@ pub(super) struct ViewUsage {
 }
 
 impl ViewUsage {
-    pub(super) fn reset_selection(&mut self) {
+    pub(super) fn reset_selection(&mut self, revision: u64) {
         *self = Self {
+            selection_revision: Some(revision),
             pressure: std::mem::take(&mut self.pressure),
             ..Self::default()
         };

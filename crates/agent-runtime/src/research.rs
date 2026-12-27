@@ -190,11 +190,17 @@ impl ResearchConfig {
         ContentDigest::sha256_bytes(json!(self.paths).to_string().as_bytes())
     }
 
-    pub(crate) fn select(&self, request: ResearchRequest) -> Result<ResearchChoice, &'static str> {
+    pub(crate) fn select(
+        &self,
+        mut request: ResearchRequest,
+    ) -> Result<ResearchChoice, &'static str> {
         request.validate().map_err(|_| "invalid_request")?;
         if !self.model_dispatch || !request.paths.iter().all(|path| self.paths.contains(path)) {
             return Err("outside_research_scope");
         }
+        // Only the original parent transcript can carry its provisional
+        // answer. Do not forward it or retain it in a cold handoff.
+        request.parent_answer = None;
         Ok(ResearchChoice {
             request,
             scope_digest: self.scope_digest(),
@@ -267,7 +273,8 @@ impl RetainedResearchHandoff {
         let paths = &self.coverage.allowed_paths;
         self.directive_revision == directive_revision
             && self.choice.as_ref().is_none_or(|choice| {
-                choice.request.validate().is_ok()
+                choice.request.parent_answer.is_none()
+                    && choice.request.validate().is_ok()
                     && choice.request.paths.len() == paths.len()
                     && choice.request.paths.iter().all(|p| paths.contains(p))
             })

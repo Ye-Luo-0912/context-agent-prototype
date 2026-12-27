@@ -2073,12 +2073,7 @@ impl RuntimeActor {
                 .iter_mut()
                 .find(|spec| spec.name == "fs.read")
         {
-            super::read_view::offer_on_read(
-                turn,
-                spec,
-                self.services.transfer(),
-                self.services.adaptive_guides(),
-            );
+            super::read_view::offer_on_read(turn, spec, &self.services);
         }
         if self.services.context_choices
             && let Some(spec) = candidates
@@ -4000,10 +3995,9 @@ impl RuntimeActor {
                     }
                 }
                 if (!has_review || checked_review)
-                    && let Some(msg) = advice
-                        .candidate
-                        .as_ref()
-                        .and_then(|c| c.message(&final_inputs.actual.input.tool_schemas))
+                    && let Some(msg) = advice.candidate.as_ref().and_then(|c| {
+                        c.message(&final_inputs.actual.input.tool_schemas, &self.services)
+                    })
                 {
                     let priced = final_inputs.price_state_note(
                         msg,
@@ -4392,6 +4386,17 @@ impl RuntimeActor {
                 &final_inputs.actual.body_cache_stats.file_body_windows,
                 admitted_quotes.as_deref(),
             )
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        // Price optional reflection only after the actual checked handoff
+        // and any actionable coverage gaps. No extra decision is scheduled.
+        if let Some(quoted) = admitted_quotes.as_deref()
+            && let Some(message) = self.parent_comparison(&final_inputs.actual.input, quoted)
         {
             let priced =
                 final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {

@@ -2274,6 +2274,10 @@ impl ResearchReview {
 pub struct ResearchRequest {
     pub question: String,
     pub paths: Vec<String>,
+    /// Optional provisional answer in the parent's original tool call.
+    /// Never supplied as part of the independent child's objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_answer: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_decisions: Option<usize>,
     /// Opt-in request to omit current, wholly visible parent pages.
@@ -2292,6 +2296,17 @@ impl ResearchRequest {
     }
 
     pub fn validate(&self) -> Result<(), String> {
+        if let Some(answer) = &self.parent_answer
+            && (!self
+                .review
+                .as_ref()
+                .is_some_and(|r| r.intent == ResearchIntent::Independent)
+                || answer.trim().is_empty()
+                || answer.chars().count() > 192
+                || answer.chars().any(char::is_control))
+        {
+            return Err("parent_answer requires independent review and a one-line tentative answer of at most 192 characters".into());
+        }
         if self.question.trim().is_empty()
             || self.question.chars().count() > MAX_RESEARCH_QUESTION_CHARS
             || self

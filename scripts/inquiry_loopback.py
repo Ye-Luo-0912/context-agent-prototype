@@ -120,6 +120,7 @@ CARDS = {
     "guide_preferences",
     "research_goal",
     "research_check",
+    "research_comparison",
     "source_lookup",
     "source_guide",
     "research_coverage",

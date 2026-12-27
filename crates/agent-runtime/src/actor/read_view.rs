@@ -384,7 +384,8 @@ impl RuntimeActor {
         match accepted {
             Ok((selected, text)) => {
                 if let Some(turn) = self.state.turn.as_mut() {
-                    turn.view_usage.reset_selection();
+                    turn.view_usage
+                        .reset_selection(turn.execution.directive_revision);
                 }
                 output.summary = "Turn-local window preferences accepted".into();
                 output.metadata["read_view"] = json!(selected.view);

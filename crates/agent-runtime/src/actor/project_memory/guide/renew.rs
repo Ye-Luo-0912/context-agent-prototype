@@ -159,11 +159,20 @@ pub(in crate::actor::project_memory) async fn notice(
     {
         return None;
     }
-    let body = json!({
+    let mut body = json!({
         "status":"source_changed","changed":changed,"read_tool":services.model_transport().model_tool_name("fs.read"),
         "whole_files":current.keys().map(|p|json!({"path":p})).collect::<Vec<_>>(),
         "guidance":"Old locations are unconfirmed. Check the changed originals before relying on them. For a new local guide, read the whole set together and inspect the fresh locations. Saving is optional."
     });
+    if services.read_together()
+        && input.tool_schemas.iter().any(|s| {
+            s.name == "fs.read" && s.input_schema["properties"].get("keep_lines").is_some()
+        })
+    {
+        body["guidance"] = json!(
+            "Old locations are unconfirmed. Check current originals. For an optional local guide read each whole file once. To choose locations, mark each with keep_lines (up to 8 lines per file). Across batches use extend. You can also inspect first and edit when saving."
+        );
+    }
     let msg = super::super::learning::message("guide_maintenance", body)?;
     Some((
         msg,
@@ -212,12 +221,17 @@ impl Renewal {
             return None;
         }
         let mut seen = HashSet::new();
+        let marked = tail.iter().any(|s| {
+            matches!(s,
+            TurnFrameStep::AssistantToolCalls { calls, .. }
+            if calls.iter().any(|c| c.arguments.get("keep_lines").is_some()))
+        });
         for step in tail {
             match step {
                 TurnFrameStep::AssistantToolCalls { calls, .. }
                     if !calls.is_empty()
                         && calls.iter().all(|c| {
-                            c.name == "fs.read" && c.arguments.get("keep_lines").is_none()
+                            c.name == "fs.read" && c.arguments.get("keep_lines").is_some() == marked
                         }) => {}
                 TurnFrameStep::ToolResult {
                     output,
@@ -227,7 +241,10 @@ impl Renewal {
                 } => {
                     let w = crate::actor::evidence_review::admitted_file_window(output, f)?;
                     if !w.covers_file
-                        || !visible.contains(&w)
+                        || (!marked && !visible.contains(&w))
+                        || (marked
+                            && output.metadata["keep_lines_status"]["applied"] != true
+                            && output.metadata["keep_lines_status"]["pending_batch"] != true)
                         || self.current.get(&w.path) != w.revision.as_ref()
                         || !seen.insert(w.path)
                     {
@@ -240,11 +257,31 @@ impl Renewal {
         if seen.len() != self.current.len() {
             return None;
         }
-        let pages = super::super::learning::whole_pages(turn, input, visible);
-        if pages.len() != seen.len() || pages.keys().any(|p| !seen.contains(p)) {
-            return None;
-        }
-        let note = from_pages(&turn.turn_frame.user_message, &pages)?;
+        let note = if marked {
+            // A model-selected revision must cover the same set of fresh
+            // whole reads. A stale or incomplete choice never falls back to
+            // a guessed location. An excerpt counts only after the original
+            // was consumed, and only for this exact selected interval.
+            let (at, windows) = crate::actor::read_view::selected_ranges(turn)?;
+            if !services.read_together()
+                || at < self.after
+                || at + 1 != turn.turn_frame.steps.len()
+                || windows.len() != seen.len()
+                || windows
+                    .iter()
+                    .any(|w| self.current.get(&w.path) != w.revision.as_ref())
+            {
+                return None;
+            }
+            let pages = selected_pages(turn, input, visible, &windows)?;
+            from_selection(&turn.turn_frame.user_message, &windows, &pages)?
+        } else {
+            let pages = super::super::learning::whole_pages(turn, input, visible);
+            if pages.len() != seen.len() || pages.keys().any(|p| !seen.contains(p)) {
+                return None;
+            }
+            from_pages(&turn.turn_frame.user_message, &pages)?
+        };
         let TaskNoteRequest::Plan { evidence_paths, .. } = &note else {
             return None;
         };

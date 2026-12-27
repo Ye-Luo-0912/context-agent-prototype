@@ -11,12 +11,11 @@ mod independent;
 pub(crate) fn offer(spec: &mut ToolSpec, one_slot: bool) {
     let props = &mut spec.input_schema["properties"];
     props["gaps_only"]["description"] = json!(
-        "Skip current whole parent pages. For collect, skip files whose complete targets are already visible. Omit for independent investigation."
+        "Skip visible whole files, or covered targets for collect. Omit for independent or challenge."
     );
     props["review"] = schema();
     props["max_decisions"]["minimum"] = json!(1);
-    props["max_decisions"]["description"] =
-        json!("One decision is allowed only for collect. Other investigations need at least two.");
+    props["max_decisions"]["description"] = json!("At least 2, or 1 for collect.");
     if one_slot {
         props["max_decisions"]["maximum"] = json!(1);
         props["review"]["properties"]["intent"]["enum"] = json!(["collect"]);
@@ -27,14 +26,20 @@ pub(crate) fn offer(spec: &mut ToolSpec, one_slot: bool) {
         spec.input_schema["required"] = json!(["question", "paths", "review"]);
         spec.description="Only one child decision remains. Collect the named lines in one read batch or skip. Call alone.".into();
     } else {
-        spec.description="Optional read-only investigation. Choose allowed paths from research_scope. The child gets the question, selected paths and optional review objective. Call alone.".into();
+        props["parent_answer"] = json!({
+            "type":"string","minLength":1,"maxLength":192,
+            "description":"Independent only. Your tentative answer for later comparison, withheld from the child."
+        });
+        spec.description =
+            "Optional read-only child. Call alone with a question and paths from research_scope."
+                .into();
     }
 }
 
 fn schema() -> Value {
     json!({
         "type":"object","additionalProperties":false,"required":["intent","targets"],
-        "description":"1-3 lines per file, up to four files. Collect reads only. Independent needs a neutral question. Only challenge takes a hypothesis. Only collect allows gaps_only.",
+        "description":"1-3 lines each, 1-4 files. Collect reads only. Use a neutral question for independent, a hypothesis only for challenge.",
         "properties":{
             "intent":{"type":"string","enum":["collect","challenge","independent"]},
             "hypothesis":{"type":"string","minLength":1,"maxLength":192},
@@ -445,6 +450,7 @@ mod tests {
         ResearchRequest {
             question: "Check the deployment.".into(),
             paths: vec!["state.py".into()],
+            parent_answer: None,
             max_decisions: Some(3),
             gaps_only: None,
             review: Some(ResearchReview {
@@ -548,6 +554,37 @@ mod tests {
         trial.max_decisions = Some(2);
         trial.review.as_mut().unwrap().hypothesis = Some("Decide in favor of A".into());
         assert!(trial.validate().is_err());
+    }
+
+    #[test]
+    fn provisional_answer_is_validated_before_selecting_a_blind_child_scope() {
+        let mut trial = request(ResearchIntent::Independent);
+        let config = ResearchConfig::new(ResearchMode::Sequential, trial.paths.clone())
+            .unwrap()
+            .with_model_dispatch(true);
+        let baseline = config.select(trial.clone()).unwrap();
+        assert!(json!(&trial).get("parent_answer").is_none());
+        trial.parent_answer = Some("CANDIDATE_DO_NOT_FORWARD".into());
+        let blind = config.select(trial.clone()).unwrap();
+        assert_eq!(baseline, blind);
+        assert!(
+            !json!(blind)
+                .to_string()
+                .contains("CANDIDATE_DO_NOT_FORWARD")
+        );
+        for bad in [" ".into(), "line\nbreak".into(), "x".repeat(193)] {
+            trial.parent_answer = Some(bad);
+            assert!(config.select(trial.clone()).is_err());
+        }
+        for review in [
+            None,
+            request(ResearchIntent::Collect).review,
+            request(ResearchIntent::Challenge).review,
+        ] {
+            trial.review = review;
+            trial.parent_answer = Some("unavailable".into());
+            assert!(config.select(trial.clone()).is_err());
+        }
     }
 
     #[test]

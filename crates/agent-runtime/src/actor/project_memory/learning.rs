@@ -85,19 +85,33 @@ impl Candidate {
         )
     }
 
-    pub(in crate::actor) fn message(&self, specs: &[ToolSpec]) -> Option<ModelMessage> {
+    pub(in crate::actor) fn message(
+        &self,
+        specs: &[ToolSpec],
+        services: &RuntimeServices,
+    ) -> Option<ModelMessage> {
         let mut proposal = serde_json::to_value(&self.kind).ok()?;
         proposal.as_object_mut()?.remove("id");
         if proposal["plan"]["kind"] == "guide" {
             proposal.as_object_mut()?.remove("evidence_paths");
             if self.replacement.is_some() {
-                return message(
-                    "lesson_candidate",
-                    json!({
-                        "source":self.source,"proposal":proposal,"candidate":self.token,
-                        "optional":"Check the originals, especially imports. Skip or use retain alone with this candidate and a new id. To pick better lines include an edited plan with the same paths in the same order. Local only. The old publication is unchanged."
-                    }),
-                );
+                let mut body = json!({
+                    "source":self.source,"proposal":proposal,"candidate":self.token,
+                    "optional":"Check the originals, especially imports. Skip or use retain alone now with a new id. To change lines include a plan with the same paths in order. Task only. Sharing needs separate approval."
+                });
+                if specs
+                    .iter()
+                    .any(super::super::task_notes::verified::offered)
+                {
+                    let mut ready = body.clone();
+                    ready["retain_tool"] =
+                        json!(services.model_transport().model_tool_name("task.notes"));
+                    ready["retain"] = json!({"op":"retain","id":format!("guide_{}", &self.token[..12]),"candidate":self.token});
+                    if ready.to_string().len() <= MAX_CARD_BYTES {
+                        body = ready;
+                    }
+                }
+                return message("lesson_candidate", body);
             }
             let switch = specs.iter().any(|s| {
                 s.name == agent_contracts::CONTEXT_MANAGE

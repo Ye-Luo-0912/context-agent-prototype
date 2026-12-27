@@ -90,7 +90,7 @@ pub(in crate::actor) fn excerpt(
 
 /// The latest read may be a different page. A single earlier native page
 /// must cover the entire choice. Stop at the first change of version.
-fn source_page<'a>(
+pub(super) fn source_page<'a>(
     previous: &'a [TurnFrameStep],
     execution: &ExecutionState,
     range: &LineRange,
@@ -277,13 +277,33 @@ impl RuntimeActor {
         // the fresh whole read by a smaller excerpt could strand the old
         // coverage, even after an explicit refresh. Preserve the original
         // replacement scope and leave supersession to reply evidence.
-        for prior in frame.steps.iter().filter_map(accepted_window) {
+        let mut protect_prior = |prior: &FileBodyWindow| {
             if windows
                 .iter()
                 .any(|w| w.path == prior.path && w.revision != prior.revision)
                 && !protected.contains(&prior.path)
             {
-                protected.push(prior.path);
+                protected.push(prior.path.clone());
+            }
+        };
+        for prior in frame.steps.iter().filter_map(accepted_window) {
+            protect_prior(&prior);
+        }
+        // A stale project lookup binds its publisher's original version
+        // even if that transient result rolled out of the priced transcript.
+        // Keep the replacement read intact whether the model saves or skips.
+        for step in &turn.turn_frame.steps {
+            if let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            } = step
+                && output.ok
+                && output.tool_name == agent_contracts::PROJECT_MEMORY_TOOL
+            {
+                for source in facts.note_dependencies().iter().flat_map(|n| &n.files) {
+                    protect_prior(source);
+                }
             }
         }
         let opaque = frame.steps.iter().any(|step| matches!(step,
