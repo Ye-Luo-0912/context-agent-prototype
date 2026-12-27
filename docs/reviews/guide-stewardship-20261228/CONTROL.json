@@ -1,0 +1,893 @@
+{
+  "versions": {
+    "1dc0a1d705c148d580cb217b1e83b611db770f1a": {
+      "files": 7355,
+      "paths_and_bytes_sha256": "7aeaba6568240fe285e06c916ea4e9a3a68d639930416273e0fe9ddfa1aee409"
+    },
+    "4950d8bb0f3855a8b2efba6387c3d9904b552f13": {
+      "files": 7361,
+      "paths_and_bytes_sha256": "333d3dd5c1d863e2eea7a716f31863712cc7e97e53502bdf735cac062f5c15f9"
+    },
+    "91081100d7c123bdad1777f3190c5ce1039f27b0": {
+      "files": 7362,
+      "paths_and_bytes_sha256": "860a3752e4f63072777b26c3c00f4e9f5b074253c9f766a7a0951fac4b9dd62c"
+    }
+  },
+  "counts": {
+    "guide": 106,
+    "reflection_base": 23,
+    "reflection_final": 24,
+    "paired": 8
+  },
+  "totals": {
+    "base": {
+      "opening_bytes": 84284,
+      "final_bytes": 38944,
+      "extra_reads": 2,
+      "reviews": 2,
+      "score": 12,
+      "setup_bytes": 388354
+    },
+    "new": {
+      "opening_bytes": 84284,
+      "final_bytes": 37621,
+      "extra_reads": 0,
+      "reviews": 4,
+      "score": 12,
+      "setup_bytes": 387894
+    }
+  },
+  "guide": {
+    "binary": "7e4e304129e8e5275c47f7aa730682b7309b2b7c505a5fcd4c72b6427f420170",
+    "helper": "b3bf5f57a4666aaf9f085989178f7ac0fb0e6c87cff317ed26a9781a3c37d2ed",
+    "cases": {
+      "controls": {
+        "count": 16,
+        "actions": {
+          "pause": [
+            "active",
+            1,
+            1,
+            0
+          ],
+          "held": null,
+          "resume": [
+            "paused",
+            1,
+            1,
+            0
+          ],
+          "restored": 1,
+          "forget": [
+            "active",
+            2,
+            2,
+            0
+          ],
+          "use-after-forget": null,
+          "enable": [
+            "forgotten",
+            0,
+            0,
+            0
+          ],
+          "empty": null,
+          "relearn": null,
+          "new": [
+            "active",
+            1,
+            1,
+            0
+          ]
+        }
+      },
+      "normal": {
+        "count": 5,
+        "suggested": true,
+        "writes": 1,
+        "parent": 5
+      },
+      "local": {
+        "count": 8,
+        "suggested": false,
+        "writes": 0,
+        "parent": 4
+      },
+      "paused": {
+        "count": 6,
+        "suggested": false,
+        "writes": 0,
+        "parent": 4
+      },
+      "resumed": {
+        "count": 7,
+        "suggested": true,
+        "writes": 1,
+        "parent": 5
+      },
+      "forgotten": {
+        "count": 7,
+        "suggested": false,
+        "writes": 0,
+        "parent": 4
+      },
+      "widen": {
+        "count": 8,
+        "suggested": true,
+        "writes": 1,
+        "parent": 5
+      },
+      "shrink": {
+        "count": 5,
+        "suggested": true,
+        "writes": 0,
+        "parent": 5
+      },
+      "partial": {
+        "count": 5,
+        "suggested": true,
+        "writes": 0,
+        "parent": 4
+      },
+      "stale": {
+        "count": 4,
+        "suggested": true,
+        "writes": 0,
+        "parent": 5
+      },
+      "combined": {
+        "count": 7,
+        "merged": true,
+        "invalid_edits": 4
+      },
+      "downgrade": {
+        "count": 7,
+        "choices": [
+          null,
+          null,
+          2,
+          null
+        ]
+      },
+      "budget": {
+        "count": 12,
+        "last_tools": {
+          "settled": 0,
+          "extra": 5,
+          "denied": 5,
+          "no-feedback": 5
+        }
+      },
+      "withdrawn": {
+        "count": 5,
+        "withdrawn": true,
+        "private_cleanup": true
+      },
+      "upgrade": {
+        "count": 4,
+        "upgraded": true,
+        "older_reader_refused": true
+      }
+    },
+    "base": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c",
+    "count": 106
+  },
+  "reflection": {
+    "base": {
+      "sha256": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c",
+      "fields": {
+        "full": {
+          "parent": 3,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 61623,
+          "reads": 2,
+          "tools": 35061,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "budget": {
+          "parent": 3,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 62764,
+          "reads": 2,
+          "tools": 35061,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "derived": {
+          "parent": 3,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 62030,
+          "reads": 2,
+          "tools": 35061,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "one-word": {
+          "parent": 3,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 60263,
+          "reads": 2,
+          "tools": 34158,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "partial": {
+          "parent": 4,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 77821,
+          "reads": 2,
+          "tools": 47350,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "choose-read": {
+          "parent": 5,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 100609,
+          "reads": 3,
+          "tools": 58736,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "follow": {
+          "parent": 5,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 100194,
+          "reads": 3,
+          "tools": 58736,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "no-quotes": {
+          "parent": 4,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 74572,
+          "reads": 2,
+          "tools": 45544,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "older": {
+          "parent": 4,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 75502,
+          "reads": 2,
+          "tools": 45199,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "long": {
+          "parent": 4,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 78294,
+          "reads": 2,
+          "tools": 47350,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        }
+      },
+      "blind": {
+        "numbered": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49091,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        },
+        "single-line": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 48628,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": false,
+          "checked": 0
+        },
+        "paths": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49061,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        },
+        "keep-parent": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49121,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        },
+        "same": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49051,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        },
+        "unresolved": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49181,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": false,
+          "checked": 2
+        },
+        "not-reported": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49203,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": false,
+          "checked": 2
+        },
+        "wrong-index": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49121,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        },
+        "wrong-line": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 48618,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": false,
+          "checked": 0
+        },
+        "extra-file": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 48618,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": false,
+          "checked": 0
+        },
+        "ambiguous": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49082,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        },
+        "change-draft": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49135,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        },
+        "private": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 50455,
+          "reads": 0,
+          "tools": 25786,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        }
+      }
+    },
+    "binary": {
+      "sha256": "7e4e304129e8e5275c47f7aa730682b7309b2b7c505a5fcd4c72b6427f420170",
+      "fields": {
+        "full": {
+          "parent": 3,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 62114,
+          "reads": 2,
+          "tools": 34992,
+          "mapped": 1,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "budget": {
+          "parent": 3,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 62714,
+          "reads": 2,
+          "tools": 34992,
+          "mapped": 1,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "derived": {
+          "parent": 3,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 62542,
+          "reads": 2,
+          "tools": 34992,
+          "mapped": 1,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "one-word": {
+          "parent": 3,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 60194,
+          "reads": 2,
+          "tools": 34089,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "partial": {
+          "parent": 4,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 78103,
+          "reads": 2,
+          "tools": 47258,
+          "mapped": 0,
+          "quoted": 1,
+          "reviewed": 1
+        },
+        "choose-read": {
+          "parent": 5,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 100524,
+          "reads": 3,
+          "tools": 58621,
+          "mapped": 0,
+          "quoted": 1,
+          "reviewed": 0
+        },
+        "follow": {
+          "parent": 5,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 100109,
+          "reads": 3,
+          "tools": 58621,
+          "mapped": 0,
+          "quoted": 1,
+          "reviewed": 0
+        },
+        "no-quotes": {
+          "parent": 4,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 74480,
+          "reads": 2,
+          "tools": 45452,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "older": {
+          "parent": 4,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 75502,
+          "reads": 2,
+          "tools": 45199,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        },
+        "long": {
+          "parent": 4,
+          "child": 0,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 78202,
+          "reads": 2,
+          "tools": 47258,
+          "mapped": 0,
+          "quoted": 0,
+          "reviewed": 0
+        }
+      },
+      "blind": {
+        "numbered": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49409,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": true,
+          "complete": true,
+          "checked": 2
+        },
+        "single-line": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49401,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": true,
+          "complete": true,
+          "checked": 2
+        },
+        "paths": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49379,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": true,
+          "complete": true,
+          "checked": 2
+        },
+        "keep-parent": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49439,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": true,
+          "complete": true,
+          "checked": 2
+        },
+        "same": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 48971,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        },
+        "unresolved": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49101,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": false,
+          "complete": false,
+          "checked": 2
+        },
+        "not-reported": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49123,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": false,
+          "complete": false,
+          "checked": 2
+        },
+        "wrong-index": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49041,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        },
+        "wrong-line": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 48694,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": false,
+          "complete": false,
+          "checked": 1
+        },
+        "extra-file": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 48538,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": false,
+          "complete": false,
+          "checked": 0
+        },
+        "ambiguous": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49002,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        },
+        "change-draft": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 49443,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": true,
+          "complete": true,
+          "checked": 2
+        },
+        "private": {
+          "parent": 3,
+          "child": 2,
+          "reviews": 1,
+          "writes": 0,
+          "bytes": 50375,
+          "reads": 0,
+          "tools": 25740,
+          "draft_checked": false,
+          "complete": true,
+          "checked": 2
+        }
+      },
+      "changed": {
+        "stale_refused": true
+      }
+    }
+  },
+  "visible": {
+    "base": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c",
+    "binary": "7e4e304129e8e5275c47f7aa730682b7309b2b7c505a5fcd4c72b6427f420170",
+    "rows": {
+      "larch-new": {
+        "post_setup": [
+          "answer",
+          "answer"
+        ],
+        "extra_reads": 0,
+        "score": 3,
+        "actual_windows": [
+          3,
+          3
+        ],
+        "opening_bytes": 21177,
+        "final_bytes": 9571,
+        "setup_bytes": 96984,
+        "reviews": 1,
+        "page": "above"
+      },
+      "larch-base": {
+        "post_setup": [
+          "read",
+          "answer"
+        ],
+        "extra_reads": 1,
+        "score": 3,
+        "actual_windows": [
+          3,
+          4
+        ],
+        "opening_bytes": 21145,
+        "final_bytes": 10237,
+        "setup_bytes": 97099,
+        "reviews": 0,
+        "page": "above"
+      },
+      "cherry-base": {
+        "post_setup": [
+          "answer",
+          "answer"
+        ],
+        "extra_reads": 0,
+        "score": 3,
+        "actual_windows": [
+          3,
+          3
+        ],
+        "opening_bytes": 20995,
+        "final_bytes": 9246,
+        "setup_bytes": 97035,
+        "reviews": 1,
+        "page": "enough"
+      },
+      "cherry-new": {
+        "post_setup": [
+          "answer",
+          "answer"
+        ],
+        "extra_reads": 0,
+        "score": 3,
+        "actual_windows": [
+          3,
+          3
+        ],
+        "opening_bytes": 20972,
+        "final_bytes": 9246,
+        "setup_bytes": 96920,
+        "reviews": 1,
+        "page": "enough"
+      },
+      "maple-base": {
+        "post_setup": [
+          "read",
+          "answer"
+        ],
+        "extra_reads": 1,
+        "score": 3,
+        "actual_windows": [
+          3,
+          4
+        ],
+        "opening_bytes": 21143,
+        "final_bytes": 10208,
+        "setup_bytes": 97160,
+        "reviews": 0,
+        "page": "below"
+      },
+      "maple-new": {
+        "post_setup": [
+          "answer",
+          "answer"
+        ],
+        "extra_reads": 0,
+        "score": 3,
+        "actual_windows": [
+          3,
+          3
+        ],
+        "opening_bytes": 21157,
+        "final_bytes": 9551,
+        "setup_bytes": 97045,
+        "reviews": 1,
+        "page": "below"
+      },
+      "willow-new": {
+        "post_setup": [
+          "answer",
+          "answer"
+        ],
+        "extra_reads": 0,
+        "score": 3,
+        "actual_windows": [
+          3,
+          3
+        ],
+        "opening_bytes": 20978,
+        "final_bytes": 9253,
+        "setup_bytes": 96945,
+        "reviews": 1,
+        "page": "enough"
+      },
+      "willow-base": {
+        "post_setup": [
+          "answer",
+          "answer"
+        ],
+        "extra_reads": 0,
+        "score": 3,
+        "actual_windows": [
+          3,
+          3
+        ],
+        "opening_bytes": 21001,
+        "final_bytes": 9253,
+        "setup_bytes": 97060,
+        "reviews": 1,
+        "page": "enough"
+      }
+    }
+  },
+  "original_arithmetic": {
+    "sha256": "8d2c4987ce3e2e811a3ad704c01a413532664e0fcbd394f93b1f003e5f469bb4",
+    "groups": 6,
+    "guards": 5
+  }
+}

@@ -415,7 +415,9 @@ mode extends `adaptive` and is off by default.
   the parent's budget. Numbers start at 1 in `research_goal.paths` order.
   The optional numbered source copy labels each `file_number` and
   `max_quote_lines`. Mixed, repeated and out-of-range IDs fail validation.
-  Retained citations use canonical paths.
+  A numbered claim may name a single line as
+  `[file_number,line_number,finding]`. A four-item claim retains its
+  explicit bounds. Retained citations use canonical paths.
 - For independent review, the parent may include a provisional
   `parent_answer` on `research.request` (one nonempty line, up to 192
   characters). Rust callers omitting it should pass `parent_answer: None`.
@@ -430,6 +432,12 @@ mode extends `adaptive` and is off by default.
   prompt `research_differences` and then `research_reconsider` on the
   existing draft review. The parent decides what to verify. With one
   remaining child decision, only collection fits.
+- Without a provisional answer, a parent can see `research_draft_check`
+  during the already scheduled review of its first ordinary JSON draft.
+  This requires a consumed, complete independent report with every
+  excerpt, an explicit empty `open` list and the same checked report
+  and field bindings on review. Only disagreements between comparable
+  scalars appear. Restored handoffs cannot open this comparison.
 - A confirmed last provider request can be reserved for a text reply
   on eligible read-only tasks. This neither waives evidence requirements
   nor changes the task's completion policy.
@@ -472,8 +480,14 @@ mode extends `adaptive` and is off by default.
   shown as contiguous excerpts, using the preceding consumed input and
   current revision. In short requests, `nearby` may give arguments for a
   one- or two-line read next to an excerpt. The optional location uses a
-  literal match for a quoted identifier. It carries no file content. The
-  model decides whether the match matters.
+  literal match for a quoted identifier. `untrusted_source_lines` can
+  quote up to 256 bytes per span from a digest-checked, previously
+  consumed whole page. If the 768-byte note or wire budget cannot fit
+  the quote, the cheaper location remains eligible. `source_recheck` may
+  repeat the quotation once on the immediately following draft review.
+  It creates no read receipt or tool authority. `quoted_names` can also
+  index literal mentions in a complete batch for an explicit multi-field
+  question. A missing word can still describe a computed field.
 - A single stale guide hit can offer `guide_maintenance`. After reading
   the current originals the model can keep a fresh local guide. Different
   ranges on the same versions can prompt comparison. Two explicit
@@ -490,7 +504,10 @@ mode extends `adaptive` and is off by default.
   rejection can preserve this option. An empty tool search on its own or
   with an invalid task-local listing can prompt `guide_choice` with
   `basis=empty_tool_catalog`. A separate lookup is required.
-- Only a `renewed_guide` can take an edited `plan` with `op=retain`.
+- A `renewed_guide` can take an edited `plan` with `op=retain`.
+  `adjacent_guides` and `observed_extension` may offer widening only,
+  preserving every proposed line. The latter requires an acknowledged
+  alternative and a subsequent whole-file batch with all its originals.
   Keep the exact candidate ID and path order. The original bindings
   and versions are checked again. Existing wire requests can omit
   `plan`. Rust callers constructing `TaskNoteRequest::Retain` should
@@ -516,6 +533,24 @@ mode extends `adaptive` and is off by default.
   a majority without training a new expansion. The optional checkpoint
   member `suggestion` stores a relative offset and the choice. Earlier
   records without this field remain readable.
+  Two consecutive uses of the original on different questions in this
+  task can downrank that alternative and withhold the save proposal.
+  The model may still choose the wider read.
+- On checkpointed deliberate sessions, a standalone `task.notes` list
+  can expose `guide_learning` for the contributing task. Use
+  `op=manage_learning` alone with one current candidate and an `action`.
+  `local` limits the statistics to this task. `pause` hides retained
+  samples and stops new ones. `forget` also drops active samples.
+  `resume` re-enables retained and future samples within the session.
+  Each of at most eight controls matches an exact owner, publication,
+  revision and binding. Preferences, notes, shared publications and
+  earlier audit history are unchanged. A confirmed, standalone change
+  immediately after listing can reserve a settled final reply.
+  Rust clients should handle `TaskNoteRequest::ManageLearning`,
+  `GuideLearningAction` and `RuntimeEvent::GuideLearningChanged`.
+  Old checkpoints load with an empty control list. Older readers reject
+  checkpoints containing this new field. See the
+  [management example](AGENT_RUNTIME_SESSION.md#怎样管理本任务留下的导航经验).
 - On eligible autonomous inspection turns with checkpoints, a standalone
   `task.notes` retain of a guide may include `reply`. Copy the current
   `lesson_candidate.retain` object and add the optional answer. It goes
