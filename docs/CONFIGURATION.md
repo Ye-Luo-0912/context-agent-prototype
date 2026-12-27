@@ -410,6 +410,12 @@ mode extends `adaptive` and is off by default.
   claim positions. Incomplete selection can retain separately verified
   excerpts without opinions. Missing `open` stays unknown. No range is
   trusted until checked against authorized current observations.
+  A live report-only request can offer file numbers alongside exact
+  paths when the numbered copy and legend fit together after reserving
+  the parent's budget. Numbers start at 1 in `research_goal.paths` order.
+  The optional numbered source copy labels each `file_number` and
+  `max_quote_lines`. Mixed, repeated and out-of-range IDs fail validation.
+  Retained citations use canonical paths.
 - For independent review, the parent may include a provisional
   `parent_answer` on `research.request` (one nonempty line, up to 192
   characters). Rust callers omitting it should pass `parent_answer: None`.
@@ -462,6 +468,12 @@ mode extends `adaptive` and is off by default.
   answer normally, submit a standalone supported answer for review,
   or investigate a remaining gap. A reminder about a repeated whole
   file does not disable further reads.
+- `evidence_pace.narrowed` describes up to two earlier whole pages now
+  shown as contiguous excerpts, using the preceding consumed input and
+  current revision. In short requests, `nearby` may give arguments for a
+  one- or two-line read next to an excerpt. The optional location uses a
+  literal match for a quoted identifier. It carries no file content. The
+  model decides whether the match matters.
 - A single stale guide hit can offer `guide_maintenance`. After reading
   the current originals the model can keep a fresh local guide. Different
   ranges on the same versions can prompt comparison. Two explicit
@@ -474,6 +486,10 @@ mode extends `adaptive` and is off by default.
   at search time. Inspect the publication and reread the current originals
   before choosing new lines. The model can mark them during those reads,
   change the resulting proposal, retain a task-local copy or skip it.
+  A simultaneous same-symbol tool search or unexecuted project list
+  rejection can preserve this option. An empty tool search on its own or
+  with an invalid task-local listing can prompt `guide_choice` with
+  `basis=empty_tool_catalog`. A separate lookup is required.
 - Only a `renewed_guide` can take an edited `plan` with `op=retain`.
   Keep the exact candidate ID and path order. The original bindings
   and versions are checked again. Existing wire requests can omit
@@ -495,13 +511,19 @@ mode extends `adaptive` and is off by default.
   delivered tasks in this named session. Two distinct tasks and questions
   and a strict majority are required. Following a suggested expansion
   cannot reinforce it. Each new consumer still reads current sources.
+  `previous_choices` counts checked uses of the same proposal in other
+  tasks as `suggested`, `original` or `other`. A different choice can end
+  a majority without training a new expansion. The optional checkpoint
+  member `suggestion` stores a relative offset and the choice. Earlier
+  records without this field remain readable.
 - On eligible autonomous inspection turns with checkpoints, a standalone
   `task.notes` retain of a guide may include `reply`. Copy the current
   `lesson_candidate.retain` object and add the optional answer. It goes
   through ordinary review and delivery after the local checkpoint.
   This has no effect on publication, approval or task completion.
   A refused useful vote or a retain missing the ID on a fresh renewal
-  can prompt one revalidated offer with a different token. A confirmed
+  can prompt one revalidated offer with a different token. The rejected
+  call can also contain a misplaced `kind="finding"`. A confirmed
   local save marks the retain action as complete. See the
   [session examples](AGENT_RUNTIME_SESSION.md#保存导航时一并提交普通答复).
 - With `collect` and `gaps_only=true`, fully observed direct ranges can
@@ -512,12 +534,20 @@ mode extends `adaptive` and is off by default.
   `research_effort.child_tokens` summarizes settled child requests in this
   turn. Unknown totals and missing cache counts remain null. A restored
   handoff carries no new usage estimate.
-- After a targeted handoff, reserving the last eligible parent request
-  for text requires acknowledged delivery of every target excerpt.
-  Partial handoffs leave the tools available. If the model replies and
+- After an acknowledged read-only handoff, even a partial one, a
+  settled final request may be reserved for the parent's text reply.
+  With more room, incomplete child-selected citations can offer missing
+  files under `evidence_pace.choose`, excluding verified excerpts and
+  visible same-version whole pages. If the model replies and
   the settled request allocation is now spent, an optional review can
   be skipped. Stale sources and outstanding obligations still block an
   unsupported submission.
+- An ordinary inspection can also reserve the last settled reply after
+  a failed catalog inspection paired with confirmed reads or missing
+  paths, or after a checkpointed new local source finding or guide.
+  The note must match the current task and resume state and refer to
+  actual whole pages received on this directive. Publication, approval,
+  required verification and durable task closure remain separate.
 - When all targets of a gaps-only collection were already covered, the
   parent may see `research_status.child_decisions=0`. A durable stop and
   acknowledgment of that notice allow an eligible last text reply stating

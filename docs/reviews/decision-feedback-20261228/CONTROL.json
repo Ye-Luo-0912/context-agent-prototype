@@ -1,0 +1,2817 @@
+{
+  "counts": {
+    "evidence-choices": {
+      "base": 30,
+      "binary": 37
+    },
+    "memory-choices": {
+      "base": 29,
+      "binary": 29
+    },
+    "final-opportunity": {
+      "base": 16,
+      "binary": 18
+    }
+  },
+  "source": {
+    "03bd8124e6366ebdccff53cd69c2b4232608e89e": {
+      "executable_sha256": "d3052b5a85d045a589162dfade0e1f3aabb2dae3e70fe8c87855e58dfbcc7328",
+      "source_list_sha256": "d57aa503f02017a449359813af2e55f6c83496b4f9b0adb86a990cc90616c8dc",
+      "files": 7349
+    },
+    "da7dccd04034bfedf2dc041d65045a95c050f646": {
+      "executable_sha256": "b40f5fdfb630a7f7535ef38a379d22eac49ef0b5c0ca9095223bb82eced392d2",
+      "source_list_sha256": "b9ecc82c209facf76836a047bc12da96057d9cac59b75aca17c93ea36fb68066",
+      "files": 7352
+    },
+    "54a59fca2c772808cb5d0d5a7884b4f8d7e0c063": {
+      "executable_sha256": "5eeca367420ab57943c614e7858ae60bf76662b373b1de25b7b2019dfe0c960f",
+      "source_list_sha256": "46c59dd55396ce7aa1aee162a78104469219aab239aac58e120a06e20e509310",
+      "files": 7352
+    },
+    "da4b3d068bf664d61e6c5347a9fcb2dc985d83b8": {
+      "executable_sha256": "e30e99ac2dc5d23fb856085372081895c90e756653548c15cba7c2ddfd21db69",
+      "source_list_sha256": "7aeaba6568240fe285e06c916ea4e9a3a68d639930416273e0fe9ddfa1aee409",
+      "files": 7355
+    }
+  },
+  "suites": {
+    "evidence-choices": {
+      "base": {
+        "sha256": "d3052b5a85d045a589162dfade0e1f3aabb2dae3e70fe8c87855e58dfbcc7328",
+        "cases": {
+          "narrow": {
+            "focus": {
+              "parent": 7,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 152318,
+              "reads": 5,
+              "tools": 81508,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ]
+              ]
+            },
+            "two": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 77428,
+              "reads": 3,
+              "tools": 46447,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "quoted": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 77526,
+              "reads": 2,
+              "tools": 47350,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "partial-word": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 76910,
+              "reads": 2,
+              "tools": 47350,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "two-fields": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 77654,
+              "reads": 2,
+              "tools": 47350,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "once": {
+              "parent": 8,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 165908,
+              "reads": 6,
+              "tools": 81510,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "older-mode": {
+              "parent": 7,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 146322,
+              "reads": 5,
+              "tools": 78421,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "already-present": {
+              "parent": 6,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 128713,
+              "reads": 4,
+              "tools": 70122,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ]
+              ]
+            },
+            "never-whole": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 69290,
+              "reads": 2,
+              "tools": 47350,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  false
+                ],
+                [
+                  false,
+                  false
+                ]
+              ]
+            },
+            "explicit-path": {
+              "parent": 7,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 163520,
+              "reads": 5,
+              "tools": 81508,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ]
+              ]
+            },
+            "hole": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 73094,
+              "reads": 2,
+              "tools": 47350,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  false
+                ],
+                [
+                  false,
+                  false
+                ]
+              ]
+            },
+            "unsettled": {
+              "parent": 7,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 149197,
+              "reads": 5,
+              "tools": 81508,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ]
+              ]
+            },
+            "deduplicated": {
+              "parent": 7,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 141873,
+              "reads": 5,
+              "tools": 70124,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ]
+              ]
+            }
+          },
+          "excerpts": {
+            "numbers": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 59020,
+              "reads": 0,
+              "tools": 37170,
+              "checked": 0,
+              "cited": false
+            },
+            "paths": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 50239,
+              "reads": 0,
+              "tools": 25786,
+              "checked": 2,
+              "cited": true
+            },
+            "duplicate": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 59040,
+              "reads": 0,
+              "tools": 37170,
+              "checked": 0,
+              "cited": false
+            },
+            "mixed": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 59000,
+              "reads": 0,
+              "tools": 37170,
+              "checked": 0,
+              "cited": false
+            },
+            "zero": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 58990,
+              "reads": 0,
+              "tools": 37170,
+              "checked": 0,
+              "cited": false
+            },
+            "high": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 58990,
+              "reads": 0,
+              "tools": 37170,
+              "checked": 0,
+              "cited": false
+            },
+            "wrapper": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 59020,
+              "reads": 0,
+              "tools": 37170,
+              "checked": 0,
+              "cited": false
+            },
+            "long": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 58990,
+              "reads": 0,
+              "tools": 37170,
+              "checked": 0,
+              "cited": false
+            },
+            "unread": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 58542,
+              "reads": 0,
+              "tools": 37643,
+              "checked": 0,
+              "cited": false
+            }
+          },
+          "reserve": {
+            "refusal": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 59099,
+              "reads": 0,
+              "tools": 37170,
+              "offered": [
+                5,
+                5
+              ],
+              "missing": [],
+              "originals_sufficient": false
+            },
+            "spare": {
+              "parent": 4,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 77433,
+              "reads": 0,
+              "tools": 48556,
+              "offered": [
+                5,
+                5,
+                5
+              ],
+              "missing": [],
+              "originals_sufficient": false
+            },
+            "unknown": {
+              "parent": 4,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 75173,
+              "reads": 0,
+              "tools": 48556,
+              "offered": [
+                5,
+                5,
+                5
+              ],
+              "missing": [],
+              "originals_sufficient": false
+            },
+            "missing": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 59694,
+              "reads": 1,
+              "tools": 37170,
+              "offered": [
+                5,
+                5
+              ],
+              "missing": [],
+              "originals_sufficient": false
+            },
+            "wrong": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 60876,
+              "reads": 2,
+              "tools": 37170,
+              "offered": [
+                5,
+                5
+              ],
+              "missing": [],
+              "originals_sufficient": true
+            },
+            "one": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 59909,
+              "reads": 1,
+              "tools": 37170,
+              "offered": [
+                5,
+                5
+              ],
+              "missing": [],
+              "originals_sufficient": true
+            },
+            "held": {
+              "parent": 4,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 81061,
+              "reads": 2,
+              "tools": 50188,
+              "offered": [
+                5,
+                5
+              ],
+              "missing": [],
+              "originals_sufficient": true
+            },
+            "both": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 60876,
+              "reads": 2,
+              "tools": 37170,
+              "offered": [
+                5,
+                5
+              ],
+              "missing": [],
+              "originals_sufficient": true
+            }
+          }
+        }
+      },
+      "binary": {
+        "sha256": "e30e99ac2dc5d23fb856085372081895c90e756653548c15cba7c2ddfd21db69",
+        "cases": {
+          "narrow": {
+            "focus": {
+              "parent": 7,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 152471,
+              "reads": 5,
+              "tools": 81508,
+              "narrowed": [
+                [
+                  {
+                    "earlier_whole_lines": 38,
+                    "path": "harbor/policy.py",
+                    "visible": [
+                      3,
+                      5
+                    ]
+                  }
+                ]
+              ],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ]
+              ]
+            },
+            "two": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 77803,
+              "reads": 3,
+              "tools": 46447,
+              "narrowed": [
+                [
+                  {
+                    "earlier_whole_lines": 38,
+                    "path": "harbor/policy.py",
+                    "visible": [
+                      3,
+                      4
+                    ]
+                  },
+                  {
+                    "earlier_whole_lines": 37,
+                    "path": "harbor/dispatch.py",
+                    "visible": [
+                      4,
+                      5
+                    ]
+                  }
+                ]
+              ],
+              "nearby": [
+                [
+                  {
+                    "end_line": 5,
+                    "path": "harbor/policy.py",
+                    "start_line": 5
+                  }
+                ]
+              ],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "quoted": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 77822,
+              "reads": 2,
+              "tools": 47350,
+              "narrowed": [
+                [
+                  {
+                    "earlier_whole_lines": 38,
+                    "path": "harbor/policy.py",
+                    "visible": [
+                      3,
+                      4
+                    ]
+                  }
+                ]
+              ],
+              "nearby": [
+                [
+                  {
+                    "end_line": 5,
+                    "path": "harbor/policy.py",
+                    "start_line": 5
+                  }
+                ]
+              ],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "partial-word": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 77063,
+              "reads": 2,
+              "tools": 47350,
+              "narrowed": [
+                [
+                  {
+                    "earlier_whole_lines": 38,
+                    "path": "harbor/policy.py",
+                    "visible": [
+                      3,
+                      4
+                    ]
+                  }
+                ]
+              ],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "two-fields": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 77950,
+              "reads": 2,
+              "tools": 47350,
+              "narrowed": [
+                [
+                  {
+                    "earlier_whole_lines": 38,
+                    "path": "harbor/policy.py",
+                    "visible": [
+                      3,
+                      4
+                    ]
+                  }
+                ]
+              ],
+              "nearby": [
+                [
+                  {
+                    "end_line": 6,
+                    "path": "harbor/policy.py",
+                    "start_line": 5
+                  }
+                ]
+              ],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "once": {
+              "parent": 8,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 166061,
+              "reads": 6,
+              "tools": 81510,
+              "narrowed": [
+                [
+                  {
+                    "earlier_whole_lines": 38,
+                    "path": "harbor/policy.py",
+                    "visible": [
+                      3,
+                      5
+                    ]
+                  }
+                ]
+              ],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "older-mode": {
+              "parent": 7,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 146322,
+              "reads": 5,
+              "tools": 78421,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  false,
+                  true
+                ]
+              ]
+            },
+            "already-present": {
+              "parent": 6,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 128713,
+              "reads": 4,
+              "tools": 70122,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ]
+              ]
+            },
+            "never-whole": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 69290,
+              "reads": 2,
+              "tools": 47350,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  false
+                ],
+                [
+                  false,
+                  false
+                ]
+              ]
+            },
+            "explicit-path": {
+              "parent": 7,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 163520,
+              "reads": 5,
+              "tools": 81508,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ]
+              ]
+            },
+            "hole": {
+              "parent": 4,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 73094,
+              "reads": 2,
+              "tools": 47350,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  false
+                ],
+                [
+                  false,
+                  false
+                ]
+              ]
+            },
+            "unsettled": {
+              "parent": 7,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 149197,
+              "reads": 5,
+              "tools": 81508,
+              "narrowed": [],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ]
+              ]
+            },
+            "deduplicated": {
+              "parent": 7,
+              "child": 0,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 141950,
+              "reads": 5,
+              "tools": 70124,
+              "narrowed": [
+                [
+                  {
+                    "earlier_whole_lines": 38,
+                    "path": "harbor/policy.py",
+                    "visible": [
+                      3,
+                      5
+                    ]
+                  }
+                ]
+              ],
+              "nearby": [],
+              "coverage": [
+                [
+                  false,
+                  false
+                ],
+                [
+                  true,
+                  false
+                ],
+                [
+                  false,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ],
+                [
+                  true,
+                  true
+                ]
+              ]
+            }
+          },
+          "excerpts": {
+            "numbers": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 50457,
+              "reads": 0,
+              "tools": 25786,
+              "checked": 2,
+              "cited": true
+            },
+            "paths": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 50437,
+              "reads": 0,
+              "tools": 25786,
+              "checked": 2,
+              "cited": true
+            },
+            "duplicate": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 48761,
+              "reads": 0,
+              "tools": 25786,
+              "checked": 0,
+              "cited": false
+            },
+            "mixed": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 48721,
+              "reads": 0,
+              "tools": 25786,
+              "checked": 0,
+              "cited": false
+            },
+            "zero": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 48711,
+              "reads": 0,
+              "tools": 25786,
+              "checked": 0,
+              "cited": false
+            },
+            "high": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 48711,
+              "reads": 0,
+              "tools": 25786,
+              "checked": 0,
+              "cited": false
+            },
+            "wrapper": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 50457,
+              "reads": 0,
+              "tools": 25786,
+              "checked": 2,
+              "cited": true
+            },
+            "long": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 48931,
+              "reads": 0,
+              "tools": 25786,
+              "checked": 1,
+              "cited": false
+            },
+            "unread": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 48065,
+              "reads": 0,
+              "tools": 26259,
+              "checked": 0,
+              "cited": false
+            }
+          },
+          "reserve": {
+            "refusal": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 48801,
+              "reads": 0,
+              "tools": 25786,
+              "offered": [
+                5,
+                0
+              ],
+              "missing": [
+                [
+                  {
+                    "path": "harbor/policy.py"
+                  },
+                  {
+                    "path": "harbor/dispatch.py"
+                  }
+                ]
+              ],
+              "originals_sufficient": false
+            },
+            "spare": {
+              "parent": 4,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 67598,
+              "reads": 0,
+              "tools": 37172,
+              "offered": [
+                5,
+                5,
+                0
+              ],
+              "missing": [
+                [
+                  {
+                    "path": "harbor/policy.py"
+                  },
+                  {
+                    "path": "harbor/dispatch.py"
+                  }
+                ],
+                [
+                  {
+                    "path": "harbor/policy.py"
+                  },
+                  {
+                    "path": "harbor/dispatch.py"
+                  }
+                ]
+              ],
+              "originals_sufficient": false
+            },
+            "unknown": {
+              "parent": 4,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 76253,
+              "reads": 0,
+              "tools": 48556,
+              "offered": [
+                5,
+                5,
+                5
+              ],
+              "missing": [
+                [
+                  {
+                    "path": "harbor/policy.py"
+                  },
+                  {
+                    "path": "harbor/dispatch.py"
+                  }
+                ],
+                [
+                  {
+                    "path": "harbor/policy.py"
+                  },
+                  {
+                    "path": "harbor/dispatch.py"
+                  }
+                ]
+              ],
+              "originals_sufficient": false
+            },
+            "missing": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 49302,
+              "reads": 1,
+              "tools": 25786,
+              "offered": [
+                5,
+                0
+              ],
+              "missing": [
+                [
+                  {
+                    "path": "harbor/policy.py"
+                  },
+                  {
+                    "path": "harbor/dispatch.py"
+                  }
+                ]
+              ],
+              "originals_sufficient": false
+            },
+            "wrong": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 50250,
+              "reads": 2,
+              "tools": 25786,
+              "offered": [
+                5,
+                0
+              ],
+              "missing": [
+                [
+                  {
+                    "path": "harbor/policy.py"
+                  },
+                  {
+                    "path": "harbor/dispatch.py"
+                  }
+                ]
+              ],
+              "originals_sufficient": true
+            },
+            "one": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 49483,
+              "reads": 1,
+              "tools": 25786,
+              "offered": [
+                5,
+                0
+              ],
+              "missing": [
+                [
+                  {
+                    "path": "harbor/dispatch.py"
+                  }
+                ]
+              ],
+              "originals_sufficient": true
+            },
+            "held": {
+              "parent": 4,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 70403,
+              "reads": 2,
+              "tools": 38804,
+              "offered": [
+                5,
+                0
+              ],
+              "missing": [
+                [
+                  {
+                    "path": "harbor/dispatch.py"
+                  }
+                ]
+              ],
+              "originals_sufficient": true
+            },
+            "both": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 50250,
+              "reads": 2,
+              "tools": 25786,
+              "offered": [
+                5,
+                0
+              ],
+              "missing": [
+                [
+                  {
+                    "path": "harbor/policy.py"
+                  },
+                  {
+                    "path": "harbor/dispatch.py"
+                  }
+                ]
+              ],
+              "originals_sufficient": true
+            }
+          },
+          "restore": {
+            "start": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 60441,
+              "reads": 0,
+              "tools": 37170
+            },
+            "resume": {
+              "parent": 1,
+              "child": 0,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 18597,
+              "reads": 0,
+              "tools": 12289
+            },
+            "changed": {
+              "parent": 2,
+              "child": 0,
+              "reviews": 0,
+              "writes": 0,
+              "bytes": 40303,
+              "reads": 1,
+              "tools": 29280
+            }
+          },
+          "budget": {
+            "room": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 52544,
+              "reads": 0,
+              "tools": 25786,
+              "cap": 57500,
+              "numbered": true,
+              "cited": true
+            },
+            "paths": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 51381,
+              "reads": 0,
+              "tools": 25786,
+              "cap": 56500,
+              "numbered": false,
+              "cited": true
+            },
+            "not-offered": {
+              "parent": 3,
+              "child": 2,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 49731,
+              "reads": 0,
+              "tools": 25786,
+              "cap": 56500,
+              "numbered": false,
+              "cited": false
+            },
+            "reserved": {
+              "parent": 3,
+              "child": 1,
+              "reviews": 1,
+              "writes": 0,
+              "bytes": 53014,
+              "reads": 0,
+              "tools": 37168,
+              "cap": 55500,
+              "numbered": false,
+              "cited": false
+            }
+          }
+        }
+      }
+    },
+    "memory-choices": {
+      "base": {
+        "sha256": "d3052b5a85d045a589162dfade0e1f3aabb2dae3e70fe8c87855e58dfbcc7328",
+        "helper": "398bd0c3e3c60468e212b3cbceebd353c544712cac460f3277f82082213ba978",
+        "choices": {
+          "tasks": 9,
+          "sequence": [
+            {
+              "offer": false,
+              "previous": null,
+              "recorded": null,
+              "requests": 4,
+              "observed": {
+                "index": 0,
+                "before": 0,
+                "after": 1,
+                "prompted": false
+              },
+              "bytes": 71272
+            },
+            {
+              "offer": false,
+              "previous": null,
+              "recorded": null,
+              "requests": 4,
+              "observed": {
+                "index": 0,
+                "before": 0,
+                "after": 1,
+                "prompted": false
+              },
+              "bytes": 72848
+            },
+            {
+              "offer": true,
+              "previous": null,
+              "recorded": null,
+              "requests": 4,
+              "observed": {
+                "index": 0,
+                "before": 0,
+                "after": 1,
+                "prompted": true
+              },
+              "bytes": 80422
+            },
+            {
+              "offer": true,
+              "previous": null,
+              "recorded": null,
+              "requests": 4,
+              "observed": {
+                "index": 0,
+                "before": 1,
+                "after": 1,
+                "prompted": true
+              },
+              "bytes": 80511
+            },
+            {
+              "offer": true,
+              "previous": null,
+              "recorded": null,
+              "requests": 4,
+              "observed": null,
+              "bytes": 80159
+            },
+            {
+              "offer": true,
+              "previous": null,
+              "recorded": null,
+              "requests": 4,
+              "observed": {
+                "index": 0,
+                "before": 0,
+                "after": 1,
+                "prompted": true
+              },
+              "bytes": 80285
+            }
+          ],
+          "separate": true,
+          "changed": true
+        },
+        "mixed": {
+          "tasks": 20,
+          "cases": {
+            "plain": {
+              "choice": true,
+              "changed": false,
+              "followed": true,
+              "packets": 5,
+              "reads": 2,
+              "bytes": 90756
+            },
+            "rejected": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 50855
+            },
+            "catalog": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49373
+            },
+            "catalog-limit": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49475
+            },
+            "catalog-empty": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 46466
+            },
+            "catalog-and-list": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 47354
+            },
+            "catalog-after-list": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 47370
+            },
+            "catalog-unrelated": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 47316
+            },
+            "catalog-only-list": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 46838
+            },
+            "catalog-duplicate": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 47006
+            },
+            "list-first": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 50879
+            },
+            "catalog-first": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49437
+            },
+            "unrelated": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49389
+            },
+            "duplicate": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 50085
+            },
+            "different": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 1,
+              "bytes": 50675
+            },
+            "cut": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49563
+            },
+            "tight": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 37411
+            },
+            "older": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49272
+            },
+            "changed": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49375
+            }
+          }
+        }
+      },
+      "binary": {
+        "sha256": "e30e99ac2dc5d23fb856085372081895c90e756653548c15cba7c2ddfd21db69",
+        "helper": "398bd0c3e3c60468e212b3cbceebd353c544712cac460f3277f82082213ba978",
+        "choices": {
+          "tasks": 9,
+          "sequence": [
+            {
+              "offer": false,
+              "previous": null,
+              "recorded": null,
+              "requests": 4,
+              "observed": {
+                "index": 0,
+                "before": 0,
+                "after": 1,
+                "prompted": false
+              },
+              "bytes": 71342
+            },
+            {
+              "offer": false,
+              "previous": null,
+              "recorded": null,
+              "requests": 4,
+              "observed": {
+                "index": 0,
+                "before": 0,
+                "after": 1,
+                "prompted": false
+              },
+              "bytes": 72918
+            },
+            {
+              "offer": true,
+              "previous": null,
+              "recorded": "suggested",
+              "requests": 4,
+              "observed": {
+                "index": 0,
+                "before": 0,
+                "after": 1,
+                "prompted": true
+              },
+              "bytes": 80398
+            },
+            {
+              "offer": true,
+              "previous": {
+                "original": 0,
+                "other": 0,
+                "suggested": 1
+              },
+              "recorded": "other",
+              "requests": 4,
+              "observed": {
+                "index": 0,
+                "before": 1,
+                "after": 1,
+                "prompted": true
+              },
+              "bytes": 80553
+            },
+            {
+              "offer": true,
+              "previous": {
+                "original": 0,
+                "other": 1,
+                "suggested": 1
+              },
+              "recorded": "original",
+              "requests": 4,
+              "observed": null,
+              "bytes": 80271
+            },
+            {
+              "offer": false,
+              "previous": null,
+              "recorded": null,
+              "requests": 4,
+              "observed": {
+                "index": 0,
+                "before": 0,
+                "after": 1,
+                "prompted": false
+              },
+              "bytes": 80003
+            }
+          ],
+          "separate": true,
+          "changed": true
+        },
+        "mixed": {
+          "tasks": 20,
+          "cases": {
+            "plain": {
+              "choice": true,
+              "changed": false,
+              "followed": true,
+              "packets": 5,
+              "reads": 2,
+              "bytes": 90826
+            },
+            "rejected": {
+              "choice": true,
+              "changed": false,
+              "followed": true,
+              "packets": 5,
+              "reads": 2,
+              "bytes": 93513
+            },
+            "catalog": {
+              "choice": true,
+              "changed": false,
+              "followed": true,
+              "packets": 5,
+              "reads": 2,
+              "bytes": 91735
+            },
+            "catalog-limit": {
+              "choice": true,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49966
+            },
+            "catalog-empty": {
+              "choice": true,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 46978
+            },
+            "catalog-and-list": {
+              "choice": true,
+              "changed": false,
+              "followed": true,
+              "packets": 5,
+              "reads": 2,
+              "bytes": 89687
+            },
+            "catalog-after-list": {
+              "choice": true,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 47882
+            },
+            "catalog-unrelated": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 47386
+            },
+            "catalog-only-list": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 46908
+            },
+            "catalog-duplicate": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 47076
+            },
+            "list-first": {
+              "choice": true,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 51357
+            },
+            "catalog-first": {
+              "choice": true,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49928
+            },
+            "unrelated": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49461
+            },
+            "duplicate": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 50157
+            },
+            "different": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 1,
+              "bytes": 50745
+            },
+            "cut": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49633
+            },
+            "tight": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 37481
+            },
+            "older": {
+              "choice": false,
+              "changed": false,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49272
+            },
+            "changed": {
+              "choice": false,
+              "changed": true,
+              "followed": false,
+              "packets": 3,
+              "reads": 0,
+              "bytes": 49912
+            }
+          }
+        }
+      }
+    },
+    "final-opportunity": {
+      "base": {
+        "sha256": "5eeca367420ab57943c614e7858ae60bf76662b373b1de25b7b2019dfe0c960f",
+        "mixed": {
+          "before": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "capability.manage",
+                false
+              ],
+              [
+                "fs.read",
+                false
+              ]
+            ]
+          },
+          "after": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                false
+              ],
+              [
+                "capability.manage",
+                false
+              ]
+            ]
+          },
+          "current": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "capability.manage",
+                false
+              ],
+              [
+                "fs.read",
+                true
+              ]
+            ]
+          },
+          "invalid": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "capability.manage",
+                false
+              ],
+              [
+                "fs.read",
+                false
+              ]
+            ]
+          }
+        },
+        "saves": {
+          "retain": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 0,
+            "writes": 1
+          },
+          "put": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 0,
+            "writes": 1
+          },
+          "mixed-put": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5,
+              5,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                false
+              ],
+              [
+                "task.notes",
+                false
+              ],
+              [
+                "task.notes",
+                false
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 0,
+            "writes": 1
+          },
+          "spare": {
+            "delivered": true,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 0,
+            "writes": 1
+          },
+          "no-save": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                false
+              ]
+            ],
+            "corrections": 0,
+            "writes": 0
+          },
+          "task-only": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 0,
+            "writes": 1
+          }
+        }
+      },
+      "binary": {
+        "sha256": "e30e99ac2dc5d23fb856085372081895c90e756653548c15cba7c2ddfd21db69",
+        "mixed": {
+          "before": {
+            "delivered": true,
+            "reserved": true,
+            "tool_counts": [
+              6,
+              5,
+              0
+            ],
+            "outcomes": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "capability.manage",
+                false
+              ],
+              [
+                "fs.read",
+                false
+              ]
+            ]
+          },
+          "after": {
+            "delivered": true,
+            "reserved": true,
+            "tool_counts": [
+              6,
+              5,
+              0
+            ],
+            "outcomes": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                false
+              ],
+              [
+                "capability.manage",
+                false
+              ]
+            ]
+          },
+          "current": {
+            "delivered": true,
+            "reserved": true,
+            "tool_counts": [
+              6,
+              5,
+              0
+            ],
+            "outcomes": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "capability.manage",
+                false
+              ],
+              [
+                "fs.read",
+                true
+              ]
+            ]
+          },
+          "invalid": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "capability.manage",
+                false
+              ],
+              [
+                "fs.read",
+                false
+              ]
+            ]
+          }
+        },
+        "saves": {
+          "retain": {
+            "delivered": true,
+            "reserved": true,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              0
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 0,
+            "writes": 1
+          },
+          "put": {
+            "delivered": true,
+            "reserved": true,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              0
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 0,
+            "writes": 1
+          },
+          "mixed-put": {
+            "delivered": true,
+            "reserved": true,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5,
+              5,
+              5,
+              0
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                false
+              ],
+              [
+                "task.notes",
+                false
+              ],
+              [
+                "task.notes",
+                false
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 1,
+            "writes": 1
+          },
+          "correct": {
+            "delivered": true,
+            "reserved": true,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5,
+              0
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                false
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 1,
+            "writes": 1
+          },
+          "spare": {
+            "delivered": true,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 0,
+            "writes": 1
+          },
+          "no-save": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                false
+              ]
+            ],
+            "corrections": 0,
+            "writes": 0
+          },
+          "task-only": {
+            "delivered": false,
+            "reserved": false,
+            "tool_counts": [
+              6,
+              6,
+              5,
+              5
+            ],
+            "outcomes": [
+              [
+                "project.memory",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "task.notes",
+                true
+              ]
+            ],
+            "corrections": 0,
+            "writes": 1
+          }
+        }
+      }
+    }
+  }
+}

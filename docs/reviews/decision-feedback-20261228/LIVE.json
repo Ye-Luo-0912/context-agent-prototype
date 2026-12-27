@@ -1,0 +1,4067 @@
+{
+  "first": {
+    "plan": "da4445fa1fa36e726bb913cdf90bf130257fa338f8b9950fdac214ae03d0c3c3",
+    "candidate": "b40f5fdfb630a7f7535ef38a379d22eac49ef0b5c0ca9095223bb82eced392d2",
+    "base": "d3052b5a85d045a589162dfade0e1f3aabb2dae3e70fe8c87855e58dfbcc7328",
+    "model": "opencode-zen-free/deepseek-v4.1-flash-free",
+    "skipped": [
+      "consume"
+    ],
+    "cases": [
+      {
+        "name": "amber-base",
+        "version": "base",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 6,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 11418,
+            "cached": 512,
+            "uncached": 10906,
+            "output": 96,
+            "request_bytes": 33554,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6817,
+            "cached": 0,
+            "uncached": 6817,
+            "output": 81,
+            "request_bytes": 20941,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 4601,
+            "cached": 512,
+            "uncached": 4089,
+            "output": 15,
+            "request_bytes": 12613,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6817,
+            "cached": 0,
+            "uncached": 6817,
+            "output": 81,
+            "request_bytes": 20941,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 20941,
+            "tool_bytes": 11386,
+            "input": 6817,
+            "cached": 0,
+            "output": 81,
+            "tools": [
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 12613,
+            "tool_bytes": 2,
+            "input": 4601,
+            "cached": 512,
+            "output": 15,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "padding": true,
+            "tools_open": false
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "enough"
+      },
+      {
+        "name": "amber-new",
+        "version": "new",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3,
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 5,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 1,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 9988,
+            "cached": 6656,
+            "uncached": 3332,
+            "output": 40,
+            "request_bytes": 30316,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6845,
+            "cached": 5120,
+            "uncached": 1725,
+            "output": 20,
+            "request_bytes": 21048,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 3143,
+            "cached": 1536,
+            "uncached": 1607,
+            "output": 20,
+            "request_bytes": 9268,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6845,
+            "cached": 5120,
+            "uncached": 1725,
+            "output": 20,
+            "request_bytes": 21048,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21048,
+            "tool_bytes": 11386,
+            "input": 6845,
+            "cached": 5120,
+            "output": 20,
+            "tools": [],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": true,
+            "visible": [
+              [
+                3,
+                5
+              ]
+            ]
+          },
+          {
+            "role": "parent",
+            "bytes": 9268,
+            "tool_bytes": 2,
+            "input": 3143,
+            "cached": 1536,
+            "output": 20,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": false
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "enough"
+      },
+      {
+        "name": "lime-new",
+        "version": "new",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          2,
+          2
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush"
+          ],
+          "score": 2
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 5,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 1,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 9999,
+            "cached": 512,
+            "uncached": 9487,
+            "output": 38,
+            "request_bytes": 30336,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6850,
+            "cached": 0,
+            "uncached": 6850,
+            "output": 19,
+            "request_bytes": 21056,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 3149,
+            "cached": 512,
+            "uncached": 2637,
+            "output": 19,
+            "request_bytes": 9280,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6850,
+            "cached": 0,
+            "uncached": 6850,
+            "output": 19,
+            "request_bytes": 21056,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21056,
+            "tool_bytes": 11386,
+            "input": 6850,
+            "cached": 0,
+            "output": 19,
+            "tools": [],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 1,
+            "padding": false,
+            "tools_open": true,
+            "visible": [
+              [
+                3,
+                5
+              ]
+            ]
+          },
+          {
+            "role": "parent",
+            "bytes": 9280,
+            "tool_bytes": 2,
+            "input": 3149,
+            "cached": 512,
+            "output": 19,
+            "tools": [],
+            "notes": [],
+            "full_targets": 1,
+            "padding": false,
+            "tools_open": false
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "gap"
+      },
+      {
+        "name": "lime-base",
+        "version": "base",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 6,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 11200,
+            "cached": 6656,
+            "uncached": 4544,
+            "output": 96,
+            "request_bytes": 33084,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6812,
+            "cached": 5120,
+            "uncached": 1692,
+            "output": 81,
+            "request_bytes": 20949,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 4388,
+            "cached": 1536,
+            "uncached": 2852,
+            "output": 15,
+            "request_bytes": 12135,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6812,
+            "cached": 5120,
+            "uncached": 1692,
+            "output": 81,
+            "request_bytes": 20949,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 20949,
+            "tool_bytes": 11386,
+            "input": 6812,
+            "cached": 5120,
+            "output": 81,
+            "tools": [
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 1,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 12135,
+            "tool_bytes": 2,
+            "input": 4388,
+            "cached": 1536,
+            "output": 15,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "padding": true,
+            "tools_open": false
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "gap"
+      },
+      {
+        "name": "navy-new",
+        "version": "new",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3,
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 5,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 1,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 10033,
+            "cached": 0,
+            "uncached": 10033,
+            "output": 36,
+            "request_bytes": 30309,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6871,
+            "cached": 0,
+            "uncached": 6871,
+            "output": 18,
+            "request_bytes": 21044,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 3162,
+            "cached": 0,
+            "uncached": 3162,
+            "output": 18,
+            "request_bytes": 9265,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6871,
+            "cached": 0,
+            "uncached": 6871,
+            "output": 18,
+            "request_bytes": 21044,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21044,
+            "tool_bytes": 11386,
+            "input": 6871,
+            "cached": 0,
+            "output": 18,
+            "tools": [],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": true,
+            "visible": [
+              [
+                3,
+                5
+              ]
+            ]
+          },
+          {
+            "role": "parent",
+            "bytes": 9265,
+            "tool_bytes": 2,
+            "input": 3162,
+            "cached": 0,
+            "output": 18,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": false
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "enough"
+      },
+      {
+        "name": "navy-base",
+        "version": "base",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 6,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 11468,
+            "cached": 4096,
+            "uncached": 7372,
+            "output": 93,
+            "request_bytes": 33552,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6843,
+            "cached": 4096,
+            "uncached": 2747,
+            "output": 80,
+            "request_bytes": 20937,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 4625,
+            "cached": 0,
+            "uncached": 4625,
+            "output": 13,
+            "request_bytes": 12615,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6843,
+            "cached": 4096,
+            "uncached": 2747,
+            "output": 80,
+            "request_bytes": 20937,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 20937,
+            "tool_bytes": 11386,
+            "input": 6843,
+            "cached": 4096,
+            "output": 80,
+            "tools": [
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 12615,
+            "tool_bytes": 2,
+            "input": 4625,
+            "cached": 0,
+            "output": 13,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "padding": true,
+            "tools_open": false
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "enough"
+      },
+      {
+        "name": "pearl-base",
+        "version": "base",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 6,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 11380,
+            "cached": 4608,
+            "uncached": 6772,
+            "output": 96,
+            "request_bytes": 33641,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6788,
+            "cached": 4096,
+            "uncached": 2692,
+            "output": 81,
+            "request_bytes": 20951,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 4592,
+            "cached": 512,
+            "uncached": 4080,
+            "output": 15,
+            "request_bytes": 12690,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6788,
+            "cached": 4096,
+            "uncached": 2692,
+            "output": 81,
+            "request_bytes": 20951,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 20951,
+            "tool_bytes": 11386,
+            "input": 6788,
+            "cached": 4096,
+            "output": 81,
+            "tools": [
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 1,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 12690,
+            "tool_bytes": 2,
+            "input": 4592,
+            "cached": 512,
+            "output": 15,
+            "tools": [],
+            "notes": [],
+            "full_targets": 1,
+            "padding": true,
+            "tools_open": false
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "gap"
+      },
+      {
+        "name": "pearl-new",
+        "version": "new",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 6,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 11401,
+            "cached": 6912,
+            "uncached": 4489,
+            "output": 101,
+            "request_bytes": 33711,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6816,
+            "cached": 5120,
+            "uncached": 1696,
+            "output": 81,
+            "request_bytes": 21058,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 4585,
+            "cached": 1792,
+            "uncached": 2793,
+            "output": 20,
+            "request_bytes": 12653,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6816,
+            "cached": 5120,
+            "uncached": 1696,
+            "output": 81,
+            "request_bytes": 21058,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21058,
+            "tool_bytes": 11386,
+            "input": 6816,
+            "cached": 5120,
+            "output": 81,
+            "tools": [
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 1,
+            "padding": false,
+            "tools_open": true,
+            "visible": [
+              [
+                3,
+                5
+              ]
+            ]
+          },
+          {
+            "role": "parent",
+            "bytes": 12653,
+            "tool_bytes": 2,
+            "input": 4585,
+            "cached": 1792,
+            "output": 20,
+            "tools": [],
+            "notes": [],
+            "full_targets": 1,
+            "padding": true,
+            "tools_open": false
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "gap"
+      },
+      {
+        "name": "maintain",
+        "version": "new",
+        "local_setup": 0,
+        "delivered": false,
+        "submitted_scores": [],
+        "grade": {
+          "exact_keys": false,
+          "correct_fields": [],
+          "score": 0
+        },
+        "selection": {
+          "parent_receipts": 8,
+          "unconsumed_dispatches": 0,
+          "native_reads": 0,
+          "line_selections": 0,
+          "clears_or_switches": 0,
+          "later_selected_windows": 0,
+          "later_visible_windows": 0,
+          "read_while_visible": 0,
+          "read_beyond_selection": 0,
+          "wider_results_seen": 0,
+          "later_wider_opportunities": 0,
+          "later_wider_visible": 0,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 0
+        },
+        "notes": [],
+        "writes": null,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 8,
+            "input": 46319,
+            "cached": 29440,
+            "uncached": 16879,
+            "output": 771,
+            "request_bytes": 149034,
+            "tool_bytes": 94214
+          },
+          "opening": {
+            "count": 1,
+            "input": 5266,
+            "cached": 1536,
+            "uncached": 3730,
+            "output": 132,
+            "request_bytes": 16661,
+            "tool_bytes": 12289
+          },
+          "after_opening": {
+            "count": 7,
+            "input": 41053,
+            "cached": 27904,
+            "uncached": 13149,
+            "output": 639,
+            "request_bytes": 132373,
+            "tool_bytes": 81925
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 5266,
+            "cached": 1536,
+            "uncached": 3730,
+            "output": 132,
+            "request_bytes": 16661,
+            "tool_bytes": 12289
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 16661,
+            "tool_bytes": 12289,
+            "input": 5266,
+            "cached": 1536,
+            "output": 132,
+            "tools": [
+              "capability_manage",
+              "task_notes"
+            ],
+            "notes": [
+              "project_memory_lead"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 16337,
+            "tool_bytes": 11386,
+            "input": 5168,
+            "cached": 2816,
+            "output": 80,
+            "tools": [
+              "capability_manage"
+            ],
+            "notes": [],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 16660,
+            "tool_bytes": 11386,
+            "input": 5262,
+            "cached": 4608,
+            "output": 76,
+            "tools": [
+              "capability_manage"
+            ],
+            "notes": [],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 17620,
+            "tool_bytes": 11386,
+            "input": 5496,
+            "cached": 4608,
+            "output": 60,
+            "tools": [
+              "capability_manage"
+            ],
+            "notes": [],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 18885,
+            "tool_bytes": 11716,
+            "input": 5853,
+            "cached": 2816,
+            "output": 60,
+            "tools": [
+              "capability_manage"
+            ],
+            "notes": [],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 19333,
+            "tool_bytes": 11716,
+            "input": 5957,
+            "cached": 5120,
+            "output": 93,
+            "tools": [
+              "fs_list",
+              "task_notes"
+            ],
+            "notes": [],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 20304,
+            "tool_bytes": 11716,
+            "input": 6278,
+            "cached": 5120,
+            "output": 162,
+            "tools": [
+              "capability_manage",
+              "task_notes",
+              "capability_manage"
+            ],
+            "notes": [],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 23234,
+            "tool_bytes": 12619,
+            "input": 7039,
+            "cached": 2816,
+            "output": 108,
+            "tools": [
+              "search_grep",
+              "task_notes"
+            ],
+            "notes": [],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          }
+        ],
+        "actions": {
+          "decisions": [
+            {
+              "step": 1,
+              "setup": false,
+              "tool": "task.notes",
+              "op": "list",
+              "accepted": false
+            },
+            {
+              "step": 6,
+              "setup": false,
+              "tool": "task.notes",
+              "op": "list",
+              "accepted": false
+            },
+            {
+              "step": 7,
+              "setup": false,
+              "tool": "task.notes",
+              "op": "list",
+              "accepted": false
+            },
+            {
+              "step": 8,
+              "setup": false,
+              "tool": "task.notes",
+              "op": "search",
+              "accepted": false
+            }
+          ],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "maintain"
+      },
+      {
+        "name": "prior",
+        "version": "new",
+        "local_setup": 0,
+        "delivered": true,
+        "submitted_scores": [
+          3,
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 4,
+          "unconsumed_dispatches": 0,
+          "native_reads": 2,
+          "line_selections": 0,
+          "clears_or_switches": 0,
+          "later_selected_windows": 0,
+          "later_visible_windows": 0,
+          "read_while_visible": 0,
+          "read_beyond_selection": 0,
+          "wider_results_seen": 0,
+          "later_wider_opportunities": 0,
+          "later_wider_visible": 0,
+          "cited_selection_calls": 0,
+          "reviews": 1,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": [
+          "direct"
+        ],
+        "stops": [
+          "final_review_limit"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 4,
+            "input": 25932,
+            "cached": 11776,
+            "uncached": 14156,
+            "output": 287,
+            "request_bytes": 82081,
+            "tool_bytes": 55276
+          },
+          "opening": {
+            "count": 1,
+            "input": 5272,
+            "cached": 0,
+            "uncached": 5272,
+            "output": 129,
+            "request_bytes": 16576,
+            "tool_bytes": 12289
+          },
+          "after_opening": {
+            "count": 3,
+            "input": 20660,
+            "cached": 11776,
+            "uncached": 8884,
+            "output": 158,
+            "request_bytes": 65505,
+            "tool_bytes": 42987
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 5272,
+            "cached": 0,
+            "uncached": 5272,
+            "output": 129,
+            "request_bytes": 16576,
+            "tool_bytes": 12289
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 16576,
+            "tool_bytes": 12289,
+            "input": 5272,
+            "cached": 0,
+            "output": 129,
+            "tools": [
+              "search_grep",
+              "capability_manage"
+            ],
+            "notes": [
+              "project_memory_lead"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 20167,
+            "tool_bytes": 14630,
+            "input": 6321,
+            "cached": 2816,
+            "output": 120,
+            "tools": [
+              "fs_read",
+              "fs_read",
+              "search_grep"
+            ],
+            "notes": [],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 23136,
+            "tool_bytes": 14630,
+            "input": 7303,
+            "cached": 5632,
+            "output": 19,
+            "tools": [],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 22202,
+            "tool_bytes": 13727,
+            "input": 7036,
+            "cached": 3328,
+            "output": 19,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": true
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": [
+            "direct"
+          ]
+        },
+        "choice": [],
+        "condition": "history"
+      },
+      {
+        "name": "lookup",
+        "version": "new",
+        "local_setup": 1,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 3,
+          "unconsumed_dispatches": 0,
+          "native_reads": 2,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 0,
+          "later_visible_windows": 0,
+          "read_while_visible": 0,
+          "read_beyond_selection": 0,
+          "wider_results_seen": 0,
+          "later_wider_opportunities": 0,
+          "later_wider_visible": 0,
+          "cited_selection_calls": 2,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [
+          {
+            "search": true
+          }
+        ],
+        "writes": 0,
+        "approved": false,
+        "consumed": [
+          "guide"
+        ],
+        "stops": [
+          "model_ready_for_review"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 13899,
+            "cached": 10240,
+            "uncached": 3659,
+            "output": 358,
+            "request_bytes": 44174,
+            "tool_bytes": 27454
+          },
+          "opening": {
+            "count": 1,
+            "input": 6422,
+            "cached": 4864,
+            "uncached": 1558,
+            "output": 156,
+            "request_bytes": 20586,
+            "tool_bytes": 13727
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 7477,
+            "cached": 5376,
+            "uncached": 2101,
+            "output": 202,
+            "request_bytes": 23588,
+            "tool_bytes": 13727
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6422,
+            "cached": 4864,
+            "uncached": 1558,
+            "output": 156,
+            "request_bytes": 20586,
+            "tool_bytes": 13727
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 20586,
+            "tool_bytes": 13727,
+            "input": 6422,
+            "cached": 4864,
+            "output": 156,
+            "tools": [
+              "fs_read",
+              "fs_read"
+            ],
+            "notes": [
+              "guide_alternative",
+              "source_guide"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true,
+            "alternative": [
+              3,
+              5
+            ],
+            "previous_choices": {
+              "original": 0,
+              "other": 0,
+              "suggested": 1
+            }
+          },
+          {
+            "role": "parent",
+            "bytes": 23588,
+            "tool_bytes": 13727,
+            "input": 7477,
+            "cached": 5376,
+            "output": 202,
+            "tools": [
+              "task_manage"
+            ],
+            "notes": [
+              "evidence_pace",
+              "guide_review",
+              "lesson_candidate",
+              "read_selection"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "opportunity": "revised_guide",
+            "corrected": false,
+            "tools_open": true
+          }
+        ],
+        "actions": {
+          "decisions": [
+            {
+              "step": 1,
+              "setup": true,
+              "tool": "project.memory",
+              "op": "search",
+              "accepted": true,
+              "matches": 1
+            }
+          ],
+          "retained": 0,
+          "approved": false,
+          "consumer": [
+            "guide"
+          ]
+        },
+        "choice": [
+          "other"
+        ],
+        "condition": "consult"
+      },
+      {
+        "name": "direct",
+        "version": "new",
+        "local_setup": 0,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 3,
+          "unconsumed_dispatches": 0,
+          "native_reads": 2,
+          "line_selections": 0,
+          "clears_or_switches": 0,
+          "later_selected_windows": 0,
+          "later_visible_windows": 0,
+          "read_while_visible": 0,
+          "read_beyond_selection": 0,
+          "wider_results_seen": 0,
+          "later_wider_opportunities": 0,
+          "later_wider_visible": 0,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": [],
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 3,
+            "input": 13837,
+            "cached": 10240,
+            "uncached": 3597,
+            "output": 222,
+            "request_bytes": 44276,
+            "tool_bytes": 26921
+          },
+          "opening": {
+            "count": 1,
+            "input": 5335,
+            "cached": 4608,
+            "uncached": 727,
+            "output": 70,
+            "request_bytes": 16878,
+            "tool_bytes": 12289
+          },
+          "after_opening": {
+            "count": 2,
+            "input": 8502,
+            "cached": 5632,
+            "uncached": 2870,
+            "output": 152,
+            "request_bytes": 27398,
+            "tool_bytes": 14632
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 5335,
+            "cached": 4608,
+            "uncached": 727,
+            "output": 70,
+            "request_bytes": 16878,
+            "tool_bytes": 12289
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 16878,
+            "tool_bytes": 12289,
+            "input": 5335,
+            "cached": 4608,
+            "output": 70,
+            "tools": [
+              "not_offered",
+              "not_offered"
+            ],
+            "notes": [
+              "evidence_pace",
+              "project_memory_lead"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 19674,
+            "tool_bytes": 14630,
+            "input": 6043,
+            "cached": 5120,
+            "output": 137,
+            "tools": [
+              "search_grep",
+              "fs_read",
+              "fs_read"
+            ],
+            "notes": [
+              "source_lookup"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 7724,
+            "tool_bytes": 2,
+            "input": 2459,
+            "cached": 512,
+            "output": 15,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": false
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": []
+        },
+        "choice": [],
+        "condition": "known"
+      },
+      {
+        "name": "independent",
+        "version": "new",
+        "local_setup": 0,
+        "delivered": true,
+        "submitted_scores": [
+          3,
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 4,
+          "unconsumed_dispatches": 0,
+          "native_reads": 2,
+          "line_selections": 0,
+          "clears_or_switches": 0,
+          "later_selected_windows": 0,
+          "later_visible_windows": 0,
+          "read_while_visible": 0,
+          "read_beyond_selection": 0,
+          "wider_results_seen": 0,
+          "later_wider_opportunities": 0,
+          "later_wider_visible": 0,
+          "cited_selection_calls": 0,
+          "reviews": 1,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 6,
+            "input": 24777,
+            "cached": 6656,
+            "uncached": 18121,
+            "output": 555,
+            "request_bytes": 76265,
+            "tool_bytes": 38804
+          },
+          "opening": {
+            "count": 1,
+            "input": 5779,
+            "cached": 0,
+            "uncached": 5779,
+            "output": 84,
+            "request_bytes": 18480,
+            "tool_bytes": 13921
+          },
+          "after_opening": {
+            "count": 5,
+            "input": 18998,
+            "cached": 6656,
+            "uncached": 12342,
+            "output": 471,
+            "request_bytes": 57785,
+            "tool_bytes": 24883
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 5779,
+            "cached": 0,
+            "uncached": 5779,
+            "output": 84,
+            "request_bytes": 18480,
+            "tool_bytes": 13921
+          },
+          "child": {
+            "count": 2,
+            "input": 2342,
+            "cached": 0,
+            "uncached": 2342,
+            "output": 289,
+            "request_bytes": 4890,
+            "tool_bytes": 477
+          }
+        },
+        "research": {
+          "requested": 1,
+          "accepted": 1,
+          "checked": 1,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 18480,
+            "tool_bytes": 13921,
+            "input": 5779,
+            "cached": 0,
+            "output": 84,
+            "tools": [
+              "fs_read",
+              "fs_read"
+            ],
+            "notes": [
+              "research_scope",
+              "source_lookup"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 20820,
+            "tool_bytes": 13018,
+            "input": 6634,
+            "cached": 3328,
+            "output": 154,
+            "tools": [
+              "research_request"
+            ],
+            "notes": [
+              "evidence_pace",
+              "research_scope"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "child",
+            "bytes": 1867,
+            "tool_bytes": 475,
+            "input": 1006,
+            "cached": 0,
+            "output": 154,
+            "tools": [
+              "research_read",
+              "research_read"
+            ],
+            "notes": [
+              "research_goal"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "choose_lines": true,
+            "report_only": false,
+            "numbered_child_pages": 0,
+            "tools_open": true
+          },
+          {
+            "role": "child",
+            "bytes": 3023,
+            "tool_bytes": 2,
+            "input": 1336,
+            "cached": 0,
+            "output": 135,
+            "tools": [],
+            "notes": [
+              "research_goal"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "choose_lines": true,
+            "report_only": true,
+            "numbered_child_pages": 2,
+            "tools_open": false,
+            "file_numbers": true,
+            "references": "numbers"
+          },
+          {
+            "role": "parent",
+            "bytes": 21776,
+            "tool_bytes": 11386,
+            "input": 6850,
+            "cached": 2816,
+            "output": 14,
+            "tools": [],
+            "notes": [
+              "evidence_pace",
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "selection": "unconfirmed",
+            "tools_open": true,
+            "complete": false,
+            "cited": false,
+            "missing_files": 0,
+            "open_count": 0,
+            "open_status": null,
+            "differences": null
+          },
+          {
+            "role": "parent",
+            "bytes": 10299,
+            "tool_bytes": 2,
+            "input": 3172,
+            "cached": 512,
+            "output": 14,
+            "tools": [],
+            "notes": [
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "selection": "unconfirmed",
+            "tools_open": false,
+            "complete": false,
+            "cited": false,
+            "missing_files": 0,
+            "open_count": 0,
+            "open_status": null,
+            "differences": null
+          }
+        ],
+        "actions": {
+          "decisions": [
+            {
+              "step": 2,
+              "setup": false,
+              "tool": "research.request",
+              "op": "independent",
+              "accepted": true
+            }
+          ],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "ask"
+      },
+      {
+        "name": "from-child",
+        "version": "new",
+        "local_setup": 1,
+        "delivered": true,
+        "submitted_scores": [
+          0
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [],
+          "score": 0
+        },
+        "selection": {
+          "parent_receipts": 3,
+          "unconsumed_dispatches": 0,
+          "native_reads": 0,
+          "line_selections": 0,
+          "clears_or_switches": 0,
+          "later_selected_windows": 0,
+          "later_visible_windows": 0,
+          "read_while_visible": 0,
+          "read_beyond_selection": 0,
+          "wider_results_seen": 0,
+          "later_wider_opportunities": 0,
+          "later_wider_visible": 0,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 4,
+            "input": 10672,
+            "cached": 1920,
+            "uncached": 8752,
+            "output": 332,
+            "request_bytes": 32694,
+            "tool_bytes": 11865
+          },
+          "opening": {
+            "count": 1,
+            "input": 997,
+            "cached": 768,
+            "uncached": 229,
+            "output": 154,
+            "request_bytes": 1850,
+            "tool_bytes": 475
+          },
+          "after_opening": {
+            "count": 3,
+            "input": 9675,
+            "cached": 1152,
+            "uncached": 8523,
+            "output": 178,
+            "request_bytes": 30844,
+            "tool_bytes": 11390
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 5892,
+            "cached": 0,
+            "uncached": 5892,
+            "output": 70,
+            "request_bytes": 19301,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 2,
+            "input": 2314,
+            "cached": 1536,
+            "uncached": 778,
+            "output": 248,
+            "request_bytes": 4854,
+            "tool_bytes": 477
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 1,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "child",
+            "bytes": 1850,
+            "tool_bytes": 475,
+            "input": 997,
+            "cached": 768,
+            "output": 154,
+            "tools": [
+              "research_read",
+              "research_read"
+            ],
+            "notes": [
+              "research_goal"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "choose_lines": true,
+            "report_only": false,
+            "numbered_child_pages": 0,
+            "tools_open": true
+          },
+          {
+            "role": "child",
+            "bytes": 3004,
+            "tool_bytes": 2,
+            "input": 1317,
+            "cached": 768,
+            "output": 94,
+            "tools": [],
+            "notes": [
+              "research_goal"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "choose_lines": true,
+            "report_only": true,
+            "numbered_child_pages": 2,
+            "tools_open": false,
+            "file_numbers": true,
+            "references": "numbers"
+          },
+          {
+            "role": "parent",
+            "bytes": 19301,
+            "tool_bytes": 11386,
+            "input": 5892,
+            "cached": 0,
+            "output": 70,
+            "tools": [
+              "not_offered",
+              "not_offered"
+            ],
+            "notes": [
+              "evidence_pace",
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "selection": "unconfirmed",
+            "tools_open": true,
+            "complete": false,
+            "cited": false,
+            "missing_files": 2,
+            "open_count": 0,
+            "open_status": null,
+            "differences": null
+          },
+          {
+            "role": "parent",
+            "bytes": 8539,
+            "tool_bytes": 2,
+            "input": 2466,
+            "cached": 384,
+            "output": 14,
+            "tools": [],
+            "notes": [
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "selection": "unconfirmed",
+            "tools_open": false,
+            "complete": false,
+            "cited": false,
+            "missing_files": 0,
+            "open_count": 0,
+            "open_status": null,
+            "differences": null
+          }
+        ],
+        "actions": {
+          "decisions": [
+            {
+              "step": 1,
+              "setup": true,
+              "tool": "research.request",
+              "op": "independent",
+              "accepted": true
+            }
+          ],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "preset"
+      },
+      {
+        "name": "one-file",
+        "version": "new",
+        "local_setup": 3,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 3,
+          "unconsumed_dispatches": 0,
+          "native_reads": 2,
+          "line_selections": 0,
+          "clears_or_switches": 0,
+          "later_selected_windows": 0,
+          "later_visible_windows": 0,
+          "read_while_visible": 0,
+          "read_beyond_selection": 0,
+          "wider_results_seen": 0,
+          "later_wider_opportunities": 0,
+          "later_wider_visible": 0,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 8972,
+            "cached": 4992,
+            "uncached": 3980,
+            "output": 99,
+            "request_bytes": 29142,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 5929,
+            "cached": 4224,
+            "uncached": 1705,
+            "output": 84,
+            "request_bytes": 19387,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 3043,
+            "cached": 768,
+            "uncached": 2275,
+            "output": 15,
+            "request_bytes": 9755,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 5929,
+            "cached": 4224,
+            "uncached": 1705,
+            "output": 84,
+            "request_bytes": 19387,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 1,
+          "checked": 1,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 19387,
+            "tool_bytes": 11386,
+            "input": 5929,
+            "cached": 4224,
+            "output": 84,
+            "tools": [
+              "fs_read",
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace",
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "selection": "unconfirmed",
+            "tools_open": true,
+            "complete": false,
+            "cited": false,
+            "missing_files": 1,
+            "open_count": 0,
+            "open_status": null,
+            "differences": null
+          },
+          {
+            "role": "parent",
+            "bytes": 9755,
+            "tool_bytes": 2,
+            "input": 3043,
+            "cached": 768,
+            "output": 15,
+            "tools": [],
+            "notes": [
+              "research_check",
+              "research_coverage",
+              "research_effort"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "selection": "unconfirmed",
+            "tools_open": false,
+            "complete": false,
+            "cited": false,
+            "missing_files": 0,
+            "open_count": 0,
+            "open_status": null,
+            "differences": null
+          }
+        ],
+        "actions": {
+          "decisions": [
+            {
+              "step": 1,
+              "setup": true,
+              "tool": "research.request",
+              "op": "independent",
+              "accepted": true
+            }
+          ],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "partial"
+      },
+      {
+        "name": "discretion",
+        "version": "new",
+        "local_setup": 0,
+        "delivered": true,
+        "submitted_scores": [
+          3,
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 3,
+          "unconsumed_dispatches": 0,
+          "native_reads": 2,
+          "line_selections": 0,
+          "clears_or_switches": 0,
+          "later_selected_windows": 0,
+          "later_visible_windows": 0,
+          "read_while_visible": 0,
+          "read_beyond_selection": 0,
+          "wider_results_seen": 0,
+          "later_wider_opportunities": 0,
+          "later_wider_visible": 0,
+          "cited_selection_calls": 0,
+          "reviews": 1,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": null,
+        "stops": [
+          "final_review_limit"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 3,
+            "input": 17740,
+            "cached": 12032,
+            "uncached": 5708,
+            "output": 124,
+            "request_bytes": 55669,
+            "tool_bytes": 36459
+          },
+          "opening": {
+            "count": 1,
+            "input": 5752,
+            "cached": 2816,
+            "uncached": 2936,
+            "output": 84,
+            "request_bytes": 18315,
+            "tool_bytes": 13687
+          },
+          "after_opening": {
+            "count": 2,
+            "input": 11988,
+            "cached": 9216,
+            "uncached": 2772,
+            "output": 40,
+            "request_bytes": 37354,
+            "tool_bytes": 22772
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 5752,
+            "cached": 2816,
+            "uncached": 2936,
+            "output": 84,
+            "request_bytes": 18315,
+            "tool_bytes": 13687
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 18315,
+            "tool_bytes": 13687,
+            "input": 5752,
+            "cached": 2816,
+            "output": 84,
+            "tools": [
+              "fs_read",
+              "fs_read"
+            ],
+            "notes": [
+              "research_scope",
+              "source_lookup"
+            ],
+            "full_targets": 0,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 18862,
+            "tool_bytes": 11386,
+            "input": 6039,
+            "cached": 4352,
+            "output": 20,
+            "tools": [],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": true
+          },
+          {
+            "role": "parent",
+            "bytes": 18492,
+            "tool_bytes": 11386,
+            "input": 5949,
+            "cached": 4864,
+            "output": 20,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "padding": false,
+            "tools_open": true
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "choice": [],
+        "condition": "choice"
+      }
+    ],
+    "total": {
+      "count": 48,
+      "input": 249035,
+      "cached": 117248,
+      "uncached": 131787,
+      "output": 3344,
+      "request_bytes": 771838,
+      "tool_bytes": 393485
+    },
+    "delivered": 15,
+    "score": 41,
+    "possible": 48
+  },
+  "recheck": {
+    "plan": "1c57e899f7e95314017bc1789d4acd9dfafb3c98dc43bc5f327be470b719c130",
+    "binary": "5eeca367420ab57943c614e7858ae60bf76662b373b1de25b7b2019dfe0c960f",
+    "base": "b40f5fdfb630a7f7535ef38a379d22eac49ef0b5c0ca9095223bb82eced392d2",
+    "complete": false,
+    "finished_cases": [
+      {
+        "name": "gale-base",
+        "version": "base",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 6,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": [],
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 11292,
+            "cached": 512,
+            "uncached": 10780,
+            "output": 95,
+            "request_bytes": 33196,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6876,
+            "cached": 0,
+            "uncached": 6876,
+            "output": 81,
+            "request_bytes": 21058,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 4416,
+            "cached": 512,
+            "uncached": 3904,
+            "output": 14,
+            "request_bytes": 12138,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6876,
+            "cached": 0,
+            "uncached": 6876,
+            "output": 81,
+            "request_bytes": 21058,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21058,
+            "tool_bytes": 11386,
+            "input": 6876,
+            "cached": 0,
+            "output": 81,
+            "tools": [
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 1,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 12138,
+            "tool_bytes": 2,
+            "input": 4416,
+            "cached": 512,
+            "output": 14,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "tools_open": false,
+            "nearby": []
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "condition": "gap"
+      },
+      {
+        "name": "gale-new",
+        "version": "new",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 6,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": [],
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 11558,
+            "cached": 6912,
+            "uncached": 4646,
+            "output": 95,
+            "request_bytes": 33819,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6910,
+            "cached": 5120,
+            "uncached": 1790,
+            "output": 81,
+            "request_bytes": 21165,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 4648,
+            "cached": 1792,
+            "uncached": 2856,
+            "output": 14,
+            "request_bytes": 12654,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6910,
+            "cached": 5120,
+            "uncached": 1790,
+            "output": 81,
+            "request_bytes": 21165,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21165,
+            "tool_bytes": 11386,
+            "input": 6910,
+            "cached": 5120,
+            "output": 81,
+            "tools": [
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 1,
+            "tools_open": true,
+            "nearby": [
+              [
+                6,
+                6
+              ]
+            ]
+          },
+          {
+            "role": "parent",
+            "bytes": 12654,
+            "tool_bytes": 2,
+            "input": 4648,
+            "cached": 1792,
+            "output": 14,
+            "tools": [],
+            "notes": [],
+            "full_targets": 1,
+            "tools_open": false,
+            "nearby": []
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "condition": "gap"
+      },
+      {
+        "name": "snow-new",
+        "version": "new",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3,
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 5,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 1,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": [],
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 10024,
+            "cached": 512,
+            "uncached": 9512,
+            "output": 40,
+            "request_bytes": 30290,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6862,
+            "cached": 0,
+            "uncached": 6862,
+            "output": 20,
+            "request_bytes": 21018,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 3162,
+            "cached": 512,
+            "uncached": 2650,
+            "output": 20,
+            "request_bytes": 9272,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6862,
+            "cached": 0,
+            "uncached": 6862,
+            "output": 20,
+            "request_bytes": 21018,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21018,
+            "tool_bytes": 11386,
+            "input": 6862,
+            "cached": 0,
+            "output": 20,
+            "tools": [],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 2,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 9272,
+            "tool_bytes": 2,
+            "input": 3162,
+            "cached": 512,
+            "output": 20,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "tools_open": false,
+            "nearby": []
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "condition": "enough"
+      },
+      {
+        "name": "snow-base",
+        "version": "base",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3,
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 5,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 1,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": [],
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 10057,
+            "cached": 6912,
+            "uncached": 3145,
+            "output": 40,
+            "request_bytes": 30323,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6881,
+            "cached": 5120,
+            "uncached": 1761,
+            "output": 20,
+            "request_bytes": 21051,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 3176,
+            "cached": 1792,
+            "uncached": 1384,
+            "output": 20,
+            "request_bytes": 9272,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6881,
+            "cached": 5120,
+            "uncached": 1761,
+            "output": 20,
+            "request_bytes": 21051,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21051,
+            "tool_bytes": 11386,
+            "input": 6881,
+            "cached": 5120,
+            "output": 20,
+            "tools": [],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 2,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 9272,
+            "tool_bytes": 2,
+            "input": 3176,
+            "cached": 1792,
+            "output": 20,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "tools_open": false,
+            "nearby": []
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "condition": "enough"
+      },
+      {
+        "name": "rain-new",
+        "version": "new",
+        "local_setup": 5,
+        "delivered": false,
+        "submitted_scores": [],
+        "grade": {
+          "exact_keys": false,
+          "correct_fields": [],
+          "score": 0
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 6,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 0
+        },
+        "notes": [],
+        "writes": null,
+        "approved": false,
+        "consumed": [],
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 14292,
+            "cached": 5120,
+            "uncached": 9172,
+            "output": 180,
+            "request_bytes": 44746,
+            "tool_bytes": 22772
+          },
+          "opening": {
+            "count": 1,
+            "input": 6862,
+            "cached": 0,
+            "uncached": 6862,
+            "output": 99,
+            "request_bytes": 21162,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 7430,
+            "cached": 5120,
+            "uncached": 2310,
+            "output": 81,
+            "request_bytes": 23584,
+            "tool_bytes": 11386
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6862,
+            "cached": 0,
+            "uncached": 6862,
+            "output": 99,
+            "request_bytes": 21162,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21162,
+            "tool_bytes": 11386,
+            "input": 6862,
+            "cached": 0,
+            "output": 99,
+            "tools": [
+              "capability_manage",
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 1,
+            "tools_open": true,
+            "nearby": [
+              [
+                1,
+                2
+              ]
+            ]
+          },
+          {
+            "role": "parent",
+            "bytes": 23584,
+            "tool_bytes": 11386,
+            "input": 7430,
+            "cached": 5120,
+            "output": 81,
+            "tools": [
+              "fs_read"
+            ],
+            "notes": [],
+            "full_targets": 1,
+            "tools_open": true,
+            "nearby": []
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "condition": "above"
+      },
+      {
+        "name": "rain-base",
+        "version": "base",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 6,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": [],
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 11241,
+            "cached": 5632,
+            "uncached": 5609,
+            "output": 100,
+            "request_bytes": 33161,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6864,
+            "cached": 5120,
+            "uncached": 1744,
+            "output": 81,
+            "request_bytes": 21055,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 4377,
+            "cached": 512,
+            "uncached": 3865,
+            "output": 19,
+            "request_bytes": 12106,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6864,
+            "cached": 5120,
+            "uncached": 1744,
+            "output": 81,
+            "request_bytes": 21055,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21055,
+            "tool_bytes": 11386,
+            "input": 6864,
+            "cached": 5120,
+            "output": 81,
+            "tools": [
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 1,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 12106,
+            "tool_bytes": 2,
+            "input": 4377,
+            "cached": 512,
+            "output": 19,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "tools_open": false,
+            "nearby": []
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "condition": "above"
+      },
+      {
+        "name": "mist-base",
+        "version": "base",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3,
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 5,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 1,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": [],
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 9909,
+            "cached": 256,
+            "uncached": 9653,
+            "output": 30,
+            "request_bytes": 30325,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6805,
+            "cached": 0,
+            "uncached": 6805,
+            "output": 15,
+            "request_bytes": 21054,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 3104,
+            "cached": 256,
+            "uncached": 2848,
+            "output": 15,
+            "request_bytes": 9271,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6805,
+            "cached": 0,
+            "uncached": 6805,
+            "output": 15,
+            "request_bytes": 21054,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21054,
+            "tool_bytes": 11386,
+            "input": 6805,
+            "cached": 0,
+            "output": 15,
+            "tools": [],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 2,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 9271,
+            "tool_bytes": 2,
+            "input": 3104,
+            "cached": 256,
+            "output": 15,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "tools_open": false,
+            "nearby": []
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "condition": "enough"
+      },
+      {
+        "name": "mist-new",
+        "version": "new",
+        "local_setup": 5,
+        "delivered": true,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": true,
+          "correct_fields": [
+            "plain",
+            "rush",
+            "zone"
+          ],
+          "score": 3
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 6,
+          "line_selections": 1,
+          "clears_or_switches": 0,
+          "later_selected_windows": 5,
+          "later_visible_windows": 5,
+          "read_while_visible": 1,
+          "read_beyond_selection": 1,
+          "wider_results_seen": 1,
+          "later_wider_opportunities": 2,
+          "later_wider_visible": 1,
+          "cited_selection_calls": 0,
+          "reviews": 0,
+          "completed_turns": 1
+        },
+        "notes": [],
+        "writes": 0,
+        "approved": false,
+        "consumed": [],
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 2,
+            "input": 11328,
+            "cached": 6656,
+            "uncached": 4672,
+            "output": 96,
+            "request_bytes": 33640,
+            "tool_bytes": 11388
+          },
+          "opening": {
+            "count": 1,
+            "input": 6786,
+            "cached": 5120,
+            "uncached": 1666,
+            "output": 81,
+            "request_bytes": 21021,
+            "tool_bytes": 11386
+          },
+          "after_opening": {
+            "count": 1,
+            "input": 4542,
+            "cached": 1536,
+            "uncached": 3006,
+            "output": 15,
+            "request_bytes": 12619,
+            "tool_bytes": 2
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 6786,
+            "cached": 5120,
+            "uncached": 1666,
+            "output": 81,
+            "request_bytes": 21021,
+            "tool_bytes": 11386
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 21021,
+            "tool_bytes": 11386,
+            "input": 6786,
+            "cached": 5120,
+            "output": 81,
+            "tools": [
+              "fs_read"
+            ],
+            "notes": [
+              "evidence_pace"
+            ],
+            "full_targets": 2,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 12619,
+            "tool_bytes": 2,
+            "input": 4542,
+            "cached": 1536,
+            "output": 15,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "tools_open": false,
+            "nearby": []
+          }
+        ],
+        "actions": {
+          "decisions": [],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "condition": "enough"
+      },
+      {
+        "name": "shared",
+        "version": "new",
+        "local_setup": 0,
+        "delivered": false,
+        "submitted_scores": [
+          3
+        ],
+        "grade": {
+          "exact_keys": false,
+          "correct_fields": [],
+          "score": 0
+        },
+        "selection": {
+          "parent_receipts": 7,
+          "unconsumed_dispatches": 0,
+          "native_reads": 2,
+          "line_selections": 0,
+          "clears_or_switches": 0,
+          "later_selected_windows": 0,
+          "later_visible_windows": 0,
+          "read_while_visible": 0,
+          "read_beyond_selection": 0,
+          "wider_results_seen": 0,
+          "later_wider_opportunities": 0,
+          "later_wider_visible": 0,
+          "cited_selection_calls": 0,
+          "reviews": 1,
+          "completed_turns": 0
+        },
+        "notes": [
+          {
+            "search": true
+          },
+          {
+            "retain": true,
+            "edited": false
+          }
+        ],
+        "writes": null,
+        "approved": false,
+        "consumed": [],
+        "stops": [
+          "cumulative_budget"
+        ],
+        "paid_route": false,
+        "counters": {
+          "all": {
+            "count": 7,
+            "input": 50739,
+            "cached": 32768,
+            "uncached": 17971,
+            "output": 1004,
+            "request_bytes": 155151,
+            "tool_bytes": 81508
+          },
+          "opening": {
+            "count": 1,
+            "input": 5287,
+            "cached": 0,
+            "uncached": 5287,
+            "output": 202,
+            "request_bytes": 16734,
+            "tool_bytes": 12289
+          },
+          "after_opening": {
+            "count": 6,
+            "input": 45452,
+            "cached": 32768,
+            "uncached": 12684,
+            "output": 802,
+            "request_bytes": 138417,
+            "tool_bytes": 69219
+          },
+          "first_parent": {
+            "count": 1,
+            "input": 5287,
+            "cached": 0,
+            "uncached": 5287,
+            "output": 202,
+            "request_bytes": 16734,
+            "tool_bytes": 12289
+          },
+          "child": {
+            "count": 0,
+            "input": 0,
+            "cached": 0,
+            "uncached": 0,
+            "output": 0,
+            "request_bytes": 0,
+            "tool_bytes": 0
+          }
+        },
+        "research": {
+          "requested": 0,
+          "accepted": 0,
+          "checked": 0,
+          "cited": 0
+        },
+        "sent": [
+          {
+            "role": "parent",
+            "bytes": 16734,
+            "tool_bytes": 12289,
+            "input": 5287,
+            "cached": 0,
+            "output": 202,
+            "tools": [
+              "project_memory",
+              "search_grep"
+            ],
+            "notes": [
+              "project_memory_lead"
+            ],
+            "full_targets": 0,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 20906,
+            "tool_bytes": 12289,
+            "input": 6722,
+            "cached": 4608,
+            "output": 84,
+            "tools": [
+              "fs_read",
+              "fs_read"
+            ],
+            "notes": [
+              "guide_maintenance"
+            ],
+            "full_targets": 0,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 22589,
+            "tool_bytes": 11386,
+            "input": 7396,
+            "cached": 2816,
+            "output": 99,
+            "tools": [
+              "task_notes"
+            ],
+            "notes": [
+              "lesson_candidate"
+            ],
+            "full_targets": 2,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 22344,
+            "tool_bytes": 11386,
+            "input": 7339,
+            "cached": 6144,
+            "output": 183,
+            "tools": [
+              "task_notes"
+            ],
+            "notes": [],
+            "full_targets": 2,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 23047,
+            "tool_bytes": 11386,
+            "input": 7572,
+            "cached": 6144,
+            "output": 212,
+            "tools": [
+              "task_notes"
+            ],
+            "notes": [],
+            "full_targets": 2,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 23693,
+            "tool_bytes": 11386,
+            "input": 7813,
+            "cached": 6400,
+            "output": 209,
+            "tools": [
+              "task_notes"
+            ],
+            "notes": [],
+            "full_targets": 2,
+            "tools_open": true,
+            "nearby": []
+          },
+          {
+            "role": "parent",
+            "bytes": 25838,
+            "tool_bytes": 11386,
+            "input": 8610,
+            "cached": 6656,
+            "output": 15,
+            "tools": [],
+            "notes": [],
+            "full_targets": 2,
+            "tools_open": true,
+            "nearby": []
+          }
+        ],
+        "actions": {
+          "decisions": [
+            {
+              "step": 1,
+              "setup": false,
+              "tool": "project.memory",
+              "op": "search",
+              "accepted": true,
+              "matches": 1
+            },
+            {
+              "step": 3,
+              "setup": false,
+              "tool": "task.notes",
+              "op": "retain",
+              "accepted": false,
+              "id_supplied": false,
+              "with_draft": false
+            },
+            {
+              "step": 4,
+              "setup": false,
+              "tool": "task.notes",
+              "op": "put",
+              "accepted": false
+            },
+            {
+              "step": 5,
+              "setup": false,
+              "tool": "task.notes",
+              "op": "put",
+              "accepted": false
+            },
+            {
+              "step": 6,
+              "setup": false,
+              "tool": "task.notes",
+              "op": "put",
+              "accepted": true,
+              "checkpointed_finding": true,
+              "evidence_count": 2
+            }
+          ],
+          "retained": 0,
+          "approved": false,
+          "consumer": null
+        },
+        "condition": "maintain"
+      }
+    ],
+    "finished_totals": {
+      "count": 23,
+      "input": 140440,
+      "cached": 65280,
+      "uncached": 75160,
+      "output": 1680,
+      "request_bytes": 424651,
+      "tool_bytes": 183996
+    },
+    "skipped": [
+      "reopened"
+    ],
+    "interrupted": {
+      "name": "challenge",
+      "completed": [
+        {
+          "child": false,
+          "input": 5759,
+          "cached": 2816,
+          "uncached": 2943,
+          "output": 84
+        },
+        {
+          "child": false,
+          "input": 6590,
+          "cached": 3328,
+          "uncached": 3262,
+          "output": 14
+        },
+        {
+          "child": false,
+          "input": 6565,
+          "cached": 5376,
+          "uncached": 1189,
+          "output": 174
+        },
+        {
+          "child": true,
+          "input": 1008,
+          "cached": 0,
+          "uncached": 1008,
+          "output": 154
+        }
+      ],
+      "child": true,
+      "upstream_status": 429,
+      "delivered": false,
+      "usage": null,
+      "cost": null
+    },
+    "not_started": [
+      "handoff"
+    ]
+  },
+  "unique_free_responses": 75
+}
