@@ -23,7 +23,13 @@ impl ResearchHistory {
         }
         let mut seen = BTreeSet::new();
         for claim in claims {
-            let [file, _, _, _] = claim.as_array_mut()?.as_mut_slice() else {
+            let row = claim.as_array_mut()?;
+            // An explicitly cited single line has identical bounds.
+            // Never shorten an overlong span or infer a missing file.
+            if row.len() == 3 && row[1].is_u64() && row[2].is_string() {
+                row.insert(2, row[1].clone());
+            }
+            let [file, _, _, _] = row.as_mut_slice() else {
                 return None;
             };
             let index = usize::try_from(file.as_u64()?).ok()?.checked_sub(1)?;
@@ -133,10 +139,10 @@ pub(super) fn goal(
         if file_numbers {
             data["file_numbers"] = json!((1..=coverage.allowed_paths.len()).collect::<Vec<_>>());
             data["guidance"] = json!(
-                "Return JSON. Use each file_number once in paths order or use all exact paths. Each claim is [file_number,first,last,finding]. Pick the decisive lines. Use integer bounds with first <= last <= first+2. Include open questions or an empty list. Keep each finding or question within 160 characters. Optional answers cite one-based claim positions."
+                "Return JSON. Use each file_number once. Cite [file_number,line,finding] or [file_number,first,last,finding] for up to 3 consecutive lines. Explain the decisive condition. Include open questions or []. Keep each finding or question within 160 characters. Answers pair a value with integer claim positions from 1."
             );
             data["format"] =
-                json!({"claims":[[1,1,2,"finding"]],"open":[],"answers":{"field":["value",[1]]}});
+                json!({"claims":[[1,1,"finding"]],"open":[],"answers":{"field":["value",[1]]}});
         } else if slots == 1 || coverage.has_reads() {
             data["guidance"] = json!(
                 "Return JSON. Exactly one claim per file with the path and 1-3 adjacent lines you read. One line up to 160 characters per finding or open question. Optional answers use field names from the question and one-based claim numbers. Omit unknowns."
@@ -413,6 +419,20 @@ impl Targets<'_> {
             data["all_excerpts"] = json!(!costs.is_empty() && costs.iter().all(Option::is_some));
             let content = data.to_string();
             if content.len() <= MAX_REVIEW_BYTES {
+                let mut answers = parsed
+                    .as_ref()
+                    .and_then(|report| report.answers.as_ref())
+                    .and_then(|answers| CitedAnswers::bind(answers, &claims));
+                if cited
+                    && no_failed_reads
+                    && open.is_some()
+                    && parsed.as_ref().is_some_and(|r| {
+                        !r.missing_open && r.open.is_empty() && r.claims.len() == claims.len()
+                    })
+                    && let Some(a) = answers.as_mut()
+                {
+                    a.bind_draft(&content);
+                }
                 return Some(ReviewCard {
                     message: named("research_check", content),
                     quoted: goals
@@ -421,10 +441,7 @@ impl Targets<'_> {
                         .filter_map(|(r, c)| c.map(|_| r.clone()))
                         .collect(),
                     includes_claims: claims.iter().any(Option::is_some),
-                    answers: parsed
-                        .as_ref()
-                        .and_then(|report| report.answers.as_ref())
-                        .and_then(|answers| CitedAnswers::bind(answers, &claims)),
+                    answers,
                 });
             }
             if let Some((i, _)) = claims

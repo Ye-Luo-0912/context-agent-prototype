@@ -54,6 +54,12 @@ pub(super) struct ProjectRecall {
     // admitted parent call and never enters the guide's text.
     pub(super) guide_reply: Option<Box<super::task_notes::GuideReply>>,
     staged: Option<Box<learning::Staged>>,
+    // Consultations can still be followed or assessed while this task
+    // withholds its usage. This scratch tail never enters a checkpoint.
+    transient_visits: crate::execution::task_notes::guide_history::History,
+    pub(super) learning_controls: Option<Box<guide::controls::Offer>>,
+    // Address only, through the next ordinary review of the same draft.
+    recalled_lines: Option<Box<pace::RecalledLines>>,
     reviewed_lookup: Option<usize>,
     guide_reads: guide::Visibility,
     // Only the currently followed, already consumed public lookup.

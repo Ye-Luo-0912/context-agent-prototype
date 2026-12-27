@@ -73,7 +73,7 @@ pub(in crate::actor::project_memory) fn offered(spec: &ToolSpec) -> bool {
             .is_some_and(|ops| ops.iter().any(|op| op == "assess_guide"))
 }
 
-fn fresh_token() -> String {
+pub(super) fn fresh_token() -> String {
     ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes()).to_string()[..32].into()
 }
 
@@ -160,6 +160,11 @@ pub(in crate::actor::project_memory) fn listing(
     if !input.tool_schemas.iter().any(offered) {
         return None;
     }
+    checked_list(turn, input)?;
+    reset_options(turn, owner)
+}
+
+pub(super) fn checked_list(turn: &ActiveTurn, input: &ModelInput) -> Option<()> {
     let [
         ..,
         TurnFrameStep::AssistantToolCalls {
@@ -195,6 +200,10 @@ pub(in crate::actor::project_memory) fn listing(
     {
         return None;
     }
+    Some(())
+}
+
+fn reset_options(turn: &ActiveTurn, owner: TaskId) -> Option<(ModelMessage, Vec<(String, Key)>)> {
     let mut rows = Vec::new();
     let mut keys = Vec::new();
     for a in turn.execution.task_notes.guide_preferences.for_owner(owner) {
@@ -271,7 +280,12 @@ impl ActiveTurn {
                     .get(owner, offer.visit.key)
                     .is_none())
             || !matches!(self.turn_frame.steps.get(offer.through..), Some([TurnFrameStep::AssistantToolCalls{calls,..}]) if calls.len()==1)
-            || !notes.guide_history.is_current(&offer.visit)
+            || !(if notes.guide_learning.paused(offer.visit.key) {
+                &self.project_recall.transient_visits
+            } else {
+                &notes.guide_history
+            })
+            .is_current(&offer.visit)
         {
             return Err(unavailable());
         }

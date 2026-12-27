@@ -1065,6 +1065,7 @@ impl AppState {
             | RuntimeEvent::ModelAttempt { .. }
             | RuntimeEvent::TaskNoteRecorded { .. }
             | RuntimeEvent::GuideAssessed { .. }
+            | RuntimeEvent::GuideLearningChanged { .. }
             | RuntimeEvent::ResearchStopped { .. }
             | RuntimeEvent::TaskNoteAttentionChanged { .. } => {}
             RuntimeEvent::RunStarted => self.status = "ready".into(),

@@ -6,7 +6,12 @@ use std::collections::BTreeMap;
 const MAX_FIELDS: usize = 8;
 const MAX_CARD: usize = 896;
 
-pub(crate) struct CitedAnswers(BTreeMap<String, (Value, Vec<usize>)>);
+pub(crate) struct CitedAnswers {
+    values: BTreeMap<String, (Value, Vec<usize>)>,
+    // Only complete, unresolved-question-free handoffs may invite a
+    // comparison to the first parent draft without a provisional answer.
+    pub(crate) draft_basis: Option<ContentDigest>,
+}
 
 fn scalar(v: &Value) -> bool {
     match v {
@@ -58,7 +63,16 @@ impl CitedAnswers {
                 out.insert(key.clone(), entry);
             }
         }
-        (!out.is_empty()).then_some(Self(out))
+        (!out.is_empty()).then_some(Self {
+            values: out,
+            draft_basis: None,
+        })
+    }
+
+    pub(super) fn bind_draft(&mut self, card: &str) {
+        self.draft_basis = serde_json::to_vec(&(&self.values, card))
+            .ok()
+            .map(|bytes| ContentDigest::sha256_bytes(&bytes));
     }
 
     /// Both projections have the same fingerprint only if the exact prior
@@ -69,6 +83,31 @@ impl CitedAnswers {
         review: Option<&str>,
         goal: &ResearchReview,
         read_tool: Option<&str>,
+    ) -> Option<(ModelMessage, ContentDigest)> {
+        self.contrast(parent, review, goal, read_tool, false)
+    }
+
+    pub(crate) fn compare_draft(
+        &self,
+        draft: &str,
+        goal: &ResearchReview,
+        read_tool: Option<&str>,
+        expected: ContentDigest,
+    ) -> Option<ModelMessage> {
+        if self.draft_basis != Some(expected) || draft.len() > 4096 {
+            return None;
+        }
+        let (note, _) = self.contrast(draft, None, goal, read_tool, true)?;
+        Some(note)
+    }
+
+    fn contrast(
+        &self,
+        parent: &str,
+        review: Option<&str>,
+        goal: &ResearchReview,
+        read_tool: Option<&str>,
+        actual_draft: bool,
     ) -> Option<(ModelMessage, ContentDigest)> {
         let prior = parse_arguments_strict(parent).ok()?;
         let fields = prior.as_object()?;
@@ -83,7 +122,7 @@ impl CitedAnswers {
         let mut states = Vec::new();
         let mut focus = std::collections::BTreeSet::new();
         let mut same = 0;
-        for (key, (opinion, rows)) in &self.0 {
+        for (key, (opinion, rows)) in &self.values {
             let Some(old) = fields.get(key).filter(|v| scalar(v)) else {
                 continue;
             };
@@ -111,7 +150,13 @@ impl CitedAnswers {
                 .ok()?
                 .as_slice(),
         );
-        let mut data = if draft.is_some() {
+        let mut data = if actual_draft {
+            json!({
+                "columns":["field","draft","child","targets"], "disagreements":changes,
+                "equal":same,"uncompared":fields.len()-same-changes.len(),
+                "guidance":"Compare the draft with these independent opinions. Check the reasoning against the numbered research_check targets. Keep, revise or qualify your answer based on source evidence."
+            })
+        } else if draft.is_some() {
             json!({
                 "columns":["field","draft_choice","targets"], "disagreements":states,
                 "guidance":"Review the disputed fields against these one-based research_check targets. A change toward either model does not verify the result."
@@ -138,7 +183,9 @@ impl CitedAnswers {
         (content.len() <= MAX_CARD).then(|| {
             (
                 named(
-                    if draft.is_some() {
+                    if actual_draft {
+                        "research_draft_check"
+                    } else if draft.is_some() {
                         "research_reconsider"
                     } else {
                         "research_differences"
@@ -172,6 +219,28 @@ mod tests {
             ],
             hypothesis: None,
         }
+    }
+
+    #[test]
+    fn draft_check_requires_the_exact_complete_packet_and_an_actual_disagreement() {
+        let mut a = CitedAnswers::bind(&json!({"count":[5,[1]]}), &[Some("a"), Some("b")]).unwrap();
+        let draft = r#"{"count":4}"#;
+        let other = ContentDigest::sha256_bytes(b"other");
+        assert!(a.compare_draft(draft, &goal(), None, other).is_none());
+        a.bind_draft("full packet");
+        let stamp = a.draft_basis.unwrap();
+        let note = a.compare_draft(draft, &goal(), None, stamp).unwrap();
+        assert_eq!(note.name.as_deref(), Some("research_draft_check"));
+        for s in [
+            r#"{"count":5}"#,
+            r#"{"else":4}"#,
+            r#"{"count":null}"#,
+            r#"{"count":4,"count":6}"#,
+        ] {
+            assert!(a.compare_draft(s, &goal(), None, stamp).is_none());
+        }
+        a.bind_draft("a different packet");
+        assert!(a.compare_draft(draft, &goal(), None, stamp).is_none());
     }
 
     #[test]

@@ -117,9 +117,24 @@ pub enum GuideVerdict {
     Reset,
 }
 
+/// Controls the contribution of this task to navigation statistics.
+/// Forget drops active samples, never a note, publication or audit record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideLearningAction {
+    Local,
+    Pause,
+    Resume,
+    Forget,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TaskNoteRequest {
+    ManageLearning {
+        candidate: String,
+        action: GuideLearningAction,
+    },
     AssessGuide {
         candidate: String,
         verdict: GuideVerdict,
@@ -153,7 +168,7 @@ pub enum TaskNoteRequest {
         /// never part of the stored note or a completion disposition.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reply: Option<String>,
-        /// Optional range edits on a freshly rebuilt navigation candidate.
+        /// Optional edits on a freshly rebuilt or explicitly widenable guide.
         /// This cannot select new sources or replace a receipt or rule.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         plan: Option<Box<TaskNotePlan>>,
@@ -198,6 +213,7 @@ struct TaskNoteArguments {
     op: String,
     reply: Option<String>,
     verdict: Option<GuideVerdict>,
+    action: Option<GuideLearningAction>,
     plan: Option<Box<TaskNotePlan>>,
     candidate: Option<String>,
     id: Option<String>,
@@ -219,14 +235,21 @@ impl TaskNoteArguments {
                 "reply is only available on retain".into(),
             ));
         }
-        if self.verdict.is_some() || self.op == "assess_guide" {
+        if self.verdict.is_some()
+            || self.action.is_some()
+            || matches!(self.op.as_str(), "assess_guide" | "manage_learning")
+        {
             let invalid = || {
                 AgentError::InvalidRequest(
-                    "assess_guide takes only the current candidate and verdict".into(),
+                    if self.op == "manage_learning" {
+                        "manage_learning takes only the current candidate and action"
+                    } else {
+                        "assess_guide takes only the current candidate and verdict"
+                    }
+                    .into(),
                 )
             };
-            if self.op != "assess_guide"
-                || self.plan.is_some()
+            if self.plan.is_some()
                 || self.id.is_some()
                 || self.expected_revision.is_some()
                 || self.attention.is_some()
@@ -240,10 +263,16 @@ impl TaskNoteArguments {
             {
                 return Err(invalid());
             }
-            return Ok(TaskNoteRequest::AssessGuide {
-                candidate: self.candidate.ok_or_else(invalid)?,
-                verdict: self.verdict.ok_or_else(invalid)?,
-            });
+            let candidate = self.candidate.ok_or_else(invalid)?;
+            return match (self.op.as_str(), self.verdict, self.action) {
+                ("assess_guide", Some(verdict), None) => {
+                    Ok(TaskNoteRequest::AssessGuide { candidate, verdict })
+                }
+                ("manage_learning", None, Some(action)) => {
+                    Ok(TaskNoteRequest::ManageLearning { candidate, action })
+                }
+                _ => Err(invalid()),
+            };
         }
         if self.op == "plan" || self.plan.is_some() && self.op != "retain" {
             let invalid = || {
@@ -279,7 +308,8 @@ impl TaskNoteArguments {
         if self.op == "retain" {
             let invalid = || {
                 AgentError::InvalidRequest(
-                    "retain needs a new id and candidate. Only renewed guides accept an edited guide plan.".into(),
+                    "retain needs a new id and candidate. Only an editable guide accepts a plan."
+                        .into(),
                 )
             };
             if self.kind.is_some()
@@ -441,6 +471,11 @@ impl TaskNoteRequest {
 
     pub fn validate(&self) -> Result<(), String> {
         match self {
+            Self::ManageLearning { candidate, .. } => {
+                if candidate.len() != 32 || !candidate.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err("manage_learning requires the exact offered candidate".into());
+                }
+            }
             Self::AssessGuide { candidate, .. } => {
                 if candidate.len() != 32 || !candidate.bytes().all(|b| b.is_ascii_hexdigit()) {
                     return Err("assess_guide requires the exact offered candidate".into());
@@ -693,6 +728,33 @@ pub struct TaskNoteView {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn learning_actions_have_an_exclusive_shape_and_allow_nullable_adapters() {
+        let decode = TaskNoteRequest::from_tool_arguments;
+        let mut args = json!({"op":"manage_learning","action":"pause","candidate":"b".repeat(32)});
+        for action in ["local", "pause", "forget", "resume"] {
+            args["action"] = json!(action);
+            assert_eq!(serde_json::to_value(decode(&args).unwrap()).unwrap(), args);
+        }
+        for (key, value) in [
+            ("op", json!("list")),
+            ("action", json!("publish")),
+            ("candidate", json!("bad")),
+            ("attention", json!("auto")),
+            ("verdict", json!("retire")),
+            ("text", json!("note")),
+            ("id", json!("id")),
+            ("reply", json!("answer")),
+        ] {
+            let mut invalid = args.clone();
+            invalid[key] = value;
+            assert!(decode(&invalid).is_err());
+        }
+        args["reply"] = serde_json::Value::Null;
+        assert!(decode(&args).is_ok());
+        assert!(decode(&json!({"op":"list","action":null})).is_ok());
+    }
 
     #[test]
     fn a_guide_reply_is_opt_in_bounded_and_retain_only() {

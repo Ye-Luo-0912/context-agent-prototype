@@ -7,6 +7,7 @@ use agent_contracts::{
     visible_body_windows_cover,
 };
 use serde_json::json;
+pub(in crate::actor) mod controls;
 pub(super) mod discovery;
 pub(in crate::actor) mod management;
 pub(in crate::actor) mod renew;
@@ -14,6 +15,7 @@ pub(super) mod usage;
 mod visibility;
 pub(super) use agent_contracts::quoted_guide_symbol as subject;
 pub(super) use visibility::Visibility;
+pub(super) use visibility::quoted_names;
 pub(super) use visibility::selected_pages;
 
 fn query(call: &ToolCall, output: &ToolOutput) -> Option<ProjectMemoryQuery> {

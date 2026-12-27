@@ -70,9 +70,14 @@ async def narrow(binary, root, baseline):
             check(event["basis"] == "provider" and i == (2 if early else 5), "wrong timing")
             if label in ("quoted", "two", "two-fields"):
                 end = 6 if label == "two-fields" else 5
+                quoted = "\n".join(t.FILES[t.PATHS[0]].splitlines()[4:end])
                 check(event["nearby"] == [dict(path=t.PATHS[0], start_line=5, end_line=end)]
-                      and event["tool"] in p.names(lab.packets[i]) and "47" not in json.dumps(event),
-                      "missing or disclosed field")
+                      and event["tool"] in p.names(lab.packets[i])
+                      and event.get("untrusted_source_lines") == [[t.PATHS[0], 5, end, quoted]]
+                      and "47" not in json.dumps({k: v for k, v in event.items() if k != "untrusted_source_lines"}),
+                      "missing or unbound excerpt")
+                check(not any(w["path"] == t.PATHS[0] and w.get("end_line", 0) >= 5 for w in receipts[i]),
+                      "a quotation became a new read")
             else:
                 check("nearby" not in event, "invented nearby position")
             items = event["narrowed"]

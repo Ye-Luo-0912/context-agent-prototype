@@ -1994,6 +1994,9 @@ impl RuntimeActor {
             }
             if self.services.deliberate_guides() {
                 ops.push(serde_json::json!("assess_guide"));
+                if self.checkpoint_store().is_some() {
+                    ops.push(serde_json::json!("manage_learning"));
+                }
             }
             if self.services.decision_notes() {
                 ops.push(serde_json::json!("decision"));
@@ -2034,8 +2037,23 @@ impl RuntimeActor {
                 });
             }
             if self.services.deliberate_guides() {
+                if self.checkpoint_store().is_some() {
+                    properties["action"] = serde_json::json!({
+                        "type":"string","enum":["local","pause","resume","forget"],
+                        "description":"manage_learning alone after list. Use a guide_learning candidate."
+                    });
+                    properties["id"]["description"] = serde_json::json!(
+                        "Stable note ID. List by ID to recheck sources or omit for summaries."
+                    );
+                    properties["expected_revision"]["description"] = serde_json::json!(
+                        "0 for creation, current revision for replacement. On list, selects an exact revision by ID."
+                    );
+                    properties["applies_when"]["description"] = serde_json::json!(
+                        "decision only. Give id, expected_revision, text, applies_when, rejected and evidence_paths from visible whole files. Single lines, 400 characters total with labels."
+                    );
+                }
                 properties["candidate"]["description"] = serde_json::json!(
-                    "Call alone. retain requires BOTH id and candidate from lesson_candidate.retain. Only assess an existing guide with its assessment token."
+                    "Call alone. Copy id and candidate from lesson_candidate.retain. For assessment use its own token."
                 );
                 if self.guide_reply_surface() {
                     properties["reply"] = serde_json::json!({
@@ -3916,6 +3934,7 @@ impl RuntimeActor {
         let mut checked_review = false;
         let mut offered_lesson = false;
         let mut learning = None;
+        let mut controls = None;
         if self.services.learning() && materialized.required_misses.is_empty() {
             if let Some(card) = research_review {
                 let priced = final_inputs.price_state_note(
@@ -4037,6 +4056,17 @@ impl RuntimeActor {
                     }
                 }
                 learning = Some(advice);
+            }
+            if let Some((message, offer)) = self.guide_controls(&final_inputs.actual.input) {
+                let priced = final_inputs.price_state_note(
+                    message,
+                    extra_note_limit,
+                    wire.as_ref(),
+                    |input| self.closeout_body_bytes(input),
+                );
+                if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                    controls = Some(offer);
+                }
             }
             // Expose cost only in spare space after the actual handoff,
             // evidence and conflict check. Recompute on every parent pack.
@@ -4244,6 +4274,7 @@ impl RuntimeActor {
                     && hint;
         }
         let mut mapped_reads = false;
+        let mut recalled_lines = Vec::new();
         let mut opened_fields = None;
         let mut continued_focus = false;
         if (self.services.batch_gaps || self.services.answer_review)
@@ -4406,17 +4437,52 @@ impl RuntimeActor {
         }
         if materialized.required_misses.is_empty()
             && !self.round_verification().is_some_and(|p| p.due)
-            && let Some(message) = self.evidence_pace(
-                &final_inputs.actual.input,
-                &final_inputs.actual.body_cache_stats.file_body_windows,
-                admitted_quotes.as_deref(),
-            )
+            && let Some(advice) = self
+                .evidence_pace(
+                    &final_inputs.actual.input,
+                    &final_inputs.actual.body_cache_stats.file_body_windows,
+                    admitted_quotes.as_deref(),
+                )
+                .or_else(|| {
+                    if mapped_reads
+                        || continued_focus
+                        || admitted_quotes.is_some()
+                        || review_included
+                    {
+                        return None;
+                    }
+                    self.reviewed_lines(
+                        &final_inputs.actual.input,
+                        &final_inputs.actual.body_cache_stats.file_body_windows,
+                    )
+                })
         {
-            let priced =
-                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
-                    self.closeout_body_bytes(input)
-                });
-            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            let first = advice.note.name.as_deref() == Some("evidence_pace");
+            let priced = final_inputs.price_state_note(
+                advice.note,
+                extra_note_limit,
+                wire.as_ref(),
+                |input| self.closeout_body_bytes(input),
+            );
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                reply_sources.bind_excerpt_revisions(
+                    advice
+                        .sources
+                        .iter()
+                        .filter_map(|w| Some((w.path.clone(), w.revision.clone()?))),
+                );
+                if first {
+                    recalled_lines = advice.sources;
+                }
+            } else if let Some(fallback) = advice.fallback {
+                let cheaper = final_inputs.price_state_note(
+                    fallback,
+                    extra_note_limit,
+                    wire.as_ref(),
+                    |input| self.closeout_body_bytes(input),
+                );
+                final_inputs.append_priced_state_note(cheaper, extra_note_limit, wire.as_mut());
+            }
         }
         // Price optional reflection only after the actual checked handoff
         // and any actionable coverage gaps. No extra decision is scheduled.
@@ -4983,6 +5049,8 @@ impl RuntimeActor {
                 continued_focus,
             );
         }
+        turn.stage_controls(&input, operation_id, controls);
+        turn.stage_recall(operation_id, recalled_lines);
         turn.project_recall.maintenance_offered |= memory_included;
         if self.services.deliberate_guides()
             && let Some(owner) = self.state.task_id
@@ -4994,7 +5062,14 @@ impl RuntimeActor {
                 research_included,
                 admitted_quotes.as_deref(),
                 research_status_shown,
-                compared,
+                compared
+                    .map(super::research::ComparisonBasis::Provisional)
+                    .or_else(|| {
+                        cited_answers
+                            .as_ref()?
+                            .draft_basis
+                            .map(super::research::ComparisonBasis::Complete)
+                    }),
             );
         }
         if self.services.transfer()

@@ -73,13 +73,14 @@ struct TaskNoteCheckpoint {
 pub(super) enum NoteChange {
     Note(Box<ContentChange>),
     Guide(Box<management::Change>),
+    Learning(Box<crate::execution::task_notes::guide_learning::Change>),
 }
 
 impl NoteChange {
     fn changed(&self) -> bool {
         match self {
             Self::Note(c) => c.note_changed || c.attention_changed,
-            Self::Guide(_) => true,
+            Self::Guide(_) | Self::Learning(_) => true,
         }
     }
 }
@@ -282,6 +283,7 @@ impl RuntimeActor {
         match request {
             TaskNoteRequest::Plan { .. }
             | TaskNoteRequest::AssessGuide { .. }
+            | TaskNoteRequest::ManageLearning { .. }
             | TaskNoteRequest::Retain { .. }
             | TaskNoteRequest::Decision { .. }
             | TaskNoteRequest::Attention { .. }
@@ -423,7 +425,9 @@ impl RuntimeActor {
             | TaskNoteRequest::Retain { attention, .. }
             | TaskNoteRequest::Decision { attention, .. }
             | TaskNoteRequest::Put { attention, .. } => *attention,
-            TaskNoteRequest::List { .. } | TaskNoteRequest::AssessGuide { .. } => None,
+            TaskNoteRequest::List { .. }
+            | TaskNoteRequest::AssessGuide { .. }
+            | TaskNoteRequest::ManageLearning { .. } => None,
         };
         // Check both directions. A dispatcher cannot turn an attention-only
         // operation into a content write by dropping the optional field.
@@ -462,6 +466,21 @@ impl RuntimeActor {
                     "note change does not match its admitted operation and surface".into(),
                 ));
             }
+        }
+        if let TaskNoteRequest::ManageLearning { candidate, action } = &request {
+            if !self.services.deliberate_guides()
+                || self.checkpoint_store().is_none()
+                || identity.generation != self.state.generation
+            {
+                return Err(AgentError::InvalidRequest(
+                    "learning control was not offered".into(),
+                ));
+            }
+            let owner = identity
+                .task_id
+                .ok_or_else(|| AgentError::InvalidRequest("missing task".into()))?;
+            let change = turn.prepare_learning_control(owner, candidate, *action)?;
+            return Ok(NoteChange::Learning(Box::new(change)));
         }
         if let TaskNoteRequest::AssessGuide { candidate, verdict } = &request {
             if !self.services.deliberate_guides() || identity.generation != self.state.generation {
@@ -653,6 +672,7 @@ impl RuntimeActor {
         tokio::spawn(async move {
             let verify = async {
                 let change = match &change {
+                    NoteChange::Learning(_) => return Ok(()),
                     NoteChange::Guide(choice)
                         if choice.assessment.verdict == agent_contracts::GuideVerdict::Reset =>
                     {
@@ -750,6 +770,19 @@ impl RuntimeActor {
         match *result {
             Ok(change) => {
                 match &change {
+                    NoteChange::Learning(change) => {
+                        let turn = self.state.turn.as_mut().expect("current note turn");
+                        change.install(&mut turn.execution.task_notes);
+                        change.install(
+                            &mut self
+                                .state
+                                .tasks
+                                .get_mut(change.sample.owner)
+                                .expect("current note task")
+                                .resume
+                                .task_notes,
+                        );
+                    }
                     NoteChange::Guide(choice) => {
                         let owner = choice.assessment.visit.owner;
                         let turn = self.state.turn.as_mut().expect("current note turn");
@@ -1007,6 +1040,20 @@ async fn persist_task_note(
         )?;
     }
     let change = match change {
+        NoteChange::Learning(change) => {
+            let sample = change.sample;
+            return core
+                .emit_event_durable(RuntimeEvent::GuideLearningChanged {
+                    task_id: sample.owner,
+                    memory_id: sample.key.memory_id,
+                    revision: sample.key.revision,
+                    binding: sample.key.binding,
+                    action: change.action,
+                    visits: sample.visits,
+                    replies: sample.replies(),
+                })
+                .await;
+        }
         NoteChange::Guide(choice) => {
             let a = &choice.assessment;
             return core
@@ -1049,6 +1096,20 @@ fn format_change_response(
 ) {
     let persistence = if durable { "checkpoint" } else { "memory_only" };
     let change = match change {
+        NoteChange::Learning(change) => {
+            let sample = change.sample;
+            output.summary = "Updated this task's guide learning".into();
+            output.metadata = serde_json::json!({
+                "action":change.action, "memory_id":sample.key.memory_id, "revision":sample.key.revision,
+                "storage_scope":"task_local","persistence":persistence,"checkpoint_sequence":checkpoint_sequence,
+                "paused":matches!(change.action,agent_contracts::GuideLearningAction::Pause|agent_contracts::GuideLearningAction::Forget),
+                "session_eligible":change.action == agent_contracts::GuideLearningAction::Resume,
+                "previous_visits":sample.visits, "previous_replies":sample.replies(),
+                "publication_changed":false, "notes_changed":false,"audit_history_preserved":true,
+            });
+            output.model_content = output.metadata.to_string();
+            return;
+        }
         NoteChange::Guide(choice) => {
             let a = &choice.assessment;
             output.summary = "Guide preference recorded for this task".into();

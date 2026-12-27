@@ -32,6 +32,7 @@ pub(in crate::actor) struct Candidate {
     pub(super) consulted: Vec<Key>,
     replacement: Option<Box<super::guide::renew::Renewal>>,
     corrected: bool,
+    allow_wider_plan: bool,
     token: String,
     revision: u64,
     source: &'static str,
@@ -45,6 +46,7 @@ impl Candidate {
             consulted: Vec::new(),
             replacement: None,
             corrected: false,
+            allow_wider_plan: false,
             token: ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes())
                 .to_string()[..32]
                 .into(),
@@ -114,6 +116,11 @@ impl Candidate {
                         _ => "Check the originals, especially imports. Skip or use retain alone now with a new id. To change lines include a plan with the same paths in order. Task only. Sharing needs separate approval."
                     }
                 });
+                if self.allow_wider_plan && with_reply {
+                    body["optional"] = json!(
+                        "Check these locations against the current originals. Skip or copy retain for a local guide. To widen, add plan with the same paths in order and keep all proposed lines. Add reply for review. Sharing needs approval."
+                    );
+                }
                 if self.corrected {
                     body["correction"] = json!(
                         "Nothing was saved. Copy the new retain object including op, id and candidate. Omit kind. Call alone or skip. Assessment rates an existing guide."
@@ -364,6 +371,8 @@ impl ActiveTurn {
     }
 
     pub(in crate::actor) fn consume_learning(&mut self, op: OperationId) {
+        self.consume_controls(op);
+        self.consume_recall(op);
         self.research
             .consume_excerpts(op, self.execution.directive_revision);
         self.consume_guide_reads(op);
@@ -431,7 +440,9 @@ impl ActiveTurn {
         }
         let mut request = offer.request(id.clone(), *attention)?;
         if let Some(edited) = edited {
-            offer.replacement.as_ref()?;
+            if offer.replacement.is_none() && !offer.allow_wider_plan {
+                return None;
+            }
             if !self
                 .tool_surface
                 .as_ref()?
@@ -444,8 +455,16 @@ impl ActiveTurn {
             let TaskNoteRequest::Plan { text, plan, .. } = &mut request else {
                 return None;
             };
-            if !matches!(edited.as_ref(), TaskNotePlan::Guide { .. })
-                || !matches!(plan.as_ref(), TaskNotePlan::Guide { .. })
+            let (TaskNotePlan::Guide { ranges: before }, TaskNotePlan::Guide { ranges: after }) =
+                (plan.as_ref(), edited.as_ref())
+            else {
+                return None;
+            };
+            if offer.allow_wider_plan
+                && (before.len() != after.len()
+                    || !before.iter().zip(after).all(|(a, b)| {
+                        a.path == b.path && b.start_line <= a.start_line && b.end_line >= a.end_line
+                    }))
             {
                 return None;
             }
@@ -888,7 +907,7 @@ impl RuntimeActor {
                 .any(super::super::task_notes::offers_guide_reply))
         .then(|| turn.misdirected_renewal(input))
         .flatten();
-        if self.services.deliberate_guides()
+        let can_revise = self.services.deliberate_guides()
             && allow_candidate
             && (!recall.lesson_seen || correction.is_some())
             && values.is_none()
@@ -900,8 +919,8 @@ impl RuntimeActor {
             && input
                 .tool_schemas
                 .iter()
-                .any(super::super::task_notes::inquiry::offered)
-        {
+                .any(super::super::task_notes::inquiry::offered);
+        if can_revise {
             if let Some((prior, at)) = correction {
                 let renewal = prior.replacement.as_ref()?;
                 // Recheck the original read group, the packed pages, current
@@ -943,6 +962,8 @@ impl RuntimeActor {
                 && let Some(mut candidate) = Candidate::new(turn, source, kind)
             {
                 candidate.consulted = keys;
+                candidate.allow_wider_plan =
+                    source == "adjacent_guides" && self.guide_reply_available();
                 advice.candidate = Some(candidate);
             }
         }
@@ -951,6 +972,20 @@ impl RuntimeActor {
                 Some(calculation::Lookup::Rule(recalled)) => Some(recalled),
                 Some(calculation::Lookup::Guide(guide)) => {
                     if self.services.adaptive_guides() {
+                        if can_revise
+                            && advice.candidate.is_none()
+                            && !recall.lesson_seen
+                            && self.guide_reply_available()
+                            && self.can_follow_lookup()
+                            && let Some(plan) =
+                                guide.observed_extension(turn, owner, input, visible)
+                            && let Some(mut proposal) =
+                                Candidate::new(turn, "observed_extension", plan)
+                        {
+                            proposal.consulted = vec![guide.key];
+                            proposal.allow_wider_plan = true;
+                            advice.candidate = Some(proposal);
+                        }
                         let mut response = self.guide_advice(owner, turn, guide, input, visible)?;
                         response.candidate = advice.candidate.take();
                         return Some(response);

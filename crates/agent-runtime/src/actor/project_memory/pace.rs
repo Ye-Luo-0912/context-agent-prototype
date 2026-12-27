@@ -5,7 +5,9 @@ use agent_contracts::{CumulativeBudgetState, FileBodyWindow, ToolRisk};
 use serde_json::json;
 
 mod after_search;
+mod coverage;
 mod sources;
+pub(super) use coverage::RecalledLines;
 
 struct Room {
     actions: usize,
@@ -84,7 +86,7 @@ impl RuntimeActor {
         input: &ModelInput,
         visible: &[FileBodyWindow],
         admitted_quotes: Option<&[agent_contracts::GuideRange]>,
-    ) -> Option<ModelMessage> {
+    ) -> Option<coverage::Advice> {
         if input.tool_schemas.is_empty() {
             return None;
         }
@@ -163,7 +165,7 @@ impl RuntimeActor {
             }
             let mut msg = ModelMessage::user(body);
             msg.name = Some("evidence_pace".into());
-            return Some(msg);
+            return Some(coverage::Advice::plain(msg));
         }
         let options = sources::choices(turn, input, visible, self.named_directory());
         let remaining = if options.is_none() {
@@ -196,9 +198,31 @@ impl RuntimeActor {
         } else {
             Vec::new()
         };
-        let batch = (room.actions <= 3 && options.is_none() && gaps.is_empty() && has_evidence)
-            .then(|| sources::recent_batch(turn, input, visible))
-            .flatten();
+        let checked_batch =
+            (options.is_none() && remaining.is_none() && gaps.is_empty() && has_evidence)
+                .then(|| sources::recent_batch(turn, input, visible))
+                .flatten();
+        let terms = checked_batch
+            .filter(|_| admitted_quotes.is_none())
+            .and_then(|batch| coverage::terms(turn, batch));
+        // With spare decisions, speak only on the very first complete
+        // source batch and only for an explicit field question.
+        let first_named = terms.is_some()
+            && turn
+                .turn_frame
+                .steps
+                .get(turn.project_recall.lesson_start..)
+                .is_some_and(|steps| {
+                    steps
+                        .iter()
+                        .filter(|s| {
+                            matches!(s,TurnFrameStep::AssistantToolCalls{calls,..}
+                if calls.iter().any(|c|c.name=="fs.read"))
+                        })
+                        .count()
+                        == 1
+                });
+        let batch = checked_batch.filter(|_| room.actions <= 3 || first_named);
         let repeat = has_evidence
             && options.is_none()
             && gaps.is_empty()
@@ -237,6 +261,7 @@ impl RuntimeActor {
                 "Read known gaps directly. Seek an independent challenge only if an unresolved assumption could change the answer."
             }else{"Read relevant files together. Skip further work when the evidence is sufficient."}
         });
+        let mut quotes = None;
         if !gaps.is_empty() {
             data["tool"] = json!(transport.model_tool_name("fs.read"));
             data["uncovered_targets"] = json!(gaps);
@@ -299,6 +324,9 @@ impl RuntimeActor {
                     "A nearby omitted line mentions a quoted name absent from this excerpt. If a requested field is missing, use {tool} with the relevant nearby arguments now. Verify their meaning. Answer directly if supported."
                 ));
                 if option.to_string().len() <= 768 {
+                    if self.services.resource_version_oracle().is_some() {
+                        quotes = coverage::excerpts(turn, &pages.nearby, visible);
+                    }
                     focused = option;
                 }
             }
@@ -330,7 +358,22 @@ impl RuntimeActor {
         }
         let mut note = ModelMessage::user(content);
         note.name = Some("evidence_pace".into());
-        Some(note)
+        let base = coverage::Advice::plain(note);
+        if let Some((lines, windows)) = quotes {
+            data["untrusted_source_lines"] = json!(lines);
+            data["guidance"] = json!(
+                "These omitted lines were in your earlier whole read. Check their meaning with the visible files. Answer if supported. Only investigate a specific remaining gap."
+            );
+            return Some(base.augment(data, windows));
+        }
+        if let Some(terms) = terms.filter(|_| batch.is_some()) {
+            data["quoted_names"] = terms;
+            data["guidance"] = json!(
+                "Literal mentions by read number (from 1). Derived answers may have no name match. Check every requested field. Answer if supported or read only decisive gaps."
+            );
+            return Some(base.augment(data, Vec::new()));
+        }
+        Some(base)
     }
 }
 

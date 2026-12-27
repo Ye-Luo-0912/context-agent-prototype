@@ -187,8 +187,8 @@ def lookup(req):
     return [(lead["lookup_tool"], lead["lookup"])]
 
 
-async def history(exe, helper, directory, project, q, channel):
-    """Three committed synthetic guide users, only the third saw a proposal."""
+async def history(exe, helper, directory, project, q, channel, *, keep_second=False):
+    """Prepare two or three synthetic guide users. Only the third saw a proposal."""
     a, b = q.paths
     published = await study.session.run(
         exe, directory / "seed", project, "author",
@@ -215,6 +215,8 @@ async def history(exe, helper, directory, project, q, channel):
               and saved.get("extension") == dict(index=0, before=0, after=1, prompted=i == 2)
               and saved.get("suggestion", {}).get("choice") == ("suggested" if i == 2 else None),
               "invalid training history")
+        if keep_second and i == 1:
+            return row["task"]
         owner = await focus(helper, dest / "profile.json", project, row["task"], {},
                             channel[-1].token, task_count=i + 1)
     return owner

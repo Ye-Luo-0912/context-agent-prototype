@@ -17,6 +17,7 @@ import shutil
 import decision_adoption_trial as study
 import adaptive_decision_cases as adaptive
 import feedback_decision_cases as feedback
+import stewardship_cases as stewardship
 from continuation_behavior_trial import check, digest, fingerprint, write_json
 from decision_adoption_cases import grade
 from decision_evidence_loopback import events
@@ -160,7 +161,8 @@ def stage(req, body, q, spec):
 async def measure(exe, folder, project, q, spec, channel, live, used, focus_owner=None):
     recorded, forwarded = [], []
     initial = len(channel[-1].attempts)
-    check(initial == (feedback.HISTORY_REQUESTS if focus_owner else 0), "unexpected local setup usage")
+    check(initial == (spec.get("history", feedback.HISTORY_REQUESTS) if focus_owner else 0),
+          "unexpected local setup usage")
     setup = spec["setup"]
     limit = spec["max_forwards"]
     seed = study.project_digest(spec["project"])
@@ -176,6 +178,8 @@ async def measure(exe, folder, project, q, spec, channel, live, used, focus_owne
             adaptive.observe(req, q, spec, observed)
         if spec.get("feedback"):
             feedback.observe(req, observed)
+        if spec.get("stewardship"):
+            stewardship.observe(req, spec, observed)
         observed["setup"] = n <= len(setup)
         recorded.append(observed)
         if observed["setup"]:
@@ -190,6 +194,8 @@ async def measure(exe, folder, project, q, spec, channel, live, used, focus_owne
                 adaptive.ready(req, q, spec, recorded)
             if pos == 1 and spec.get("feedback"):
                 feedback.ready(spec, q, observed)
+            if pos == 1 and spec.get("stewardship"):
+                stewardship.ready(spec, q, observed)
             if pos == 1 and spec["kind"] == "preset":
                 check(observed["child"], "preset did not start a child")
             if pos == 1 and spec["kind"] == "maintain" and setup:
@@ -204,7 +210,9 @@ async def measure(exe, folder, project, q, spec, channel, live, used, focus_owne
                 if gate is None:
                     gate = study.Provider(folder, dict(spec, name="outcome-" + spec["name"]))
                 return gate.send(body)
-            if spec.get("feedback"):
+            if spec.get("stewardship"):
+                action = stewardship.local(q, spec, req, pos, rehearse)
+            elif spec.get("feedback"):
                 action = feedback.local(q, spec, req, pos, rehearse)
             elif spec.get("adaptive"):
                 action = adaptive.local(q, spec, req, pos, rehearse)
@@ -259,7 +267,8 @@ async def measure(exe, folder, project, q, spec, channel, live, used, focus_owne
 
 async def conduct(args, out, live, log, used):
     approved = {}
-    matrix = (feedback.cases(args.recheck_choices) if args.feedback_helper or args.recheck_choices else
+    matrix = (stewardship.cases() if args.stewardship else
+              feedback.cases(args.recheck_choices) if args.feedback_helper or args.recheck_choices else
               adaptive.correction_cases() if args.check_correction else
               adaptive.followup() if args.check_handoff else adaptive.cases() if args.adaptive
               else candidate_cases() if args.candidate_start else cases())
@@ -291,17 +300,24 @@ async def conduct(args, out, live, log, used):
                 editor = channel("editor", 8)
                 owner = await study.seed(exe, directory, project, replace(q, old_target=True), editor)
             budget = spec["max_forwards"] + len(spec["setup"])
-            reader = channel(name, budget + (feedback.HISTORY_REQUESTS if with_history else 0))
+            reader = channel(name, budget + spec.get("history", feedback.HISTORY_REQUESTS if with_history else 0))
             focus_owner = None
-            if with_history:
-                focus_owner = await feedback.history(exe, args.feedback_helper, directory, project, q, reader)
+            if with_history or spec.get("history"):
+                focus_owner = await feedback.history(exe, args.feedback_helper or args.stewardship,
+                                                     directory, project, q, reader, keep_second=kind == "manage")
             folder = directory / name
             result, row = await measure(exe, folder, project, q, spec, reader, live, used, focus_owner)
             if focus_owner and result:
                 check(result["task"] == focus_owner, "wrong history consumer")
-                delivered = checkpoint_rows(directory, focus_owner)
-                row["routes"] = [r["route"] for r in delivered]
-                row["choice"] = [r["suggestion"]["choice"] for r in delivered if "suggestion" in r]
+                if kind != "manage":
+                    delivered = checkpoint_rows(directory, focus_owner)
+                    row["routes"] = [r["route"] for r in delivered]
+                    row["choice"] = [r["suggestion"]["choice"] for r in delivered if "suggestion" in r]
+            if kind == "manage":
+                row["control"] = stewardship.control_receipt(folder, spec["action"])
+                if result and row["control"]["applied"] and len(row["requests"]) + 3 <= budget:
+                    row["follow"] = await stewardship.follow(exe, args.stewardship, folder, project,
+                                                             q, result, reader)
             log["cases"].append(row)
             check(len(used) <= maximum, "forward ceiling")
             if maintenance:
@@ -339,6 +355,8 @@ async def conduct(args, out, live, log, used):
 
 def rehearsal_ok(log):
     rows = {row["name"]: row for row in log["cases"]}
+    if "keep-here" in rows:
+        return stewardship.verify(log)
     if "one-file" in rows or "handoff" in rows:
         return feedback.verify(log)
     if any(name in rows for name in ("from-user", "together", "missing-id")):
@@ -363,6 +381,8 @@ async def main(args):
     directory = args.output.resolve()
     live = bool(args.run_free)
     def inputs():
+        if args.stewardship:
+            return stewardship.plan(args.binary, args.base, args.stewardship)
         if args.feedback_helper or args.recheck_choices:
             return feedback.plan(args.binary, args.base, args.feedback_helper, args.recheck_choices)
         if args.adaptive or args.check_handoff or args.check_correction:
@@ -408,6 +428,8 @@ if __name__ == "__main__":
     cli.add_argument("--base", required=True, type=Path)
     cli.add_argument("--output", required=True, type=Path)
     modes = cli.add_mutually_exclusive_group()
+    modes.add_argument("--stewardship", type=Path,
+                       help="New sample management, excerpt and blind review tasks. Needs verification_cycle.")
     modes.add_argument("--recheck-choices", action="store_true",
                        help="Independent recheck against the earlier numbered-report and narrowing candidate.")
     modes.add_argument("--feedback-helper", type=Path,

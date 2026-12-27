@@ -20,6 +20,7 @@ use super::freshness::{ResourceRevisionChecks, check_resource_revisions_until};
 use super::state::path_mentioned_in_query;
 
 pub(crate) mod guide_history;
+pub(crate) mod guide_learning;
 pub(crate) mod guide_outcomes;
 pub(crate) mod hypotheses;
 pub(crate) mod observations;
@@ -316,6 +317,8 @@ struct Attention {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaskNotes {
+    #[serde(default, skip_serializing_if = "guide_learning::Holds::is_empty")]
+    pub(crate) guide_learning: guide_learning::Holds,
     #[serde(default, skip_serializing_if = "guide_outcomes::History::is_empty")]
     pub(crate) guide_outcomes: guide_outcomes::History,
     #[serde(default, skip_serializing_if = "guide_history::Preferences::is_empty")]
@@ -351,6 +354,7 @@ impl TaskNotes {
             && self.attention.is_empty()
             && self.rule_history.is_empty()
             && self.guide_history.is_empty()
+            && self.guide_learning.is_empty()
             && self.guide_preferences.is_empty()
             && self.guide_outcomes.is_empty()
     }
@@ -800,6 +804,7 @@ impl TaskNotes {
         self.guide_history.validate(task)?;
         self.guide_preferences.validate(task)?;
         self.guide_outcomes.validate(task)?;
+        self.validate_learning(task)?;
         self.rule_history.validate(task)?;
         if self.entries.len() > MAX_TASK_NOTES {
             return Err("too many task notes".into());

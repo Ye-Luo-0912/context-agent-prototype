@@ -40,15 +40,23 @@ pub(super) struct ResearchState {
     reply_basis: ReplyBasis,
     // Directive revision and original call position only. Neither the
     // child's history nor the retained research choice gets the answer.
-    parent_answer_at: Option<(u64, usize)>,
+    independent_at: Option<(u64, usize)>,
 }
 
 #[derive(Default)]
 struct ReplyBasis {
     pending: Option<(OperationId, u64, HandoffView)>,
     consumed: Option<(u64, HandoffView)>,
-    // Set only when a disagreement actually fit beside this handoff.
-    differences: Option<ContentDigest>,
+    comparison: Option<ComparisonBasis>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ComparisonBasis {
+    // The parent saw a priced comparison with its own prediction.
+    Provisional(ContentDigest),
+    // All checked lines accompanied an independent report with no
+    // outstanding questions. No provisional answer is inferred.
+    Complete(ContentDigest),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,7 +69,7 @@ enum HandoffView {
 impl ReplyBasis {
     fn stage(&mut self, op: OperationId, revision: u64, view: Option<HandoffView>) {
         self.consumed = None;
-        self.differences = None;
+        self.comparison = None;
         self.pending = view.map(|v| (op, revision, v));
     }
 
@@ -71,7 +79,7 @@ impl ReplyBasis {
             .take()
             .and_then(|(sent, rev, view)| (sent == op && rev == revision).then_some((rev, view)));
         if self.consumed.is_none() {
-            self.differences = None;
+            self.comparison = None;
         }
     }
 }
@@ -89,7 +97,7 @@ impl ResearchState {
         included: bool,
         shown: Option<&[agent_contracts::GuideRange]>,
         status_shown: bool,
-        differences: Option<ContentDigest>,
+        comparison: Option<ComparisonBasis>,
     ) {
         let view = if !included && status_shown && self.skipped_collection() {
             Some(HandoffView::CollectionSkipped)
@@ -111,7 +119,7 @@ impl ResearchState {
         };
         self.reply_basis.stage(op, revision, view);
         if included && view.is_some() {
-            self.reply_basis.differences = differences;
+            self.reply_basis.comparison = comparison;
         }
     }
 
@@ -461,9 +469,12 @@ impl RuntimeActor {
             {
                 return Err("unconfirmed_request");
             }
-            let has_answer = request.parent_answer.is_some();
+            let independent = request
+                .review
+                .as_ref()
+                .is_some_and(|r| r.intent == agent_contracts::ResearchIntent::Independent);
             let choice = config.select(request)?;
-            turn.research.parent_answer_at = has_answer.then_some((
+            turn.research.independent_at = independent.then_some((
                 turn.execution.directive_revision,
                 turn.turn_frame.steps.len(),
             ));
@@ -500,7 +511,7 @@ impl RuntimeActor {
         quoted: &[agent_contracts::GuideRange],
     ) -> Option<ModelMessage> {
         let turn = self.state.turn.as_ref()?;
-        let (revision, through) = turn.research.parent_answer_at?;
+        let (revision, through) = turn.research.independent_at?;
         let pressure = &turn.view_usage.pressure;
         if quoted.is_empty()
             || revision != turn.execution.directive_revision
@@ -566,7 +577,7 @@ impl RuntimeActor {
         first: bool,
     ) -> Option<(ModelMessage, Option<ContentDigest>)> {
         let turn = self.state.turn.as_ref()?;
-        let (rev, through) = turn.research.parent_answer_at?;
+        let (rev, through) = turn.research.independent_at?;
         let (goal, _) = turn.research.parent_targets()?;
         if rev != turn.execution.directive_revision
             || goal.intent != agent_contracts::ResearchIntent::Independent
@@ -582,7 +593,7 @@ impl RuntimeActor {
         let [call] = calls.as_slice() else {
             return None;
         };
-        let prior = call.arguments["parent_answer"].as_str()?;
+        let prior = call.arguments["parent_answer"].as_str();
         let review = if first {
             // parent_comparison has already verified the admitted call and
             // its matching visible receipt on this exact packing attempt.
@@ -591,7 +602,7 @@ impl RuntimeActor {
             let basis = &turn.research.reply_basis;
             if !turn.autonomous_review_pending
                 || !basis.consumed.is_some_and(|(r, _)| r == rev)
-                || basis.differences.is_none()
+                || basis.comparison.is_none()
                 || turn.view_usage.pressure.consumed_steps() != through.checked_add(1)?
                 || turn.turn_frame.steps.len() != through.checked_add(2)?
             {
@@ -634,8 +645,25 @@ impl RuntimeActor {
                     && properties["end_line"]["type"] == "integer"
             })
             .map(|s| self.services.model_transport().model_tool_name(&s.name));
+        let Some(prior) = prior else {
+            let basis = &turn.research.reply_basis;
+            let ComparisonBasis::Complete(stamp) = basis.comparison? else {
+                return None;
+            };
+            if !turn.research.excerpts_received(rev)
+                || turn.research.decisions == 0
+                || !call.arguments["parent_answer"].is_null()
+                || call.name != RESEARCH_REQUEST_TOOL
+            {
+                return None;
+            }
+            let message = answers.compare_draft(review?, &goal, read.as_deref(), stamp)?;
+            return Some((message, None));
+        };
         let (message, stamp) = answers.compare(prior, review, &goal, read.as_deref())?;
-        if !first && turn.research.reply_basis.differences != Some(stamp) {
+        if !first
+            && turn.research.reply_basis.comparison != Some(ComparisonBasis::Provisional(stamp))
+        {
             return None;
         }
         Some((message, first.then_some(stamp)))
@@ -1437,19 +1465,24 @@ mod receipt_tests {
     fn field_comparison_is_lost_on_repack_or_wrong_parent_ack() {
         let id = OperationId::new();
         let stamp = ContentDigest::sha256_bytes(b"comparison");
-        let mut r = ReplyBasis::default();
-        for (ack, revision) in [(OperationId::new(), 1), (id, 2)] {
-            r.stage(id, 1, Some(HandoffView::Coverage));
-            r.differences = Some(stamp);
-            r.consume(ack, revision);
-            assert!(r.differences.is_none());
+        for basis in [
+            ComparisonBasis::Provisional(stamp),
+            ComparisonBasis::Complete(stamp),
+        ] {
+            let mut r = ReplyBasis::default();
+            for (ack, revision) in [(OperationId::new(), 1), (id, 2)] {
+                r.stage(id, 1, Some(HandoffView::Coverage));
+                r.comparison = Some(basis);
+                r.consume(ack, revision);
+                assert!(r.comparison.is_none());
+            }
+            r.stage(id, 1, Some(HandoffView::AllTargetExcerpts));
+            r.comparison = Some(basis);
+            r.consume(id, 1);
+            assert!(r.comparison == Some(basis));
+            r.stage(OperationId::new(), 1, None);
+            assert!(r.comparison.is_none());
         }
-        r.stage(id, 1, Some(HandoffView::AllTargetExcerpts));
-        r.differences = Some(stamp);
-        r.consume(id, 1);
-        assert_eq!(r.differences, Some(stamp));
-        r.stage(OperationId::new(), 1, None);
-        assert!(r.differences.is_none());
     }
 
     #[test]

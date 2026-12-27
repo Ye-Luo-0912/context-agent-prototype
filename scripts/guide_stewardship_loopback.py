@@ -1,0 +1,291 @@
+"""Manage the contribution of an owning task without changing a publication.
+
+All choices use local responders. Each step reopens a real named session.
+"""
+
+import argparse
+import asyncio
+import json
+from pathlib import Path
+
+from continuation_behavior_trial import check, digest, write_json
+from decision_paths_loopback import j, p, t
+from selection_transfer_loopback import marked
+from verification_cycle_loopback import focus
+
+
+LIST = ("task_notes", {"op": "list"})
+LIMITS = dict(t.session.LIMITS, max_requests=110, max_input_tokens_total=800000, max_output_tokens_total=120000)
+
+
+def card(req, name):
+    copies = [m for m in req["messages"] if m.get("name") == name]
+    check(len(copies) <= 1 and all(m["role"] == "user" and len(m["content"].encode()) <= 3072
+                                   for m in copies), "misplaced management option")
+    return json.loads(copies[0]["content"]) if copies else None
+
+
+def command(action, saved=None):
+    def choose(notes):
+        offer = notes["guide_learning"]
+        (record,) = offer["rows"]
+        check(offer["op"] == "manage_learning" and len(record[-1]) == 32, "unbound control")
+        if saved is not None:
+            saved.append(record[-1])
+        return offer["tool"], dict(op=offer["op"], action=action, candidate=record[-1])
+    return choose
+
+
+def status(lab):
+    note = card(lab.packets[1], "guide_learning")
+    if note is None:
+        return None
+    check(note["tool"] in p.names(lab.packets[1])
+          and not any(x in json.dumps(note) for x in ("HarborRoute", "harbor/", "quartz", "cobalt", "GLADE_")),
+          "excess private detail")
+    (row,) = note["rows"]
+    return row[2:-1]
+
+
+def check_change(folder, action=None):
+    trace = list(t.events(folder))
+    changes = [e for e in trace if e["type"] == "guide_learning_changed"]
+    check(len(changes) == int(bool(action)), "unexpected durable learning events")
+    check(not any(e["type"] in ("task_completed", "task_note_recorded", "guide_assessed") for e in trace),
+          "control changed a note, preference or closure")
+    if action:
+        (event,) = changes
+        reply = t.note_output(folder)[-1]
+        ack = json.loads(reply["model_content"])
+        check(reply["ok"] and ack["action"] == event["action"] == action
+              and ack["revision"] == event["revision"] and ack["memory_id"] == event["memory_id"]
+              and ack["previous_visits"] == event["visits"] and ack["previous_replies"] == event["replies"]
+              and ack["paused"] == (action in ("forget", "pause"))
+              and ack["session_eligible"] == (action == "resume") and ack["persistence"] == "checkpoint"
+              and ack["storage_scope"] == "task_local" and not ack["notes_changed"]
+              and not ack["publication_changed"] and ack["audit_history_preserved"]
+              and any(e["type"] == "checkpoint_durable" and e["sequence"] == ack["checkpoint_sequence"]
+                      for e in trace), "wrong write receipt")
+
+
+async def publish(lab, ch):
+    row = await lab.run("publish", [marked(0, "3-4"), t.retain("routing"), t.PUBLISH],
+                        additional={0: [marked(1, "4-5")]}, publish=True, channel=ch)
+    check(row["writes"] == 1 and ["project.memory", True] in row["approvals"], "missing publication")
+    return row
+
+
+async def visit(lab, name, owner, ch, question):
+    row = await lab.run(name, [p.lookup, ("fs_read", t.RANGES[0])], additional={1: [("fs_read", t.RANGES[1])]},
+                        derive=True, channel=ch, owner=owner, steer=bool(owner), session_name="cycle",
+                        question=t.FOLLOW + " " + question, local_decision_limit=48)
+    check(not row["approvals"] and not row["writes"], "unrequested change")
+    return row
+
+
+async def controls(exe, root):
+    lab = j.Lab(exe, root)
+    log, tokens = {}, []
+    with t.session.transport(root, LIMITS) as ch:
+        await publish(lab, ch)
+        owner = (await visit(lab, "first", None, ch, "Inspect today's delivery."))["task"]
+        options = dict(owner=owner, channel=ch, session_name="cycle", steer=True, local_decision_limit=48,
+                       question="Review the navigation usage of this task only.")
+        for label, action, expected in [
+            ("pause", "pause", ["active", 1, 1, 0]),
+            ("held", "", None),
+            ("resume", "resume", ["paused", 1, 1, 0]),
+            ("restored", "", 1),
+            ("forget", "forget", ["active", 2, 2, 0]),
+            ("use-after-forget", "", None),
+            ("enable", "resume", ["forgotten", 0, 0, 0]),
+            ("empty", "list", None),
+            ("relearn", "", None),
+            ("new", "list", ["active", 1, 1, 0]),
+        ]:
+            if action:
+                steps = [LIST] if action == "list" else [LIST, command(action, tokens)]
+                row = await lab.run(label, steps, **options)
+                observation = status(lab)
+                check_change(root / label, None if action == "list" else action)
+            else:
+                row = await visit(lab, label, owner, ch, "Check the source now.")
+                observation = (p.lead(row).get("past_use") or {}).get("lookups")
+            check(expected == observation and row["delivered"] and not row["approvals"], "state drift " + label)
+            log[label] = observation
+        check(len(tokens) == len(set(tokens)), "offer reused")
+        stale = ("task_notes", dict(op="manage_learning", action="forget", candidate=tokens[-1]))
+        for label, steps in (("old", [LIST, stale]), ("no-list", [stale])):
+            row = await lab.run(label, steps, **options)
+            check(not row["tools"][-1][1], "stale control")
+            check_change(root / label)
+        other = await lab.run("another", [LIST, stale], channel=ch)
+        check(not other["tools"][-1][1] and status(lab) is None, "control crossed a session")
+        check_change(root / "another")
+        legacy = await lab.run("older", [LIST], channel=ch, mode="adaptive")
+        check(status(lab) is None and all("manage_learning" not in json.dumps(q["tools"])
+                                         for q in lab.packets if q.get("tools")), "legacy learning enabled")
+        check(legacy["delivered"], "legacy delivery")
+    return dict(count=len(lab.rows), actions=log)
+
+
+async def cross_task(exe, helper, root, mode):
+    lab = j.Lab(exe, root)
+    offered = mode in ("normal", "resumed", "widen", "shrink", "partial", "stale")
+    with t.session.transport(root, LIMITS) as ch:
+        await publish(lab, ch)
+        prev = (await visit(lab, "first", None, ch, "Look at branch conditions."))["task"]
+        owner = await focus(helper, root / "first/profile.json", lab.project, prev, {}, ch[-1].token)
+        await visit(lab, "second", owner, ch, "Check normal routing.")
+        previous = "second"
+        opts = dict(owner=owner, channel=ch, session_name="cycle", steer=True, local_decision_limit=48)
+        actions = {"paused": ["pause"], "resumed": ["pause", "resume"], "forgotten": ["forget", "resume"],
+                   "local": ["local"]}
+        for action in actions.get(mode, []):
+            await lab.run(action, [LIST, command(action)], question="Manage only my learned usage.", **opts)
+            check_change(root / action, action)
+            previous = action
+        if mode == "local":
+            own = await visit(lab, "own", owner, ch, "Revisit the earlier decision.")
+            check(p.lead(own)["past_use"]["lookups"] == 2, "private history lost to its owner")
+            await lab.run("inspect", [LIST], question="Check my learning settings.", **opts)
+            check(status(lab) == ["local", 2, 2, 0], "private recording stopped")
+            previous = "inspect"
+        owner = await focus(helper, root / previous / "profile.json", lab.project, owner, {},
+                            ch[-1].token, task_count=2)
+        opts["owner"] = owner
+
+        def save(notes):
+            lesson = notes["lesson_candidate"]
+            check(lesson["source"] == "observed_extension", "unexpected location proposal")
+            plan = lesson["proposal"]["plan"]
+            check(plan == dict(kind="guide", ranges=t.RANGES), "unexpected learned plan")
+            args = dict(lesson["retain"])
+            if mode in ("widen", "shrink"):
+                first = dict(plan["ranges"][0], start_line=2 if mode == "widen" else 4)
+                args["plan"] = dict(kind="guide", ranges=[first, t.RANGES[1]])
+            if mode == "stale":
+                path = lab.project / t.PATHS[0]
+                path.write_bytes(path.read_bytes().replace(b"quartz", b"copper"))
+            return lesson["retain_tool"], args
+
+        full = mode != "partial"
+        def reply():
+            # An external edit is present for the entire save operation.
+            # Restore the disposable test file only after receiving its refusal.
+            if mode == "stale":
+                check(not t.note_output(root / "third")[-1]["ok"], "accepted stale private revision")
+                (lab.project / t.PATHS[0]).write_bytes(t.FILES[t.PATHS[0]].encode())
+            return "Inspection recorded."
+
+        steps = [p.lookup, t.READS[0] if full else ("fs_read", t.RANGES[0])]
+        if offered and full:
+            steps.append(save)
+        row = await lab.run("third", steps, additional={1: [t.READS[1]]},
+                            question=t.FOLLOW + " Inspect both originals again.", answer=reply, **opts)
+        alternative = card(lab.packets[1], "guide_alternative")
+        check(bool(alternative) == offered, "wrong active sample count " + mode)
+        if mode in ("local", "paused", "forgotten"):
+            check(p.lead(row)["past_use"]["lookups"] == 1, "private visit in shared statistics")
+        if alternative:
+            check(alternative["matching_tasks"] == alternative["eligible_tasks"] == 2
+                  and alternative["read"] == t.RANGES[0], "hold drift")
+        expected_write = mode in ("normal", "resumed", "widen")
+        check(not row["approvals"] and row["writes"] == int(expected_write), "unintended write " + mode)
+        if expected_write:
+            saved = t.local_note(root / "third")
+            check(saved["task_id"] == owner and saved["basis"]["plan"]["ranges"] ==
+                  [dict(t.RANGES[0], start_line=2 if mode == "widen" else 3), t.RANGES[1]],
+                  "unconfirmed target")
+            check(all(e["turn_id"] and e["observed_body"]["covers_file"] for e in saved["evidence"]),
+                  "no fresh proof")
+        elif mode in ("shrink", "stale"):
+            check(row["tools"][-1] == ["task.notes", False], "invalid edit accepted")
+        else:
+            check(not t.cards(row, "lesson_candidate"), "proposed a revision without proof")
+        if mode != "stale":
+            intact = await lab.run("intact", [p.lookup], channel=ch)
+            check(t.one(intact, "source_guide")["not_in_request"][0]["end_line"] == 4,
+                  "shared location changed without publication")
+    return dict(count=len(lab.rows), suggested=bool(alternative), writes=row["writes"], parent=row["parent"])
+
+
+async def combined(exe, root):
+    lab = j.Lab(exe, root)
+    queries = []
+    with t.session.transport(root, LIMITS) as ch:
+        for key, first, last in [("left", 3, 4), ("right", 4, 5)]:
+            range_ = dict(t.RANGES[0], start_line=first, end_line=last)
+            body = dict(t.GUIDE, id=key, plan=dict(kind="guide", ranges=[range_]))
+            await lab.run(key, [t.READS[0], ("task_notes", body), ("project_memory", dict(t.PUBLISH[1], id=key))],
+                          publish=True, channel=ch)
+            (receipt,) = [o for o in t.note_output(root / key) if o["tool_name"] == "project.memory" and o["ok"]]
+            memory = json.loads(receipt["model_content"])
+            queries.append(("project_memory", dict(op="search", query=memory["memory_id"], limit=1)))
+        for label, changed in [("wider", dict(start_line=2)), ("loses-left", dict(start_line=4)),
+                               ("loses-right", dict(end_line=4)), ("other-file", dict(path=t.PATHS[1])),
+                               ("past-eof", dict(end_line=7))]:
+            def accept(notes):
+                c = notes["lesson_candidate"]
+                check(c["source"] == "adjacent_guides" and c["proposal"]["plan"]["ranges"] == t.RANGES[:1],
+                      "missing full union")
+                edit = dict(kind="guide", ranges=[dict(t.RANGES[0], **changed)])
+                return c["retain_tool"], dict(c["retain"], plan=edit)
+
+            saved = await lab.run(label, [*queries, t.READS[0], accept], channel=ch)
+            ok = label == "wider"
+            check(saved["writes"] == int(ok) and saved["tools"][-1] == ["task.notes", ok] and not saved["approvals"],
+                  "invalid union accepted or confirmation lost")
+            if ok:
+                check(t.local_note(root / label)["basis"]["plan"]["ranges"] == [dict(t.RANGES[0], **changed)],
+                      "range not persisted")
+    return dict(count=len(lab.rows), merged=True, invalid_edits=4)
+
+
+async def upgrade(base, exe, root):
+    lab = j.Lab(base, root)
+    with t.session.transport(root, LIMITS) as ch:
+        await publish(lab, ch)
+        row = await visit(lab, "old", None, ch, "Confirm the original files.")
+        owner = row["task"]
+        lab.binary = exe
+        options = dict(channel=ch, session_name="cycle", owner=owner, steer=True, local_decision_limit=48,
+                       question="Check this task's guide usage.")
+        await lab.run("upgrade", [LIST, command("local")], **options)
+        check(status(lab) == ["active", 1, 1, 0], "lost a pre-control checkpoint")
+        check_change(root / "upgrade", "local")
+        profile = root / "upgrade" / "profile.json"
+        try:
+            await t.session.inspect(base, lab.project, profile, "--session=cycle", "--review", "--jsonl")
+        except RuntimeError as err:
+            check("guide_learning" in str(err), "unexpected downgrade failure")
+        else:
+            raise RuntimeError("obsolete binary silently ignored a new privacy setting")
+        await lab.run("fresh", [LIST], **options)
+        check(status(lab) == ["local", 1, 1, 0], "obsolete reader changed the active snapshot")
+    return dict(count=len(lab.rows), upgraded=True, older_reader_refused=True)
+
+
+async def main(args):
+    args.output.mkdir(parents=True)
+    cases = {}
+    result = dict(binary=digest(args.binary), helper=digest(args.helper), cases=cases)
+    cases["controls"] = await controls(args.binary, args.output / "controls")
+    for mode in ("normal", "local", "paused", "resumed", "forgotten", "widen", "shrink", "partial", "stale"):
+        cases[mode] = await cross_task(args.binary, args.helper, args.output / mode, mode)
+    cases["combined"] = await combined(args.binary, args.output / "combined")
+    if args.base:
+        result["base"] = digest(args.base)
+        cases["upgrade"] = await upgrade(args.base, args.binary, args.output / "upgrade")
+    result["count"] = sum(item["count"] for item in cases.values())
+    write_json(args.output / "CONTROL.json", result)
+    print("Verified", result["count"], "session calls")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--helper", type=Path, required=True)
+    parser.add_argument("--base", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    asyncio.run(main(parser.parse_args()))

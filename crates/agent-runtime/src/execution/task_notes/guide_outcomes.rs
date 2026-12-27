@@ -145,7 +145,7 @@ impl Outcome {
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub(crate) struct History(VecDeque<Outcome>);
+pub(crate) struct History(pub(super) VecDeque<Outcome>);
 
 #[derive(Default)]
 struct Costs {

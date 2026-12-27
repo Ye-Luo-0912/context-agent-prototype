@@ -94,6 +94,15 @@ impl ReplySources {
         &mut self,
         versions: impl Iterator<Item = (String, String)>,
     ) {
+        self.bind_excerpt_revisions(versions);
+    }
+
+    /// Versions guard a later reply. A compact quotation in a state
+    /// message never creates or expands the underlying file window.
+    pub(super) fn bind_excerpt_revisions(
+        &mut self,
+        versions: impl Iterator<Item = (String, String)>,
+    ) {
         self.view_versions.extend(versions);
     }
 

@@ -102,15 +102,18 @@ pub(in crate::actor::project_memory) struct NarrowedPages {
     pub nearby: Vec<GuideRange>,
 }
 
-// Offer a location, never a value. Only compare short literal names
-// quoted in the current request against this same, digest-checked file.
-// A word match in a comment is still just a reason to inspect the line.
-fn adjacent_match(question: &str, source: &str, first: u32, last: u32) -> Option<(u32, u32)> {
-    if question.len() > 4096 || first == 0 || first > last {
+pub(in crate::actor::project_memory) fn quoted_names(
+    question: &str,
+    include_symbols: bool,
+) -> Option<std::collections::BTreeSet<&str>> {
+    if question.len() > 4096 {
         return None;
     }
     let mut names = std::collections::BTreeSet::new();
     for (open, close) in [('"', '"'), ('`', '`'), ('“', '”')] {
+        if open == '`' && !include_symbols {
+            continue;
+        }
         let mut tail = question;
         while let Some((_, rest)) = tail.split_once(open) {
             let Some((name, more)) = rest.split_once(close) else {
@@ -128,9 +131,16 @@ fn adjacent_match(question: &str, source: &str, first: u32, last: u32) -> Option
             }
         }
     }
-    if names.is_empty() {
+    (!names.is_empty()).then_some(names)
+}
+
+// One adjacent location for each unambiguous literal name. Matching a
+// word (including in a comment) cannot establish its meaning or value.
+fn adjacent_match(question: &str, source: &str, first: u32, last: u32) -> Option<(u32, u32)> {
+    if first == 0 || first > last {
         return None;
     }
+    let mut names = quoted_names(question, true)?;
     let mut nearby = Vec::new();
     for (i, line) in source.lines().enumerate() {
         let n = u32::try_from(i + 1).ok()?;
@@ -158,6 +168,71 @@ fn adjacent_match(question: &str, source: &str, first: u32, last: u32) -> Option
 }
 
 impl ActiveTurn {
+    /// Recover a short quotation only from a whole page that previously
+    /// reached this parent. The new quotation never supplies a read receipt.
+    pub(in crate::actor::project_memory) fn earlier_lines(
+        &self,
+        range: &GuideRange,
+        visible: &[FileBodyWindow],
+    ) -> Option<(FileBodyWindow, String)> {
+        let recall = &self.project_recall;
+        if recall.directive_revision != Some(self.execution.directive_revision)
+            || self.view_usage.selection_revision != recall.directive_revision
+            || !range.valid()
+            || range.end_line - range.start_line > 1
+            || self
+                .turn_frame
+                .steps
+                .len()
+                .saturating_sub(recall.lesson_start)
+                > MAX_STEPS
+        {
+            return None;
+        }
+        let (_, ranges) = selected_ranges(self)?;
+        let target = ranges.iter().find(|p| p.path == range.path)?;
+        let (output, w) = recall
+            .guide_reads
+            .whole
+            .iter()
+            .rev()
+            .filter(|&&i| {
+                (recall.lesson_start..self.view_usage.pressure.consumed_steps()).contains(&i)
+            })
+            .filter_map(|&i| original(self, i))
+            .find(|(_, w)| w.path == range.path && w.revision == target.revision)?;
+        if output.model_content.len() > 32 * 1024 || !range.within_original(&w) {
+            return None;
+        }
+        let (start, end) = contiguous_display(visible, target, w.end_line?)?;
+        let body = compact_whole_read(&w, &output.model_content)?;
+        if adjacent_match(&self.turn_frame.user_message, &body, start, end)?
+            != (range.start_line, range.end_line)
+        {
+            return None;
+        }
+        let text = body
+            .lines()
+            .take(range.end_line as usize)
+            .skip(range.start_line as usize - 1)
+            .collect::<Vec<_>>()
+            .join("\n");
+        if text.len() > 256
+            || text.lines().count() != (range.end_line - range.start_line + 1) as usize
+        {
+            return None;
+        }
+        Some((
+            FileBodyWindow {
+                start_line: Some(range.start_line),
+                end_line: Some(range.end_line),
+                covers_file: false,
+                ..w
+            },
+            text,
+        ))
+    }
+
     pub(in crate::actor::project_memory) fn consumed_original(
         &self,
         evidence: &TaskNoteEvidence,

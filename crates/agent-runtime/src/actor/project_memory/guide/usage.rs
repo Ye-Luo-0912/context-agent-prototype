@@ -152,6 +152,97 @@ impl Cursor {
 }
 
 impl ActiveGuide {
+    /// Opening an alternative is not adoption. Only a subsequent direct
+    /// whole read of every source can support a new, editable local plan.
+    /// `checked_lookup` already revalidated the public head and the tail.
+    pub(in crate::actor::project_memory) fn observed_extension(
+        &self,
+        turn: &ActiveTurn,
+        owner: TaskId,
+        input: &ModelInput,
+        visible: &[FileBodyWindow],
+    ) -> Option<TaskNoteRequest> {
+        let cursor = self.earlier(turn, owner)?;
+        let extra = cursor.suggested?;
+        if self.closing
+            || self.released
+            || turn.autonomous_review_pending
+            || cursor.through != self.lookup_step + 1
+            || cursor.targets != self.ranges
+            || turn.execution.task_notes.guide_learning.paused(self.key)
+            || matches!(
+                turn.execution
+                    .task_notes
+                    .guide_preferences
+                    .get(owner, self.key),
+                Some(agent_contracts::GuideVerdict::Defer | agent_contracts::GuideVerdict::Retire)
+            )
+        {
+            return None;
+        }
+        let [
+            TurnFrameStep::AssistantToolCalls {
+                calls,
+                response_state: None,
+                ..
+            },
+            results @ ..,
+        ] = turn.turn_frame.steps.get(cursor.through..)?
+        else {
+            return None;
+        };
+        if results.len() != self.ranges.len()
+            || calls.len() != results.len()
+            || calls.iter().any(|c| {
+                c.name != "fs.read"
+                    || c.arguments.get("keep_lines").is_some()
+                    || c.arguments.get("context").is_some()
+            })
+        {
+            return None;
+        }
+        let mut seen = HashSet::new();
+        for step in results {
+            let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(f),
+                ..
+            } = step
+            else {
+                return None;
+            };
+            let w = admitted_file_window(output, f)?;
+            if !w.covers_file || !visible.contains(&w) || !seen.insert(w.path) {
+                return None;
+            }
+        }
+        let mut ranges = self.ranges.clone();
+        *ranges.get_mut(usize::from(extra.index))? = extra.range(&self.ranges)?;
+        let symbol = subject(&turn.turn_frame.user_message)?;
+        let pages = super::super::learning::whole_pages(turn, input, visible);
+        let mut matched = false;
+        for r in &ranges {
+            let page = pages.get(&r.path)?;
+            if !seen.contains(&r.path) || r.end_line as usize > page.lines().count() {
+                return None;
+            }
+            matched |= page
+                .lines()
+                .take(r.end_line as usize)
+                .skip(r.start_line as usize - 1)
+                .any(|l| has_word(l, symbol));
+        }
+        if !matched {
+            return None;
+        }
+        plan(
+            format!(
+                "Selected locations while investigating `{symbol}`. Recheck the current branch and its callers."
+            ),
+            ranges,
+        )
+    }
+
     fn missing(&self, windows: &[FileBodyWindow]) -> Gaps {
         let mut missing = Gaps::default();
         for (i, (r, f)) in self.ranges.iter().zip(&self.dependency.files).enumerate() {
@@ -240,7 +331,7 @@ impl RuntimeActor {
                 .iter()
                 .rev()
                 .filter(|t| t.id != owner)
-                .map(|t| (t.id, &t.resume.task_notes.guide_outcomes)),
+                .map(|t| (t.id, t.resume.task_notes.shared_outcomes(guide.key))),
         )?;
         let range = extension.range(&guide.ranges)?;
         let props = &tool.input_schema["properties"];
@@ -266,7 +357,7 @@ impl RuntimeActor {
                 .iter()
                 .rev()
                 .filter(|task| task.id != owner)
-                .map(|task| (task.id, &task.resume.task_notes.guide_outcomes)),
+                .map(|task| (task.id, task.resume.task_notes.shared_outcomes(guide.key))),
         ) {
             body["previous_choices"] = json!(previous);
             if body.to_string().len() > remaining {
@@ -285,7 +376,7 @@ impl RuntimeActor {
         owner: TaskId,
         key: crate::execution::task_notes::observations::Key,
     ) -> Summary {
-        turn.execution.task_notes.guide_history.summary(
+        turn.execution.task_notes.visits_for(key).summary(
             owner,
             key,
             self.state
@@ -294,7 +385,7 @@ impl RuntimeActor {
                 .iter()
                 .rev()
                 .filter(|t| t.id != owner)
-                .map(|t| (t.id, &t.resume.task_notes.guide_history)),
+                .map(|t| (t.id, t.resume.task_notes.shared_visits(key))),
         )
     }
 
@@ -348,7 +439,7 @@ impl RuntimeActor {
                 .guide_preferences
                 .get(owner, guide.key);
             let dismissed = if first && missing.files() > 0 && current.is_none() {
-                let local = turn.execution.task_notes.guide_history.summary(
+                let local = turn.execution.task_notes.visits_for(guide.key).summary(
                     owner,
                     guide.key,
                     std::iter::empty(),
@@ -459,6 +550,21 @@ impl Step {
             return;
         }
         let through = turn.turn_frame.steps.len();
+        let previous = self
+            .guide
+            .earlier(turn, self.owner)
+            .filter(|p| !self.first && through > p.through)
+            .map(|p| (p.visit.clone(), p.remaining));
+        let history = if turn
+            .execution
+            .task_notes
+            .guide_learning
+            .paused(self.guide.key)
+        {
+            &mut turn.project_recall.transient_visits
+        } else {
+            &mut turn.execution.task_notes.guide_history
+        };
         if self.first {
             let visit = Visit {
                 owner: self.owner,
@@ -472,13 +578,7 @@ impl Step {
                 dismissed: false,
                 hint_bytes: self.hint_bytes,
             };
-            if self.hint_bytes > 0
-                && turn
-                    .execution
-                    .task_notes
-                    .guide_history
-                    .observe(None, &visit)
-            {
+            if self.hint_bytes > 0 && history.observe(None, &visit) {
                 if self.hint_bytes > 0 {
                     super::management::consumed(
                         turn,
@@ -501,14 +601,9 @@ impl Step {
             }
             return;
         }
-        let Some(previous) = self.guide.earlier(turn, self.owner) else {
+        let Some((mut visit, mut remaining)) = previous else {
             return;
         };
-        if through <= previous.through {
-            return;
-        }
-        let mut visit = previous.visit.clone();
-        let mut remaining = previous.remaining;
         for (i, w) in self.reads {
             if !ack.contains(&w) {
                 continue;
@@ -537,12 +632,7 @@ impl Step {
         let Some(cursor) = turn.project_recall.guide_visit.as_mut() else {
             return;
         };
-        if turn
-            .execution
-            .task_notes
-            .guide_history
-            .observe(Some(&cursor.visit), &visit)
-        {
+        if history.observe(Some(&cursor.visit), &visit) {
             cursor.visit = visit.clone();
             cursor.through = through;
             cursor.remaining = remaining;

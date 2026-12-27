@@ -103,7 +103,7 @@ impl Visit {
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub(crate) struct History(VecDeque<Visit>);
+pub(crate) struct History(pub(super) VecDeque<Visit>);
 
 #[derive(Default, Debug, Serialize)]
 pub(crate) struct Summary {

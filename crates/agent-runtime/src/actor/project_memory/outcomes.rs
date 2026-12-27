@@ -34,7 +34,7 @@ impl RuntimeActor {
         owner: TaskId,
         key: Key,
     ) -> Option<Transfer> {
-        turn.execution.task_notes.guide_outcomes.transfer(
+        turn.execution.task_notes.outcomes_for(key).transfer(
             owner,
             key,
             question(turn),
@@ -44,7 +44,7 @@ impl RuntimeActor {
                 .iter()
                 .rev()
                 .filter(|t| t.id != owner)
-                .map(|t| (t.id, &t.resume.task_notes.guide_outcomes)),
+                .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key))),
         )
     }
 
@@ -54,7 +54,7 @@ impl RuntimeActor {
         owner: TaskId,
         key: Key,
     ) -> Option<Comparison> {
-        turn.execution.task_notes.guide_outcomes.compare(
+        turn.execution.task_notes.outcomes_for(key).compare(
             owner,
             key,
             question(turn),
@@ -64,7 +64,7 @@ impl RuntimeActor {
                 .iter()
                 .rev()
                 .filter(|t| t.id != owner)
-                .map(|t| (t.id, &t.resume.task_notes.guide_outcomes)),
+                .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key))),
         )
     }
 }
@@ -389,6 +389,9 @@ impl ActiveTurn {
             .as_ref()
             .filter(|_| route == Route::Guide)
             .and_then(|v| v.choice(&trace.pages, extension));
+        if self.execution.task_notes.guide_learning.paused(trace.key) {
+            return;
+        }
         self.execution.task_notes.guide_outcomes.record(Outcome {
             suggestion,
             extension,
