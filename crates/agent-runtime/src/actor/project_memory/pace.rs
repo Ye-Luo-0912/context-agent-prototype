@@ -85,10 +85,14 @@ impl RuntimeActor {
         visible: &[FileBodyWindow],
         admitted_quotes: Option<&[agent_contracts::GuideRange]>,
     ) -> Option<ModelMessage> {
-        if !self.inspection_context(true) || input.tool_schemas.is_empty() {
+        if input.tool_schemas.is_empty() {
             return None;
         }
         let turn = self.state.turn.as_ref()?;
+        let incomplete = admitted_quotes.and_then(|_| turn.research.incomplete_scope());
+        if !self.inspection_with_handoff(true, incomplete.is_some()) {
+            return None;
+        }
         if turn.turn_frame.user_message != input.turn_frame.user_message
             || turn.autonomous_review_pending
             || admitted_quotes.is_some_and(|q| turn.research.fully_quoted_collection(q))
@@ -110,6 +114,55 @@ impl RuntimeActor {
         });
         if !read {
             return None;
+        }
+        if let Some((paths, coverage)) = incomplete {
+            let versions = coverage
+                .revisions()
+                .collect::<std::collections::BTreeMap<_, _>>();
+            let quoted = admitted_quotes?;
+            let mut choose = Vec::new();
+            for path in paths {
+                if quoted.iter().any(|q| q.path == *path) {
+                    continue;
+                }
+                let current = turn
+                    .execution
+                    .fact_for(path)
+                    .filter(|f| f.freshness == agent_contracts::ResourceFreshness::Fresh);
+                if let Some(f) = current {
+                    if versions.get(path).is_some_and(|rev| rev != &f.digest) {
+                        return None;
+                    }
+                    if visible.iter().any(|w| {
+                        w.complete
+                            && w.covers_file
+                            && w.path == *path
+                            && w.revision.as_ref() == Some(&f.digest)
+                    }) {
+                        continue;
+                    }
+                }
+                choose.push(json!({"path":path}));
+            }
+            let mut data = json!({
+                "basis":room.basis,"tool_rounds_before_reply_at_most":room.actions,
+                "independent_findings":false,
+                "guidance":"No complete independent findings. Check the visible originals yourself and state what remains uncertain."
+            });
+            if !choose.is_empty() {
+                data["tool"] = json!(self.services.model_transport().model_tool_name("fs.read"));
+                data["choose"] = json!(choose);
+                data["guidance"] = json!(
+                    "Independent citations are incomplete. These files lack a checked excerpt or visible whole original. Read the needed files together with this tool or state the gap."
+                );
+            }
+            let body = data.to_string();
+            if body.len() > 768 {
+                return None;
+            }
+            let mut msg = ModelMessage::user(body);
+            msg.name = Some("evidence_pace".into());
+            return Some(msg);
         }
         let options = sources::choices(turn, input, visible, self.named_directory());
         let remaining = if options.is_none() {
@@ -150,6 +203,15 @@ impl RuntimeActor {
             && gaps.is_empty()
             && batch.is_none()
             && sources::repeated_original(turn, input, visible);
+        let narrowed = (room.actions <= 3
+            && options.is_none()
+            && remaining.is_none()
+            && gaps.is_empty()
+            && batch.is_none()
+            && !repeat
+            && admitted_quotes.is_none())
+        .then(|| turn.narrowed_pages(visible))
+        .flatten();
         // No recurring general checklist. Offer help at a concrete branch,
         // on a small complete directory, or just before losing the last read.
         if options.is_none()
@@ -157,6 +219,7 @@ impl RuntimeActor {
             && gaps.is_empty()
             && batch.is_none()
             && !repeat
+            && narrowed.is_none()
             && room.actions > 2
             && !(research.is_some() && has_evidence)
         {
@@ -220,6 +283,15 @@ impl RuntimeActor {
             data["guidance"] = json!(
                 "This whole file was already visible at the same version. Answer if supported. Otherwise check a different source or state the gap."
             );
+        } else if let Some(pages) = narrowed {
+            let mut focused = data.clone();
+            focused["narrowed"] = json!(pages);
+            focused["guidance"] = json!(
+                "Earlier whole reads are now shown in part. Check the requested facts against visible lines. No need to follow pagination. Spend a round only on a specific missing fact, or answer with any limits."
+            );
+            if focused.to_string().len() <= 768 {
+                data = focused;
+            }
         } else if room.actions == 1 {
             data["read_tool"] = json!(transport.model_tool_name("fs.read"));
         }

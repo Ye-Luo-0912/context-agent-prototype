@@ -383,7 +383,14 @@ impl ActiveTurn {
         } else {
             None
         };
+        let suggestion = self
+            .project_recall
+            .guide_visit
+            .as_ref()
+            .filter(|_| route == Route::Guide)
+            .and_then(|v| v.choice(&trace.pages, extension));
         self.execution.task_notes.guide_outcomes.record(Outcome {
+            suggestion,
             extension,
             owner: trace.owner,
             turn: self.turn_id,

@@ -107,6 +107,22 @@ def trace_decisions(directory, case, row):
         routes = [r["route"] for r in checkpoint_rows(directory, task)]
         check(routes == row["routes"], "consumption route drift")
         receipt = routes
+    if case.get("feedback") and case["kind"] in ("history", "consult", "known"):
+        prior = set()
+        for i in range(3):
+            history = load(directory / f"example-{i}" / "trace.json")
+            (sample,) = checkpoint_rows(directory, history["task"])
+            check(history["task"] not in prior and history["delivered"] and sample["route"] == "guide"
+                  and sample["extension"] == dict(index=0, before=0, after=1, prompted=i == 2),
+                  "missing distinct training tasks")
+            prior.add(history["task"])
+        check(task not in prior, "training task reused")
+        if row["delivered"]:
+            delivered = checkpoint_rows(directory, task)
+            receipt = [r["route"] for r in delivered]
+            adoption = [r["suggestion"]["choice"] for r in delivered if "suggestion" in r]
+            check(receipt == row["routes"] and adoption == row["choice"]
+                  and (not adoption or any(req["extra"] for req in row["requests"])), "unconfirmed guide choice")
     return dict(decisions=output, retained=len(saved), approved=row.get("approved", False), consumer=receipt)
 
 
@@ -123,7 +139,8 @@ def verified(directory, used):
         # The generic audit already matched every native call, response
         # digest, role and token counter against the stored supplier rows.
         public["actions"] = trace_decisions(record, case, source)
-        for step, seen in zip(public["sent"], source["requests"][len(case["setup"]):], strict=True):
+        for step, seen, proposal in zip(public["sent"], source["requests"][len(case["setup"]):],
+                                        source["forwarded"], strict=True):
             check(not seen["setup"] and seen["child"] == (step["role"] == "child"), "inconsistent roles")
             step["full_targets"] = len(set(seen["numbered_targets"]))
             step["padding"] = seen["padding_present"]
@@ -137,6 +154,25 @@ def verified(directory, used):
                     step["numbered_child_pages"] = seen["numbered_child_pages"]
             if seen["child_selection"]:
                 step["selection"] = seen["child_selection"]
+            if case.get("feedback"):
+                step["tools_open"] = seen["tools_open"]
+                if seen["narrowed"]:
+                    step["visible"] = [r["visible"] for r in seen["narrowed"]]
+                if seen["extra"]:
+                    step["alternative"] = [seen["extra"][k] for k in ("start_line", "end_line")]
+                    step["previous_choices"] = seen["previous"]
+                if seen["file_numbers"]:
+                    step["file_numbers"] = True
+                if proposal.get("references"):
+                    step["references"] = proposal["references"]
+                if seen["child_selection"]:
+                    step.update(complete=seen["report_complete"], cited=seen["all_cited"],
+                                missing_files=len(seen["advised_files"]), open_count=seen["open"],
+                                open_status=seen["open_status"], differences=seen.get("contrasts"))
+        if case.get("feedback"):
+            public["choice"] = source.get("choice", [])
+            public["condition"] = case["page"] or case["kind"]
+            public["consumed"] = public["actions"]["consumer"]
     check(summary["plan"] == fingerprint(plan), "plan changed")
     return summary
 

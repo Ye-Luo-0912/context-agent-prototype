@@ -98,6 +98,21 @@ def response_summary(wire, req, expected):
     if session.child_packet(req):
         if not tools and text:
             log["child_report"] = True
+            # Classify the response shape only. The runtime independently
+            # checks the referenced observations, ranges and file order.
+            raw = "".join(text).strip()
+            if raw.startswith("```json\n") and raw.endswith("\n```"):
+                raw = raw[8:-4]
+            try:
+                report = json.loads(raw, object_pairs_hook=unique_pairs)
+            except (ValueError, RecursionError):
+                report = None
+            if isinstance(report, dict) and set(report) == {"format"}:
+                report = report["format"]
+            claims = report.get("claims") if isinstance(report, dict) else None
+            if isinstance(claims, list) and claims and all(isinstance(r, list) and len(r) == 4 for r in claims):
+                log["references"] = ("numbers" if all(type(r[0]) is int for r in claims) else
+                                     "paths" if all(isinstance(r[0], str) for r in claims) else "mixed")
         return log
     if not tools and text:
         log["draft"] = grade("".join(text), expected)

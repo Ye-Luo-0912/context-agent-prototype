@@ -57,6 +57,30 @@ impl ReadExtension {
     }
 }
 
+/// A choice on a committed route. This records the windows that arrived,
+/// never whether the final answer was correct or why the model chose them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ReadChoice {
+    Suggested,
+    Original,
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Suggestion {
+    pub offered: ReadExtension,
+    pub choice: ReadChoice,
+}
+
+#[derive(Debug, Default, Serialize, PartialEq, Eq)]
+pub(crate) struct Choices {
+    pub suggested: usize,
+    pub original: usize,
+    pub other: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Outcome {
@@ -73,6 +97,8 @@ pub(crate) struct Outcome {
     pub after_assessment: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extension: Option<ReadExtension>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<Suggestion>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closing: Option<Closing>,
 }
@@ -94,6 +120,22 @@ impl Outcome {
                     && self.batches + self.tools + c.reviews <= MAX_STEPS
             })
             && self.searches < self.tools
+            && self.suggestion.is_none_or(|s| {
+                let matched = Some(ReadExtension {
+                    prompted: true,
+                    ..s.offered
+                });
+                self.route == Route::Guide
+                    && !s.offered.prompted
+                    && s.offered.valid()
+                    && match s.choice {
+                        ReadChoice::Suggested => self.extension == matched,
+                        ReadChoice::Original => self.extension.is_none(),
+                        ReadChoice::Other => {
+                            self.extension != matched && self.extension.is_none_or(|x| x.prompted)
+                        }
+                    }
+            })
             && self
                 .extension
                 .is_none_or(|e| self.route == Route::Guide && e.valid())
@@ -222,10 +264,18 @@ impl History {
             if row.owner != task || !turns.insert(row.turn) || !row.valid() {
                 return None;
             }
-            if row.extension.is_some_and(|x| x.prompted) || !questions.insert(row.question) {
+            // Older prompted observations do not identify the proposed
+            // range. Never infer adoption from such a row. A different
+            // choice counts against, but cannot train a rival extension.
+            if (row.extension.is_some_and(|x| x.prompted)
+                && row
+                    .suggestion
+                    .is_none_or(|s| s.choice == ReadChoice::Suggested))
+                || !questions.insert(row.question)
+            {
                 continue;
             }
-            if let Some(x) = row.extension {
+            if let Some(x) = row.extension.filter(|x| !x.prompted) {
                 *counts.entry((x, row.evidence)).or_insert(0usize) += 1;
             }
         }
@@ -233,6 +283,43 @@ impl History {
         counts.into_iter().find_map(|((extension, _), n)| {
             (n >= 2 && 2 * n > total).then_some((extension, n, total))
         })
+    }
+
+    /// Separate actual use of this precise proposal from the independent
+    /// observations supporting it. Do not expose a question or source.
+    pub(crate) fn choices<'a>(
+        owner: TaskId,
+        key: Key,
+        extension: ReadExtension,
+        others: impl Iterator<Item = (TaskId, &'a History)>,
+    ) -> Option<Choices> {
+        let mut tasks = HashSet::new();
+        let mut turns = HashSet::new();
+        let mut counts = Choices::default();
+        for (task, h) in others.take(OTHER_TASKS) {
+            if task == owner || !tasks.insert(task) {
+                continue;
+            }
+            let Some(row) =
+                h.0.iter()
+                    .rev()
+                    .find(|x| x.key == key && x.route == Route::Guide)
+            else {
+                continue;
+            };
+            let Some(s) = row.suggestion.filter(|s| s.offered == extension) else {
+                continue;
+            };
+            if row.owner != task || !turns.insert(row.turn) || !row.valid() {
+                return None;
+            }
+            match s.choice {
+                ReadChoice::Suggested => counts.suggested += 1,
+                ReadChoice::Original => counts.original += 1,
+                ReadChoice::Other => counts.other += 1,
+            }
+        }
+        (!turns.is_empty()).then_some(counts)
     }
 
     pub(super) fn is_empty(&self) -> bool {
@@ -422,6 +509,7 @@ mod tests {
             searches: 0,
             after_assessment: true,
             extension: None,
+            suggestion: None,
             closing: None,
         }
     }
@@ -432,6 +520,65 @@ mod tests {
                 turn: TurnId::new(),
                 ..row.clone()
             });
+        }
+    }
+
+    #[test]
+    fn responses_are_scoped_to_the_offered_range_and_contrary_reads_can_end_a_recommendation() {
+        let owner = TaskId::new();
+        let e = ReadExtension {
+            index: 0,
+            before: 0,
+            after: 1,
+            prompted: false,
+        };
+        let record = |n: &str, extension, choice: Option<ReadChoice>| {
+            let mut row = case(TaskId::new(), Route::Guide, 2, 3);
+            row.question = digest(n);
+            row.extension = extension;
+            row.suggestion = choice.map(|choice| Suggestion { offered: e, choice });
+            row
+        };
+        let accepted = ReadExtension {
+            prompted: true,
+            ..e
+        };
+        let different = ReadExtension {
+            before: 1,
+            ..accepted
+        };
+        let a = record("a", Some(e), None);
+        let b = record("b", Some(e), None);
+        let c = record("c", Some(accepted), Some(ReadChoice::Suggested));
+        let d = record("d", None, Some(ReadChoice::Original));
+        let f = record("f", Some(different), Some(ReadChoice::Other));
+        let data =
+            [&a, &b, &c, &d, &f].map(|row| (row.owner, History(VecDeque::from([row.clone()]))));
+        let all = || data.iter().map(|(id, history)| (*id, history));
+        assert_eq!(
+            History::extension(owner, a.key, all().take(3)),
+            Some((e, 2, 2))
+        );
+        assert_eq!(
+            History::extension(owner, a.key, all().take(4)),
+            Some((e, 2, 3))
+        );
+        assert!(History::extension(owner, a.key, all()).is_none());
+        assert_eq!(
+            History::choices(owner, a.key, e, all()),
+            Some(Choices {
+                suggested: 1,
+                original: 1,
+                other: 1
+            })
+        );
+        assert!(History::choices(owner, a.key, ReadExtension { before: 1, ..e }, all()).is_none());
+        for invalid in [
+            record("bad", None, Some(ReadChoice::Suggested)),
+            record("bad", Some(accepted), Some(ReadChoice::Original)),
+            record("bad", Some(accepted), Some(ReadChoice::Other)),
+        ] {
+            assert!(!invalid.valid());
         }
     }
 

@@ -196,7 +196,7 @@ def checkpoint_rows(root, owner):
             for r in rows:
                 check(
                     r["owner"] == owner
-                    and set(r) - {"closing", "extension"}
+                    and set(r) - {"closing", "extension", "suggestion"}
                     == {
                         "owner",
                         "turn",
@@ -219,6 +219,16 @@ def checkpoint_rows(root, owner):
                           and all(type(ext[k]) is int and ext[k] >= 0 for k in ("index", "before", "after"))
                           and ext["index"] < 4 and 1 <= ext["before"] + ext["after"] <= 2,
                           "invalid relative expansion")
+                if "suggestion" in r:
+                    use = r["suggestion"]
+                    opt = use["offered"]
+                    check(r["route"] == "guide" and set(use) == {"choice", "offered"}
+                          and set(opt) == {"index", "before", "after", "prompted"}
+                          and opt["prompted"] is False and opt["index"] in range(4)
+                          and all(type(opt[k]) is int and opt[k] >= 0 for k in ("index", "before", "after"))
+                          and 1 <= opt["before"] + opt["after"] <= 2 and use["choice"] in ("suggested", "original", "other")
+                          and (use["choice"] == "suggested") == (r.get("extension") == dict(opt, prompted=True)),
+                          "bad delivered range choice")
                 if "closing" in r:
                     entry = r["closing"]
                     check(

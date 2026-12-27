@@ -3,7 +3,9 @@
 use super::*;
 use crate::actor::evidence_review::{admitted_file_window, unique_file_review_source};
 use crate::execution::task_notes::guide_history::{Summary, Visit};
-use crate::execution::task_notes::guide_outcomes::{History, ReadExtension};
+use crate::execution::task_notes::guide_outcomes::{
+    History, ReadChoice, ReadExtension, Suggestion,
+};
 
 // GuideRange::valid limits each file to eight lines. Track just the
 // unobserved lines of this consultation, never previous or child bodies.
@@ -42,7 +44,7 @@ impl Gaps {
 
 pub(in crate::actor::project_memory) struct Cursor {
     targets: Vec<GuideRange>,
-    prompted: bool,
+    suggested: Option<ReadExtension>,
     lookup: usize,
     through: usize,
     remaining: Gaps,
@@ -52,6 +54,7 @@ pub(in crate::actor::project_memory) struct Cursor {
 
 pub(in crate::actor::project_memory) struct Step {
     pub alternative: Option<ModelMessage>,
+    proposed: Option<ReadExtension>,
     pub prompted: bool,
     assessment: Option<String>,
     pub first: bool,
@@ -92,7 +95,7 @@ impl Cursor {
                 index: index as u8,
                 before,
                 after,
-                prompted: self.prompted,
+                prompted: self.suggested.is_some(),
             };
             change.range(&self.targets)?;
             if result.replace(change).is_some() {
@@ -100,6 +103,39 @@ impl Cursor {
             }
         }
         result
+    }
+
+    pub(in crate::actor::project_memory) fn choice(
+        &self,
+        pages: &[FileBodyWindow],
+        actual: Option<ReadExtension>,
+    ) -> Option<Suggestion> {
+        let offered = self.suggested?;
+        if usize::from(self.visit.missing) != self.targets.len() {
+            return None;
+        }
+        let choice = if actual
+            == Some(ReadExtension {
+                prompted: true,
+                ..offered
+            }) {
+            ReadChoice::Suggested
+        } else if pages.len() == self.targets.len()
+            && usize::from(self.visit.reads) == pages.len()
+            && self.targets.iter().all(|r| {
+                pages.iter().any(|p| {
+                    p.complete
+                        && p.path == r.path
+                        && p.start_line == Some(r.start_line)
+                        && p.end_line == Some(r.end_line)
+                })
+            })
+        {
+            ReadChoice::Original
+        } else {
+            ReadChoice::Other
+        };
+        Some(Suggestion { offered, choice })
     }
 
     pub(in crate::actor::project_memory) fn filled(
@@ -193,7 +229,8 @@ impl RuntimeActor {
         owner: TaskId,
         guide: &ActiveGuide,
         tool: &ToolSpec,
-    ) -> Option<ModelMessage> {
+        remaining: usize,
+    ) -> Option<(ModelMessage, ReadExtension)> {
         let (extension, support, samples) = History::extension(
             owner,
             guide.key,
@@ -214,14 +251,32 @@ impl RuntimeActor {
         {
             return None;
         }
-        super::super::learning::message(
-            "guide_alternative",
-            json!({
-                "tool":self.services.model_transport().model_tool_name("fs.read"),
-                "read":range, "matching_tasks":support, "eligible_tasks":samples,
-                "optional":"Other tasks read these extra lines before answering. You may substitute this range for the same path or ignore it. Verify the current source."
-            }),
-        )
+        let mut body = json!({
+            "tool":self.services.model_transport().model_tool_name("fs.read"),
+            "read":range, "matching_tasks":support, "eligible_tasks":samples,
+            "optional":"Other tasks read these extra lines. Use this range or the original. Earlier choices do not verify the current answer."
+        });
+        if let Some(previous) = History::choices(
+            owner,
+            guide.key,
+            extension,
+            self.state
+                .tasks
+                .list_records()
+                .iter()
+                .rev()
+                .filter(|task| task.id != owner)
+                .map(|task| (task.id, &task.resume.task_notes.guide_outcomes)),
+        ) {
+            body["previous_choices"] = json!(previous);
+            if body.to_string().len() > remaining {
+                body.as_object_mut()?.remove("previous_choices");
+            }
+        }
+        Some((
+            super::super::learning::message("guide_alternative", body)?,
+            extension,
+        ))
     }
 
     pub(in crate::actor::project_memory) fn guide_summary(
@@ -374,18 +429,16 @@ impl RuntimeActor {
             )
             && missing.ranges(&guide.ranges) == guide.ranges
         {
-            spec.and_then(|tool| self.guide_extension(owner, &guide, tool))
-                .filter(|extra| {
-                    advice
-                        .review
-                        .as_ref()
-                        .is_some_and(|m| m.content.len() + extra.content.len() <= 1536)
-                })
+            let remaining = 1536usize.saturating_sub(advice.review.as_ref()?.content.len());
+            spec.and_then(|tool| self.guide_extension(owner, &guide, tool, remaining))
+                .filter(|(extra, _)| extra.content.len() <= remaining)
         } else {
             None
         };
+        let (alternative, proposed) = alternative.unzip();
         advice.guide = Some(Box::new(Step {
             alternative,
+            proposed,
             prompted: false,
             assessment,
             owner,
@@ -438,7 +491,7 @@ impl Step {
                 }
                 turn.project_recall.guide_visit = Some(Box::new(Cursor {
                     targets: self.guide.ranges,
-                    prompted: self.prompted,
+                    suggested: self.proposed.filter(|_| self.prompted),
                     lookup: self.guide.lookup_step,
                     through,
                     remaining: self.presented,

@@ -221,6 +221,129 @@ fn empty_local_list(
     listed.then_some(paths)
 }
 
+/// A capability search can coincide with the source search. A rejected
+/// project list is not a lookup. Neither sibling supplies a location.
+fn discovery_sibling(
+    call: &agent_contracts::ToolCall,
+    result: &TurnFrameStep,
+    symbol: &str,
+) -> Option<&'static str> {
+    let TurnFrameStep::ToolResult {
+        output,
+        facts: Some(facts),
+        disposition: ToolResultDisposition::TransientNoPersist,
+        ..
+    } = result
+    else {
+        return None;
+    };
+    if call.id.is_empty()
+        || output.call_id != call.id
+        || output.tool_name != call.name
+        || output.artifact_ref.is_some()
+    {
+        return None;
+    }
+    let native = output.native_execution_facts()?;
+    if ![facts.as_ref(), &native].iter().all(|f| {
+        f.may_mutate_workspace() == Some(false)
+            && f.approval_refusal().is_none()
+            && f.failure_diagnosis().is_none()
+            && f.resource_touches().is_empty()
+    }) {
+        return None;
+    }
+    if call.name == "capability.manage"
+        && output.ok
+        && output.metadata["op"] == "search"
+        && call.arguments == json!({"op":"search","query":symbol})
+    {
+        return Some("capability_search");
+    }
+    if call.name == PROJECT_MEMORY_TOOL
+        && call.arguments["op"] == "list"
+        && call
+            .arguments
+            .as_object()?
+            .keys()
+            .all(|k| matches!(k.as_str(), "op" | "limit"))
+        && call
+            .arguments
+            .get("limit")
+            .is_none_or(serde_json::Value::is_u64)
+        && !output.ok
+        && output.metadata["executed"] == false
+        && output.failure_class() == Some(agent_contracts::ToolFailureClass::SchemaMismatch)
+        && native.argument_schema_repair()?.pointer == "/op"
+        && native.argument_schema_repair() == facts.argument_schema_repair()
+    {
+        return Some("rejected_project_list");
+    }
+    None
+}
+
+fn first_search<'a>(
+    steps: &'a [TurnFrameStep],
+    input: &ModelInput,
+    symbol: &str,
+) -> Option<(Search<'a>, Option<&'static str>)> {
+    let (
+        TurnFrameStep::AssistantToolCalls {
+            calls,
+            response_state,
+            ..
+        },
+        results,
+    ) = steps.split_first()?
+    else {
+        return None;
+    };
+    if !(1..=2).contains(&calls.len()) || results.len() != calls.len() {
+        return None;
+    }
+    let mut sibling = None;
+    let mut found = None;
+    let mut ids = BTreeSet::new();
+    for call in calls {
+        if !ids.insert(&call.id) {
+            return None;
+        }
+        let step = results.iter().find(|step| {
+            matches!(step,TurnFrameStep::ToolResult{output,..}
+            if output.call_id==call.id)
+        })?;
+        if call.name == "search.grep" && found.is_none() {
+            found = Some((call, step));
+        } else {
+            if response_state.as_ref().is_some_and(|s| !s.items.is_empty()) || sibling.is_some() {
+                return None;
+            }
+            sibling = Some(discovery_sibling(call, step, symbol)?);
+        }
+    }
+    let (q, step) = found?;
+    if q.arguments.get("literal").is_some_and(|v| v != true)
+        || q.arguments["pattern"] != symbol
+        || q.arguments
+            .as_object()?
+            .keys()
+            .any(|k| !matches!(k.as_str(), "pattern" | "literal" | "limit"))
+        || q.arguments
+            .get("limit")
+            .is_some_and(|n| n.as_u64().is_none_or(|v| v == 0))
+    {
+        return None;
+    }
+    let (output, facts) = sources::visible_search_result(steps, q, step, input)?;
+    let observed = sources::searched(output, facts, &q.arguments)?;
+    let matches = sources::matches(
+        observed,
+        &output.model_content,
+        output.metadata["returned"].as_u64()?,
+    )?;
+    Some((Search { observed, matches }, sibling))
+}
+
 impl RuntimeActor {
     /// Revisit a previously seen guide when the first source search was
     /// ambiguous, or a local note listing could be mistaken for its absence.
@@ -299,32 +422,10 @@ impl RuntimeActor {
             msg.name = Some("guide_choice".into());
             return Some(msg);
         }
-        let [
-            TurnFrameStep::AssistantToolCalls { calls, .. },
-            TurnFrameStep::ToolResult { .. },
-        ] = steps
-        else {
-            return None;
-        };
-        let [q] = calls.as_slice() else { return None };
-        // An unadorned ASCII identifier is also literal under the default
-        // search syntax. Respect explicit regex mode and any scope filters.
-        // A result limit is safe only because search() verifies completeness.
-        if q.name != "search.grep"
-            || q.arguments.get("literal").is_some_and(|v| v != true)
-            || q.arguments["pattern"] != symbol
-            || q.arguments
-                .as_object()?
-                .keys()
-                .any(|k| !matches!(k.as_str(), "literal" | "pattern" | "limit"))
-            || q.arguments
-                .get("limit")
-                .is_some_and(|n| n.as_u64().is_none_or(|v| v == 0))
-            || !self.inspection_context(true)
-        {
+        let (result, sibling) = first_search(steps, input, symbol)?;
+        if sibling != Some("rejected_project_list") && !self.inspection_context(true) {
             return None;
         }
-        let result = search(turn, input, 2)?;
         if result.matches.len() <= sources::MAX_OPTIONS {
             return None;
         }
@@ -356,11 +457,19 @@ impl RuntimeActor {
             msg.name = Some("guide_refresh".into());
             return Some(msg);
         }
+        let tool = self
+            .services
+            .model_transport()
+            .model_tool_name(PROJECT_MEMORY_TOOL);
         let body = json!({
             "matching_files":result.matches.len(),"guide_files":count,
-            "lookup_tool":self.services.model_transport().model_tool_name(PROJECT_MEMORY_TOOL),
+            "lookup_tool":tool,
             "lookup":{"op":"search","query":key.memory_id,"limit":1},
-            "guidance":"Matches exceed one read batch. The earlier guide covers a subset at the searched versions. Inspect it if the entry is unclear, or read the active path directly. Verify the current originals."
+            "guidance":match sibling {
+                Some("capability_search") => format!("The catalog did not consult project memory. To narrow these matches use {tool} with lookup unchanged, or inspect known files. Verify the originals."),
+                Some(_) => format!("The project list was rejected. To narrow these matches use {tool} with lookup unchanged, or inspect known files. Verify the originals."),
+                None => "Matches exceed one read batch. The earlier guide covers a subset at the searched versions. Inspect it if the entry is unclear, or read the active path directly. Verify the current originals.".to_owned()
+            }
         }).to_string();
         if body.len() > 768 {
             return None;

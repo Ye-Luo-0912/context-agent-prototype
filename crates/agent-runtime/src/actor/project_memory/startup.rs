@@ -233,7 +233,7 @@ impl RuntimeActor {
     }
 
     pub(in crate::actor) fn last_investigation_request(&self) -> bool {
-        self.inspection_context(false)
+        (self.inspection_context(false) || self.received_read_only_handoff())
             && self
                 .services
                 .model_transport()
@@ -281,6 +281,10 @@ impl RuntimeActor {
     }
 
     pub(super) fn inspection_context(&self, allow_start: bool) -> bool {
+        self.inspection_with_handoff(allow_start, false)
+    }
+
+    pub(super) fn inspection_with_handoff(&self, allow_start: bool, partial_shown: bool) -> bool {
         self.inspection_task()
             && self.state.turn.as_ref().is_some_and(|turn| {
                 turn.turn_frame
@@ -291,7 +295,7 @@ impl RuntimeActor {
                             || only_inspection(
                                 steps,
                                 if allow_start {
-                                    turn.research.parent_targets().is_some()
+                                    partial_shown || turn.research.parent_targets().is_some()
                                 } else {
                                     turn.research
                                         .excerpts_received(turn.execution.directive_revision)
@@ -304,8 +308,8 @@ impl RuntimeActor {
             })
     }
 
-    /// A plain answer can still state limits after a partial handoff. This
-    /// does not remove any tools from the preceding decision.
+    /// A partial handoff only supports communicating the limits. A
+    /// confirmed last slot can be reserved without inferring coverage.
     pub(in crate::actor) fn received_read_only_handoff(&self) -> bool {
         self.inspection_task()
             && self.state.turn.as_ref().is_some_and(|turn| {

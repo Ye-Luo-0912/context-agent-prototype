@@ -6037,6 +6037,15 @@ impl RuntimeActor {
         let snapshot = feedback.snapshot?;
         let remaining = snapshot.remaining_forwards();
         if remaining == 1 && self.last_investigation_request() {
+            if self.received_read_only_handoff()
+                && self.state.turn.as_ref().is_some_and(|turn| {
+                    !turn
+                        .research
+                        .excerpts_received(turn.execution.directive_revision)
+                })
+            {
+                return Some("RUN BUDGET CLOSEOUT remaining_requests=1. No complete set of independent excerpts is confirmed. Give the supported result from current sources and name the gap. No more tools. This reply does not close the durable task.".into());
+            }
             return Some("RUN BUDGET CLOSEOUT remaining_requests=1. Give the supported answer now. State exactly what could not be verified. This reply does not close the durable task.".into());
         }
         let headroom = agent_contracts::CLOSEOUT_REQUEST_HEADROOM;

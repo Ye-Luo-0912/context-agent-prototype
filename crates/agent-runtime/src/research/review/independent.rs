@@ -3,6 +3,43 @@
 use super::*;
 
 impl ResearchHistory {
+    /// Resolve file numbers on this live report-only operation. A saved
+    /// handoff keeps the ordinary path form so old responses are never
+    /// interpreted under a later offer. No range or finding is inferred.
+    pub(crate) fn expand_file_numbers(&self, text: &str) -> Option<String> {
+        if text.len() > MAX_REPORT_BYTES || text.chars().count() > MAX_REPORT_CHARS {
+            return None;
+        }
+        let mut raw = parse_arguments_strict(report_text(text)).ok()?;
+        let body = if raw.as_object()?.len() == 1 && raw.get("format").is_some() {
+            raw.get_mut("format")?
+        } else {
+            &mut raw
+        };
+        let claims = body.get_mut("claims")?.as_array_mut()?;
+        let paths = &self.coverage.allowed_paths;
+        if claims.is_empty() || claims.len() > paths.len() || paths.len() > 4 {
+            return None;
+        }
+        let mut seen = BTreeSet::new();
+        for claim in claims {
+            let [file, _, _, _] = claim.as_array_mut()?.as_mut_slice() else {
+                return None;
+            };
+            let index = usize::try_from(file.as_u64()?).ok()?.checked_sub(1)?;
+            if index >= paths.len() || !seen.insert(index) {
+                return None;
+            }
+            *file = json!(paths.iter().nth(index)?);
+        }
+        let canonical = raw.to_string();
+        if canonical.len() > MAX_REPORT_BYTES || canonical.chars().count() > MAX_REPORT_CHARS {
+            return None;
+        }
+        Report::decode(&canonical, true)?;
+        Some(canonical)
+    }
+
     /// A read-only final report is possible only when all requested
     /// originals are still in the child's actual protocol frame. Older
     /// context snippets and a coverage bitmap alone are insufficient.
@@ -63,6 +100,7 @@ pub(super) fn goal(
     read_tool: &str,
     slots: usize,
     coverage: &ResearchCoverage,
+    report_only: bool,
 ) -> ModelMessage {
     if review.child_selects_targets() {
         let mut data = json!({
@@ -80,7 +118,16 @@ pub(super) fn goal(
                     .collect::<Vec<_>>()
             );
         }
-        if slots == 1 || coverage.has_reads() {
+        if report_only {
+            data["file_numbers"] = json!(
+                "One-based in paths order. Use each once. Claims may also all use exact paths."
+            );
+            data["guidance"] = json!(
+                "Return JSON. One claim per file: [file number, first line, last line, finding]. Choose 1-3 actual adjacent lines. Use up to 160 characters for a finding or open question. Optional answers cite one-based claim positions."
+            );
+            data["format"] =
+                json!({"claims":[[1,1,2,"finding"]],"open":[],"answers":{"field":["value",[1]]}});
+        } else if slots == 1 || coverage.has_reads() {
             data["guidance"] = json!(
                 "Return JSON. Exactly one claim per file with the path and 1-3 adjacent lines you read. One line up to 160 characters per finding or open question. Optional answers use field names from the question and one-based claim numbers. Omit unknowns."
             );
@@ -124,14 +171,16 @@ struct Report {
     answers: Option<Value>,
 }
 
+fn report_text(text: &str) -> &str {
+    let text = text.trim();
+    text.strip_prefix("```json\n")
+        .and_then(|s| s.strip_suffix("\n```"))
+        .unwrap_or(text)
+}
+
 impl Report {
     fn decode(text: &str, chosen: bool) -> Option<Self> {
-        let text = text.trim();
-        let raw = text
-            .strip_prefix("```json\n")
-            .and_then(|s| s.strip_suffix("\n```"))
-            .unwrap_or(text);
-        let mut record = parse_arguments_strict(raw).ok()?;
+        let mut record = parse_arguments_strict(report_text(text)).ok()?;
         // Only the exact single template wrapper is harmless. Unknown
         // fields, nested wrappers and duplicate keys still fail closed.
         if chosen && record.as_object()?.len() == 1 && record.get("format").is_some() {

@@ -178,6 +178,22 @@ impl ResearchState {
         Some((goal, &handoff.coverage))
     }
 
+    /// Only the admitted path set may supply a fallback after a child
+    /// could not establish a complete citation map. Never copy guessed
+    /// paths, line numbers or answers from the unconfirmed report.
+    pub(super) fn incomplete_scope(&self) -> Option<(&[String], &ResearchCoverage)> {
+        let request = &self.choice.as_ref()?.request;
+        let h = self.handoff.as_ref()?;
+        if !self.closed
+            || !request.review.as_ref()?.child_selects_targets()
+            || !h.coverage.can_suggest_targets()
+            || self.parent_targets().is_some()
+        {
+            return None;
+        }
+        Some((&request.paths, &h.coverage))
+    }
+
     pub(super) fn inquiry_decisions(&self, question: &str) -> Option<usize> {
         (self.choice.as_ref()?.request.question == question).then_some(self.decisions)
     }
@@ -955,9 +971,12 @@ impl RuntimeActor {
                         input.tool_schemas.clear();
                     }
                 }
-                input
-                    .current_state_frame
-                    .push(history.review_goal(review, &tool, slots));
+                input.current_state_frame.push(history.review_goal(
+                    review,
+                    &tool,
+                    slots,
+                    report_only,
+                ));
             }
             let mut budget = serde_json::json!({
                 "decisions_left_including_this":slots,
@@ -1277,9 +1296,16 @@ impl RuntimeActor {
                 self.stop_research(ResearchStopReason::EmptyResponse).await;
             } else {
                 research.closed = true;
-                research.handoff = research.history.take().map(|history| ResearchHandoff {
-                    coverage: history.into_coverage(),
-                    report: ResearchReport::Final(bounded_preview(&content, MAX_REPORT_CHARS)),
+                research.handoff = research.history.take().map(|history| {
+                    let expanded = text_only
+                        .then(|| history.expand_file_numbers(&content))
+                        .flatten();
+                    ResearchHandoff {
+                        coverage: history.into_coverage(),
+                        report: ResearchReport::Final(
+                            expanded.unwrap_or_else(|| bounded_preview(&content, MAX_REPORT_CHARS)),
+                        ),
+                    }
                 });
             }
             return;

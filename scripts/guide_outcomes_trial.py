@@ -16,6 +16,7 @@ import shutil
 
 import decision_adoption_trial as study
 import adaptive_decision_cases as adaptive
+import feedback_decision_cases as feedback
 from continuation_behavior_trial import check, digest, fingerprint, write_json
 from decision_adoption_cases import grade
 from decision_evidence_loopback import events
@@ -156,8 +157,10 @@ def stage(req, body, q, spec):
     return info
 
 
-async def measure(exe, folder, project, q, spec, channel, live, used):
+async def measure(exe, folder, project, q, spec, channel, live, used, focus_owner=None):
     recorded, forwarded = [], []
+    initial = len(channel[-1].attempts)
+    check(initial == (feedback.HISTORY_REQUESTS if focus_owner else 0), "unexpected local setup usage")
     setup = spec["setup"]
     limit = spec["max_forwards"]
     seed = study.project_digest(spec["project"])
@@ -171,16 +174,22 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
         observed = stage(req, body, q, spec)
         if spec.get("adaptive"):
             adaptive.observe(req, q, spec, observed)
+        if spec.get("feedback"):
+            feedback.observe(req, observed)
         observed["setup"] = n <= len(setup)
         recorded.append(observed)
         if observed["setup"]:
             action = setup[n - 1]
             if action in ("assess-renewal", "omit-id"):
                 action = adaptive.setup_step(req, action)
+            if action == "consult":
+                action = feedback.lookup(req)
         else:
             pos = n - len(setup)
             if pos == 1 and spec.get("adaptive"):
                 adaptive.ready(req, q, spec, recorded)
+            if pos == 1 and spec.get("feedback"):
+                feedback.ready(spec, q, observed)
             if pos == 1 and spec["kind"] == "preset":
                 check(observed["child"], "preset did not start a child")
             if pos == 1 and spec["kind"] == "maintain" and setup:
@@ -195,8 +204,12 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
                 if gate is None:
                     gate = study.Provider(folder, dict(spec, name="outcome-" + spec["name"]))
                 return gate.send(body)
-            action = (adaptive.local(q, spec, req, pos, rehearse) if spec.get("adaptive")
-                      else rehearse(q, spec, req, pos))
+            if spec.get("feedback"):
+                action = feedback.local(q, spec, req, pos, rehearse)
+            elif spec.get("adaptive"):
+                action = adaptive.local(q, spec, req, pos, rehearse)
+            else:
+                action = rehearse(q, spec, req, pos)
         if isinstance(action, dict):
             return script_response([], n, json.dumps(action))
         return script_response(action, n)
@@ -205,7 +218,8 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
     try:
         try:
             result = await study.session.run(
-                exe, folder, project, spec["name"], [], mode="deliberate", early_ranges=True,
+                exe, folder, project, "cycle" if focus_owner else spec["name"], [], mode="deliberate",
+                early_ranges=True, owner=focus_owner, steer=bool(focus_owner),
                 child=spec["uses_child"], research_paths=q.paths, child_reads=[], delegate=respond,
                 channel=channel, question=spec["prompt"],
             )
@@ -216,7 +230,7 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
         if gate is not None:
             forwarded = gate.finish(used)
 
-    check(not channel[-1].budget_unknown and len(channel[-1].attempts) == len(recorded)
+    check(not channel[-1].budget_unknown and len(channel[-1].attempts) == initial + len(recorded)
           and all(v["state"] == "completed" for v in channel[-1].attempts), "unsettled session")
     trace = study.count_operations(folder, recorded)
     if live:
@@ -245,7 +259,8 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
 
 async def conduct(args, out, live, log, used):
     approved = {}
-    matrix = (adaptive.correction_cases() if args.check_correction else
+    matrix = (feedback.cases() if args.feedback_helper else
+              adaptive.correction_cases() if args.check_correction else
               adaptive.followup() if args.check_handoff else adaptive.cases() if args.adaptive
               else candidate_cases() if args.candidate_start else cases())
     maximum = sum(spec["max_forwards"] for _, spec in matrix)
@@ -271,13 +286,22 @@ async def conduct(args, out, live, log, used):
                 return stack.enter_context(study.session.transport(dest, dict(study.LIMITS, max_requests=count)))
 
             maintenance = kind in ("maintain", "optional")
+            with_history = kind in ("history", "consult", "known") and spec.get("feedback")
             if maintenance:
                 editor = channel("editor", 8)
                 owner = await study.seed(exe, directory, project, replace(q, old_target=True), editor)
             budget = spec["max_forwards"] + len(spec["setup"])
-            reader = channel(name, budget)
+            reader = channel(name, budget + (feedback.HISTORY_REQUESTS if with_history else 0))
+            focus_owner = None
+            if with_history:
+                focus_owner = await feedback.history(exe, args.feedback_helper, directory, project, q, reader)
             folder = directory / name
-            result, row = await measure(exe, folder, project, q, spec, reader, live, used)
+            result, row = await measure(exe, folder, project, q, spec, reader, live, used, focus_owner)
+            if focus_owner and result:
+                check(result["task"] == focus_owner, "wrong history consumer")
+                delivered = checkpoint_rows(directory, focus_owner)
+                row["routes"] = [r["route"] for r in delivered]
+                row["choice"] = [r["suggestion"]["choice"] for r in delivered if "suggestion" in r]
             log["cases"].append(row)
             check(len(used) <= maximum, "forward ceiling")
             if maintenance:
@@ -315,6 +339,8 @@ async def conduct(args, out, live, log, used):
 
 def rehearsal_ok(log):
     rows = {row["name"]: row for row in log["cases"]}
+    if "one-file" in rows:
+        return feedback.verify(log)
     if any(name in rows for name in ("from-user", "together", "missing-id")):
         return adaptive.verify(log)
     if "correct-locations" in rows:
@@ -337,6 +363,8 @@ async def main(args):
     directory = args.output.resolve()
     live = bool(args.run_free)
     def inputs():
+        if args.feedback_helper:
+            return feedback.plan(args.binary, args.base, args.feedback_helper)
         if args.adaptive or args.check_handoff or args.check_correction:
             return adaptive.plan(args.binary, args.base, args.check_handoff, args.check_correction)
         return design(args.binary, args.base, args.candidate_start)
@@ -380,6 +408,8 @@ if __name__ == "__main__":
     cli.add_argument("--base", required=True, type=Path)
     cli.add_argument("--output", required=True, type=Path)
     modes = cli.add_mutually_exclusive_group()
+    modes.add_argument("--feedback-helper", type=Path,
+                       help="New decision cases. Requires the verification_cycle focus fixture.")
     modes.add_argument("--check-correction", action="store_true",
                        help="New synthetic recovery from a missing guide id, plus a fresh second opinion.")
     modes.add_argument("--check-handoff", action="store_true",

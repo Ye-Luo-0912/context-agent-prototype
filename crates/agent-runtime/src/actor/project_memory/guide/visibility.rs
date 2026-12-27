@@ -98,6 +98,62 @@ fn packed(turn: &ActiveTurn, input: &ModelInput) -> Vec<(usize, FileBodyWindow)>
 }
 
 impl ActiveTurn {
+    /// Describe a transition in the actual parent inputs. The complete
+    /// page must have its own consumed receipt on this directive. Never
+    /// infer exposure from a cached body or an offered selection.
+    pub(in crate::actor::project_memory) fn narrowed_pages(
+        &self,
+        visible: &[FileBodyWindow],
+    ) -> Option<Vec<serde_json::Value>> {
+        let recall = &self.project_recall;
+        let previous = &self.view_usage.pressure;
+        if recall.directive_revision != Some(self.execution.directive_revision)
+            || self.view_usage.selection_revision != recall.directive_revision
+            || previous.consumed_steps() <= recall.lesson_start
+            || previous.consumed_steps() >= self.turn_frame.steps.len()
+            || self
+                .turn_frame
+                .steps
+                .len()
+                .saturating_sub(recall.lesson_start)
+                > MAX_STEPS
+        {
+            return None;
+        }
+        let (_, ranges) = selected_ranges(self)?;
+        let mut result = Vec::new();
+        for target in ranges {
+            let Some(whole) = previous.previous().iter().find(|w| {
+                w.covers_file
+                    && w.complete
+                    && w.path == target.path
+                    && w.revision.is_some()
+                    && w.revision == target.revision
+            }) else {
+                continue;
+            };
+            if !recall.guide_reads.whole.iter().any(|i| {
+                (recall.lesson_start..previous.consumed_steps()).contains(i)
+                    && original(self, *i).is_some_and(|(_, w)| w == *whole)
+            }) {
+                continue;
+            }
+            let (Some(1), Some(total)) = (whole.start_line, whole.end_line) else {
+                continue;
+            };
+            let Some((start, end)) = contiguous_display(visible, &target, total) else {
+                continue;
+            };
+            result.push(
+                json!({"path":target.path,"visible":[start,end],"earlier_whole_lines":total}),
+            );
+            if result.len() == 2 {
+                break;
+            }
+        }
+        (!result.is_empty()).then_some(result)
+    }
+
     /// A gaps-only delegation can omit a page only when its original call
     /// reached the parent and the same body remains in the new preview.
     pub(in crate::actor) fn parent_delegation_pages(
@@ -228,6 +284,48 @@ impl ActiveTurn {
     }
 }
 
+/// Do not span a hole between excerpts, or collapse multiple revisions
+/// into a claim of contiguous coverage.
+fn contiguous_display(
+    visible: &[FileBodyWindow],
+    target: &FileBodyWindow,
+    total: u32,
+) -> Option<(u32, u32)> {
+    if target.revision.is_none() || !target.complete || target.covers_file {
+        return None;
+    }
+    let mut first = u32::MAX;
+    let mut last = 0;
+    for w in visible.iter().filter(|w| w.path == target.path) {
+        if w.covers_file || w.revision != target.revision {
+            return None;
+        }
+        // A shortened reference to an earlier copy can coexist with
+        // the actual read. As in the consumed windows, it contributes
+        // no lines and cannot bridge gaps between complete excerpts.
+        if !w.complete {
+            continue;
+        }
+        let (a, b) = (w.start_line?, w.end_line?);
+        if a == 0 || a > b || b > total {
+            return None;
+        }
+        first = first.min(a);
+        last = last.max(b);
+    }
+    if first > target.start_line? || last < target.end_line? || (first == 1 && last == total) {
+        return None;
+    }
+    visible_body_windows_cover(
+        visible,
+        &target.path,
+        target.revision.as_deref(),
+        Some(first),
+        Some(last),
+    )
+    .then_some((first, last))
+}
+
 /// Reconstruct only for an explicit selected-line proposal. The code
 /// creating the proposal examines just the selected ranges.
 pub(in crate::actor::project_memory) fn selected_pages(
@@ -253,4 +351,62 @@ pub(in crate::actor::project_memory) fn selected_pages(
         pages.insert(w.path, body);
     }
     Some(pages)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_excerpt_cannot_hide_a_hole_or_a_stale_version() {
+        let page = |a, b| FileBodyWindow {
+            path: "a".into(),
+            revision: Some("a".repeat(64)),
+            start_line: Some(a),
+            end_line: Some(b),
+            complete: true,
+            covers_file: false,
+        };
+        let target = page(3, 4);
+        let reference = FileBodyWindow {
+            complete: false,
+            ..page(1, 20)
+        };
+        assert_eq!(
+            contiguous_display(&[reference.clone(), page(3, 5)], &target, 20),
+            Some((3, 5))
+        );
+        assert_eq!(
+            contiguous_display(&[page(4, 5), page(2, 3)], &target, 20),
+            Some((2, 5))
+        );
+        for pages in [
+            vec![reference.clone(), page(3, 4), page(6, 7)],
+            vec![
+                FileBodyWindow {
+                    revision: Some("b".repeat(64)),
+                    ..reference
+                },
+                page(3, 5),
+            ],
+            vec![page(3, 4), page(6, 7)],
+            vec![page(2, 3)],
+            vec![page(1, 20)],
+            vec![page(1, 21)],
+            vec![FileBodyWindow {
+                complete: false,
+                ..page(3, 4)
+            }],
+            vec![FileBodyWindow {
+                revision: Some("b".repeat(64)),
+                ..page(3, 4)
+            }],
+            vec![FileBodyWindow {
+                covers_file: true,
+                ..page(3, 4)
+            }],
+        ] {
+            assert!(contiguous_display(&pages, &target, 20).is_none());
+        }
+    }
 }
