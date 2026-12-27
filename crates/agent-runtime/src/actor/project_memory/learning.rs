@@ -94,10 +94,17 @@ impl Candidate {
         proposal.as_object_mut()?.remove("id");
         if proposal["plan"]["kind"] == "guide" {
             proposal.as_object_mut()?.remove("evidence_paths");
-            if self.replacement.is_some() {
+            let with_reply = specs
+                .iter()
+                .any(super::super::task_notes::offers_guide_reply);
+            if self.replacement.is_some() || with_reply {
                 let mut body = json!({
                     "source":self.source,"proposal":proposal,"candidate":self.token,
-                    "optional":"Check the originals, especially imports. Skip or use retain alone now with a new id. To change lines include a plan with the same paths in order. Task only. Sharing needs separate approval."
+                    "optional": match (self.replacement.is_some(), with_reply) {
+                        (true, true) => "Check the lines. Skip or retain alone now. To edit, keep paths in order. Add reply to submit your answer for review with this local save. Sharing needs approval.",
+                        (false, true) => "Optional. To keep this guide for the task, call retain alone now. Add reply for ordinary answer review in the same decision. Sharing needs approval.",
+                        _ => "Check the originals, especially imports. Skip or use retain alone now with a new id. To change lines include a plan with the same paths in order. Task only. Sharing needs separate approval."
+                    }
                 });
                 if specs
                     .iter()
@@ -279,6 +286,7 @@ impl ActiveTurn {
             candidate,
             plan: edited,
             attention,
+            ..
         } = request
         else {
             return None;

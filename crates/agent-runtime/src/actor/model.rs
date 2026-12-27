@@ -1426,7 +1426,7 @@ impl RuntimeActor {
                 {
                     let mut frame = turn.turn_frame.clone();
                     if self.services.deliberate_guides() {
-                        super::project_memory::project_unavailable(&mut frame);
+                        super::project_memory::project_tool_arguments(&mut frame);
                     }
                     turn.reply_evidence
                         .label_unconfirmed_file_reads(&mut frame, &turn.execution);
@@ -2035,11 +2035,17 @@ impl RuntimeActor {
             }
             if self.services.deliberate_guides() {
                 properties["candidate"]["description"] = serde_json::json!(
-                    "Use retain with a lesson_candidate and new id, or assess_guide with the current assessment candidate and verdict. Call alone."
+                    "Call alone. Retain the current candidate with a new id, or assess_guide with its verdict."
                 );
+                if self.guide_reply_surface() {
+                    properties["reply"] = serde_json::json!({
+                        "type":"string","minLength":1,"maxLength":agent_contracts::MAX_TOOL_MODEL_CONTENT_CHARS,
+                        "description":"Optional on guide retain only. Your ordinary answer for review after local save."
+                    });
+                }
                 properties["verdict"] = serde_json::json!({
                     "type":"string","enum":["useful","defer","retire","reset"],
-                    "description":"assess_guide only. Local to this version and task. List to reset a preference. No publication or deletion."
+                    "description":"assess_guide for this task and version. List to reset. No publication or deletion."
                 });
             }
             if self.services.inquiry() {
@@ -3680,6 +3686,7 @@ impl RuntimeActor {
         let mut research_progress = None;
         let mut research_review = None;
         let mut admitted_quotes = None;
+        let mut cited_answers = None;
         let mut independent_findings = false;
         let (research_included, research_findings) = if let Some(packet) =
             Box::pin(self.current_research_report()).await
@@ -3921,6 +3928,7 @@ impl RuntimeActor {
                     && let Some(turn) = &self.state.turn
                 {
                     independent_findings = card.includes_claims;
+                    cited_answers = card.answers;
                     admitted_quotes = Some(card.quoted);
                     reply_sources.bind_research_revisions(turn.research.delegated_revisions());
                 }
@@ -4396,6 +4404,7 @@ impl RuntimeActor {
         }
         // Price optional reflection only after the actual checked handoff
         // and any actionable coverage gaps. No extra decision is scheduled.
+        let mut first_comparison = false;
         if let Some(quoted) = admitted_quotes.as_deref()
             && let Some(message) = self.parent_comparison(&final_inputs.actual.input, quoted)
         {
@@ -4403,7 +4412,21 @@ impl RuntimeActor {
                 final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
                     self.closeout_body_bytes(input)
                 });
-            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            first_comparison =
+                final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        let mut compared = None;
+        if let Some(answers) = cited_answers.as_ref()
+            && let Some((message, stamp)) =
+                self.compare_research_fields(&final_inputs.actual.input, answers, first_comparison)
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                compared = stamp;
+            }
         }
         if let Some(room) = wire.as_ref() {
             let body_bytes = room.body_bytes;
@@ -4955,6 +4978,7 @@ impl RuntimeActor {
                 research_included,
                 admitted_quotes.as_deref(),
                 research_status_shown,
+                compared,
             );
         }
         if self.services.transfer()
@@ -5540,6 +5564,17 @@ impl RuntimeActor {
             Some(notes)
         });
         let protocol_bodies = self.eligible_protocol_bodies();
+        // Use the same closing choices for pricing, repacks and dispatch.
+        // Only offer an ordinary reply on the eligible inspection surface.
+        let inspection;
+        let assembler = if self.guide_reply_surface()
+            && tools.iter().any(super::task_notes::offers_guide_reply)
+        {
+            inspection = assembler.clone().with_guide_reply();
+            &inspection
+        } else {
+            assembler
+        };
         let (mut input, mut stats) = assembler.assemble_with_protocol_body_limit(
             focus,
             task,

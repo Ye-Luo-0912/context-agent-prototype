@@ -122,6 +122,8 @@ CARDS = {
     "research_goal",
     "research_check",
     "research_comparison",
+    "research_differences",
+    "research_reconsider",
     "source_lookup",
     "source_guide",
     "research_coverage",

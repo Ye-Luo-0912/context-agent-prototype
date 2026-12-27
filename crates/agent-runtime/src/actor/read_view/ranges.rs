@@ -136,6 +136,14 @@ pub(super) fn bind(
 
 pub(super) fn bind_resolved<'a>(
     ranges: Vec<LineRange>,
+    resolve: impl FnMut(&LineRange) -> Result<(&'a ToolOutput, FileBodyWindow), &'static str>,
+) -> Result<ReadView, &'static str> {
+    bind_with_overhead(ranges, 0, resolve)
+}
+
+pub(super) fn bind_with_overhead<'a>(
+    ranges: Vec<LineRange>,
+    overhead: usize,
     mut resolve: impl FnMut(&LineRange) -> Result<(&'a ToolOutput, FileBodyWindow), &'static str>,
 ) -> Result<ReadView, &'static str> {
     if ranges.len() > LIMIT {
@@ -143,7 +151,7 @@ pub(super) fn bind_resolved<'a>(
     }
     let mut view = ReadView::default();
     let mut lines = 0;
-    let mut bytes = 0;
+    let mut bytes = overhead;
     let mut seen = HashSet::new();
     for r in ranges {
         if r.start_line == 0
@@ -364,6 +372,11 @@ impl RuntimeActor {
                 continue;
             }
             if opaque
+                || turn
+                    .view_usage
+                    .reopened
+                    .as_ref()
+                    .is_some_and(|p| p.keeps(i, &source, turn))
                 || source == *wanted
                 || protected.contains(&source.path)
                 || path_exactly_in_directive(directive, &source.path)

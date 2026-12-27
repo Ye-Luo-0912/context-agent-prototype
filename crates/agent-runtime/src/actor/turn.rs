@@ -1042,7 +1042,10 @@ impl RuntimeActor {
         // The model has already paid for and authored this answer. Apply the
         // ordinary final disposition and commit gates before considering the
         // admission or reservation of another provider decision.
-        if let Some(answer) = self.take_disposition_answer() {
+        if let Some(answer) = self
+            .take_disposition_answer()
+            .or_else(|| self.take_guide_reply())
+        {
             if self.settle_terminal_tool_batch().await
                 && !self.review_autonomous_final(&answer, None, op_tx).await
             {

@@ -1,6 +1,8 @@
 //! Read preferences are not authorization. Named views can retain bounded
 //! references at turn commit, never file bodies or a new artifact lease.
 mod ranges;
+mod reopened;
+pub(super) use reopened::Reopened;
 pub(super) mod refill;
 mod review;
 mod together;

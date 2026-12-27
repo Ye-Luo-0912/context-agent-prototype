@@ -149,6 +149,10 @@ pub enum TaskNoteRequest {
     Retain {
         id: String,
         candidate: String,
+        /// Optional ordinary reply submitted with a local guide. It is
+        /// never part of the stored note or a completion disposition.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply: Option<String>,
         /// Optional range edits on a freshly rebuilt navigation candidate.
         /// This cannot select new sources or replace a receipt or rule.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -192,6 +196,7 @@ pub enum TaskNoteRequest {
 #[serde(deny_unknown_fields)]
 struct TaskNoteArguments {
     op: String,
+    reply: Option<String>,
     verdict: Option<GuideVerdict>,
     plan: Option<Box<TaskNotePlan>>,
     candidate: Option<String>,
@@ -209,6 +214,11 @@ struct TaskNoteArguments {
 
 impl TaskNoteArguments {
     fn request(self) -> AgentResult<TaskNoteRequest> {
+        if self.reply.is_some() && self.op != "retain" {
+            return Err(AgentError::InvalidRequest(
+                "reply is only available on retain".into(),
+            ));
+        }
         if self.verdict.is_some() || self.op == "assess_guide" {
             let invalid = || {
                 AgentError::InvalidRequest(
@@ -286,6 +296,7 @@ impl TaskNoteArguments {
             return Ok(TaskNoteRequest::Retain {
                 id: self.id.ok_or_else(invalid)?,
                 candidate: self.candidate.ok_or_else(invalid)?,
+                reply: self.reply,
                 plan: self.plan,
                 attention: self.attention,
             });
@@ -469,9 +480,17 @@ impl TaskNoteRequest {
                 id,
                 candidate,
                 plan,
+                reply,
                 ..
             } => {
                 validate_note_id(id)?;
+                if reply.as_ref().is_some_and(|s| {
+                    s.trim().is_empty() || s.chars().count() > crate::MAX_TOOL_MODEL_CONTENT_CHARS
+                }) {
+                    return Err(
+                        "reply must be a nonblank answer within the tool content limit".into(),
+                    );
+                }
                 if let Some(plan) = plan {
                     if !matches!(plan.as_ref(), TaskNotePlan::Guide { .. }) {
                         return Err("only guide ranges can be edited during retain".into());
@@ -674,6 +693,24 @@ pub struct TaskNoteView {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_guide_reply_is_opt_in_bounded_and_retain_only() {
+        let mut args = json!({"op":"retain", "id":"pointer", "candidate":"b".repeat(32), "reply":"  Answer\n"});
+        let decode = TaskNoteRequest::from_tool_arguments;
+        assert_eq!(serde_json::to_value(decode(&args).unwrap()).unwrap(), args);
+        for invalid in [
+            json!("  "),
+            json!(false),
+            json!("x".repeat(crate::MAX_TOOL_MODEL_CONTENT_CHARS + 1)),
+        ] {
+            args["reply"] = invalid;
+            assert!(decode(&args).is_err());
+        }
+        assert!(decode(&json!({"op":"list","reply":"answer"})).is_err());
+        assert!(decode(&json!({"op":"put","id":"x","expected_revision":0,"kind":"hypothesis","text":"note","reply":"answer"})).is_err());
+        assert!(decode(&json!({"op":"assess_guide","candidate":"a".repeat(32),"verdict":"defer","reply":"answer"})).is_err());
+    }
 
     #[test]
     fn retain_wire_is_unchanged_unless_a_valid_guide_is_selected() {

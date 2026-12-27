@@ -241,6 +241,19 @@ impl RuntimeActor {
                 .is_some_and(last_settled_slot)
     }
 
+    pub(in crate::actor) fn guide_reply_surface(&self) -> bool {
+        self.inspection_task() && self.checkpoint_store().is_some()
+    }
+
+    pub(in crate::actor) fn guide_reply_available(&self) -> bool {
+        self.guide_reply_surface()
+            && self.state.turn.as_ref().is_some_and(|t| {
+                t.autonomous_report.is_none()
+                    && t.pending_completion.is_none()
+                    && !t.autonomous_review_pending
+            })
+    }
+
     pub(super) fn inspection_task(&self) -> bool {
         if !self.services.deliberate_guides()
             || !self.autonomous_enabled()

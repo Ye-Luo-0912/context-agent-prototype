@@ -222,7 +222,7 @@ pub(super) fn inspection_miss(steps: &[TurnFrameStep]) -> bool {
     })
 }
 
-pub(in crate::actor) fn project_unavailable(frame: &mut TurnFrame) {
+pub(in crate::actor) fn project_tool_arguments(frame: &mut TurnFrame) {
     let mut tail = frame.steps.as_mut_slice();
     while !tail.is_empty() {
         let next = tail
@@ -244,9 +244,10 @@ pub(in crate::actor) fn project_unavailable(frame: &mut TurnFrame) {
             continue;
         };
         if calls.len() != results.len()
-            || !results.iter().any(|step| matches!(step,
+            || !(calls.iter().any(|c| c.name == "task.notes" && c.arguments.get("reply").is_some())
+                || results.iter().any(|step| matches!(step,
                 TurnFrameStep::ToolResult { output, .. } if !output.ok &&
-                    matches!(output.failure_class(), Some(ToolFailureClass::SurfaceUnavailable | ToolFailureClass::InvalidRequest))))
+                    matches!(output.failure_class(), Some(ToolFailureClass::SurfaceUnavailable | ToolFailureClass::InvalidRequest)))))
             || !unique(calls)
         {
             continue;
@@ -269,6 +270,17 @@ pub(in crate::actor) fn project_unavailable(frame: &mut TurnFrame) {
                 omitted = Some("rejected_read_arguments");
                 "Invalid read request. Arguments omitted. Use a workspace-relative path within the requested scope. For workspace-wide text search omit path."
             } else {
+                // A saved guide's answer reaches review as an ordinary
+                // draft. Omit its duplicate and any rejected draft (also
+                // in mixed batches) only on the paired preparation copy.
+                if call.name == "task.notes"
+                    && call.arguments["op"] == "retain"
+                    && matches!(result, TurnFrameStep::ToolResult { output, .. } if output.tool_name == call.name)
+                    && let Some(args) = call.arguments.as_object_mut()
+                    && args.remove("reply").is_some()
+                {
+                    omitted.get_or_insert("guide_reply_arguments");
+                }
                 continue;
             };
             call.arguments = serde_json::json!({});
@@ -477,11 +489,58 @@ mod tests {
     }
 
     #[test]
+    fn guide_drafts_do_not_replay_through_public_or_opaque_calls() {
+        for ok in [false, true] {
+            let mut f = frame();
+            let [
+                TurnFrameStep::AssistantToolCalls {
+                    calls,
+                    response_state,
+                    ..
+                },
+                _,
+                TurnFrameStep::ToolResult { output, .. },
+            ] = f.steps.as_mut_slice()
+            else {
+                unreachable!()
+            };
+            calls[0].name = "task.notes".into();
+            calls[0].arguments = json!({"op":"retain","candidate":"a","reply":"private draft"});
+            response_state.as_mut().unwrap().items =
+                vec![json!({"arguments":calls[0].arguments.to_string()})];
+            output.ok = ok;
+            output.tool_name = "task.notes".into();
+            output.metadata = json!({});
+            let mut copy = f.clone();
+            project_tool_arguments(&mut copy);
+            let wire = copy.messages();
+            let m = wire.iter().find(|m| !m.tool_calls.is_empty()).unwrap();
+            assert_eq!(
+                m.tool_calls[0].arguments,
+                json!({"op":"retain","candidate":"a"})
+            );
+            assert_eq!(m.tool_calls[1].arguments, json!({"path":"allowed.rs"}));
+            let state = m.response_state.as_ref().unwrap();
+            assert!(state.items.is_empty() && state.estimated_input_tokens.is_none());
+            assert_eq!(
+                state.omitted_reason.as_deref(),
+                Some("guide_reply_arguments")
+            );
+            assert!(serde_json::to_string(&f).unwrap().contains("private draft"));
+            assert!(
+                !serde_json::to_string(&copy)
+                    .unwrap()
+                    .contains("private draft")
+            );
+        }
+    }
+
+    #[test]
     fn omitted_arguments_preserve_pairs_and_invalidate_only_their_opaque_carrier() {
         let original = frame();
         let mut outgoing = original.clone();
         assert!(!single_refusal(&outgoing.steps));
-        project_unavailable(&mut outgoing);
+        project_tool_arguments(&mut outgoing);
         let wire = outgoing.messages();
         let assistant = wire.iter().find(|m| !m.tool_calls.is_empty()).unwrap();
         assert_eq!(assistant.tool_calls[0].arguments, json!({}));
@@ -508,7 +567,7 @@ mod tests {
                 .filter_map(|m| m.response_state.as_ref())
                 .any(|s| !s.items.is_empty())
         );
-        project_unavailable(&mut outgoing);
+        project_tool_arguments(&mut outgoing);
         assert_eq!(wire, outgoing.messages());
     }
 
@@ -548,7 +607,7 @@ mod tests {
         *recorded = Some(Box::new(facts));
         *disposition = ToolResultDisposition::PersistObservation;
         let mut projected = original.clone();
-        project_unavailable(&mut projected);
+        project_tool_arguments(&mut projected);
         let wire = projected.messages();
         let assistant = wire.iter().find(|m| !m.tool_calls.is_empty()).unwrap();
         assert_eq!(assistant.tool_calls[0].arguments, json!({}));
@@ -587,7 +646,7 @@ mod tests {
                 _ => calls[0].name = "edit.patch".into(),
             }
             let before = unchanged.messages();
-            project_unavailable(&mut unchanged);
+            project_tool_arguments(&mut unchanged);
             assert_eq!(before, unchanged.messages(), "case {case}");
         }
     }
@@ -616,7 +675,7 @@ mod tests {
                 }
             }
             let before = f.messages();
-            project_unavailable(&mut f);
+            project_tool_arguments(&mut f);
             assert_eq!(f.messages(), before, "case {i}");
         }
     }

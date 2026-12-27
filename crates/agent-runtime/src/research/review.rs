@@ -6,6 +6,8 @@ use agent_contracts::{
 };
 
 const MAX_REVIEW_BYTES: usize = 2048;
+mod fields;
+pub(crate) use fields::CitedAnswers;
 mod independent;
 
 pub(crate) fn offer(spec: &mut ToolSpec, one_slot: bool) {
@@ -135,6 +137,7 @@ pub(crate) struct ReviewCard {
     pub message: ModelMessage,
     pub quoted: Vec<GuideRange>,
     pub includes_claims: bool,
+    pub answers: Option<CitedAnswers>,
 }
 
 // Require an actual line span even on a whole-file page. A request past
@@ -431,6 +434,7 @@ impl Targets<'_> {
         Some(ReviewCard {
             message: named("research_check", content),
             includes_claims: false,
+            answers: None,
             quoted: self
                 .goal
                 .targets

@@ -13,6 +13,13 @@ pub(super) fn goal(
         "targets":review.targets,
         "guidance":"Check boundary cases independently. Return JSON {\"claims\":[[\"path\",1,2,\"finding\"]],\"open\":[]}. One finding per checked target, exact path and lines. Each finding or open question must fit one line of 160 characters. No verdict."
     });
+    // The wire instructions must not depend on whether the parent made a
+    // prediction or what keys, types and values it used.
+    if slots == 1 || coverage.has_reads() {
+        data["optional"] = json!(
+            "For results explicitly named in the question, add answers mapping field names to [value,[one-based target numbers]]. Use short strings, booleans or integers. Cite each supporting target in claims. Omit unknowns."
+        );
+    }
     if slots > 1 {
         let batch = coverage.last_batch(review);
         if !batch.is_empty() {
@@ -28,6 +35,8 @@ pub(super) fn goal(
 struct Report {
     claims: Vec<(String, u32, u32, String)>,
     open: Vec<String>,
+    #[serde(default)]
+    answers: Option<Value>,
 }
 
 impl Report {
@@ -142,6 +151,10 @@ impl Targets<'_> {
                         .filter_map(|(r, c)| c.map(|_| r.clone()))
                         .collect(),
                     includes_claims: claims.iter().any(Option::is_some),
+                    answers: parsed
+                        .as_ref()
+                        .and_then(|report| report.answers.as_ref())
+                        .and_then(|answers| CitedAnswers::bind(answers, &claims)),
                 });
             }
             if let Some((i, _)) = claims

@@ -187,6 +187,20 @@ struct SuiteRecovery {
 }
 
 impl ReplyEvidence {
+    /// Saving a guide does not count as another read. Keep its exact source
+    /// revisions subject to the ordinary final file checks.
+    pub(in crate::actor) fn bind_guide_versions(&mut self, note: &agent_contracts::TaskNote) {
+        for source in &note.evidence {
+            if let Some(window) = &source.observed_body
+                && let Some(version) = &window.revision
+            {
+                self.view_versions
+                    .entry(window.path.clone())
+                    .or_insert_with(|| version.clone());
+            }
+        }
+    }
+
     pub(in crate::actor) fn bind_write_search(
         &mut self,
         output: &agent_contracts::ToolOutput,

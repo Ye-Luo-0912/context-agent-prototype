@@ -41,6 +41,8 @@ pub(super) struct ResearchState {
 struct ReplyBasis {
     pending: Option<(OperationId, u64, HandoffView)>,
     consumed: Option<(u64, HandoffView)>,
+    // Set only when a disagreement actually fit beside this handoff.
+    differences: Option<ContentDigest>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,6 +55,7 @@ enum HandoffView {
 impl ReplyBasis {
     fn stage(&mut self, op: OperationId, revision: u64, view: Option<HandoffView>) {
         self.consumed = None;
+        self.differences = None;
         self.pending = view.map(|v| (op, revision, v));
     }
 
@@ -61,6 +64,9 @@ impl ReplyBasis {
             .pending
             .take()
             .and_then(|(sent, rev, view)| (sent == op && rev == revision).then_some((rev, view)));
+        if self.consumed.is_none() {
+            self.differences = None;
+        }
     }
 }
 
@@ -77,6 +83,7 @@ impl ResearchState {
         included: bool,
         shown: Option<&[agent_contracts::GuideRange]>,
         status_shown: bool,
+        differences: Option<ContentDigest>,
     ) {
         let view = if !included && status_shown && self.skipped_collection() {
             Some(HandoffView::CollectionSkipped)
@@ -97,6 +104,9 @@ impl ResearchState {
             Some(HandoffView::Coverage)
         };
         self.reply_basis.stage(op, revision, view);
+        if included && view.is_some() {
+            self.reply_basis.differences = differences;
+        }
     }
 
     pub(super) fn consume_excerpts(&mut self, op: OperationId, revision: u64) {
@@ -515,6 +525,90 @@ impl RuntimeActor {
         }).to_string());
         note.name = Some("research_comparison".into());
         Some(note)
+    }
+
+    /// The later packet is only an already scheduled ordinary answer
+    /// review. Require its exact visible draft and the prior parent's ACK.
+    pub(super) fn compare_research_fields(
+        &self,
+        input: &ModelInput,
+        answers: &crate::research::review::CitedAnswers,
+        first: bool,
+    ) -> Option<(ModelMessage, Option<ContentDigest>)> {
+        let turn = self.state.turn.as_ref()?;
+        let (rev, through) = turn.research.parent_answer_at?;
+        let (goal, _) = turn.research.parent_targets()?;
+        if rev != turn.execution.directive_revision
+            || goal.intent != agent_contracts::ResearchIntent::Independent
+            || input.turn_frame.user_message != turn.turn_frame.user_message
+        {
+            return None;
+        }
+        let TurnFrameStep::AssistantToolCalls { calls, .. } =
+            turn.turn_frame.steps.get(through.checked_sub(1)?)?
+        else {
+            return None;
+        };
+        let [call] = calls.as_slice() else {
+            return None;
+        };
+        let prior = call.arguments["parent_answer"].as_str()?;
+        let review = if first {
+            // parent_comparison has already verified the admitted call and
+            // its matching visible receipt on this exact packing attempt.
+            None
+        } else {
+            let basis = &turn.research.reply_basis;
+            if !turn.autonomous_review_pending
+                || !basis.consumed.is_some_and(|(r, _)| r == rev)
+                || basis.differences.is_none()
+                || turn.view_usage.pressure.consumed_steps() != through.checked_add(1)?
+                || turn.turn_frame.steps.len() != through.checked_add(2)?
+            {
+                return None;
+            }
+            let [
+                ..,
+                TurnFrameStep::AssistantToolCalls { calls: sent, .. },
+                TurnFrameStep::ToolResult { output, .. },
+                TurnFrameStep::AssistantToolCalls {
+                    calls: empty,
+                    content,
+                    ..
+                },
+            ] = input.turn_frame.steps.as_slice()
+            else {
+                return None;
+            };
+            if !empty.is_empty()
+                || sent != calls
+                || !output.ok
+                || output.call_id != call.id
+                || output.tool_name != call.name
+                || !matches!(turn.turn_frame.steps.last(),Some(TurnFrameStep::AssistantToolCalls {
+                    calls, content: draft, .. }) if calls.is_empty() && draft == content)
+            {
+                return None;
+            }
+            Some(content.as_str())
+        };
+        let read = input
+            .tool_schemas
+            .iter()
+            .find(|s| {
+                let properties = &s.input_schema["properties"];
+                s.name == "fs.read"
+                    && s.risk == agent_contracts::ToolRisk::ReadOnly
+                    && properties["path"]["type"] == "string"
+                    && properties["start_line"]["type"] == "integer"
+                    && properties["end_line"]["type"] == "integer"
+            })
+            .map(|s| self.services.model_transport().model_tool_name(&s.name));
+        let (message, stamp) = answers.compare(prior, review, goal, read.as_deref())?;
+        if !first && turn.research.reply_basis.differences != Some(stamp) {
+            return None;
+        }
+        Some((message, first.then_some(stamp)))
     }
 
     fn research_local_deadline(&self) -> tokio::time::Instant {
@@ -1243,6 +1337,25 @@ mod receipt_tests {
     use super::*;
 
     #[test]
+    fn field_comparison_is_lost_on_repack_or_wrong_parent_ack() {
+        let id = OperationId::new();
+        let stamp = ContentDigest::sha256_bytes(b"comparison");
+        let mut r = ReplyBasis::default();
+        for (ack, revision) in [(OperationId::new(), 1), (id, 2)] {
+            r.stage(id, 1, Some(HandoffView::Coverage));
+            r.differences = Some(stamp);
+            r.consume(ack, revision);
+            assert!(r.differences.is_none());
+        }
+        r.stage(id, 1, Some(HandoffView::AllTargetExcerpts));
+        r.differences = Some(stamp);
+        r.consume(id, 1);
+        assert_eq!(r.differences, Some(stamp));
+        r.stage(OperationId::new(), 1, None);
+        assert!(r.differences.is_none());
+    }
+
+    #[test]
     fn skipped_collection_needs_a_durable_stop_and_its_own_consumed_notice() {
         let config = ResearchConfig::new(
             crate::research::ResearchMode::Sequential,
@@ -1270,11 +1383,11 @@ mod receipt_tests {
             (true, true, id, 2),
         ] {
             state.skip_recorded = recorded;
-            state.stage_excerpts(id, 1, false, None, shown);
+            state.stage_excerpts(id, 1, false, None, shown, None);
             state.consume_excerpts(op, revision);
             assert!(!state.skip_notice_received(1));
         }
-        state.stage_excerpts(id, 1, false, None, true);
+        state.stage_excerpts(id, 1, false, None, true, None);
         state.consume_excerpts(id, 1);
         assert!(state.skip_notice_received(1));
         assert!(!state.excerpts_received(1));

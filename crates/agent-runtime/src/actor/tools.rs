@@ -1850,6 +1850,9 @@ impl RuntimeActor {
                         {
                             super::read_view::ReadCheck::remember_refill(turn, &windows);
                         }
+                        if self.services.deliberate_guides() && self.services.range_views() {
+                            turn.observe_reopened_page(&windows);
+                        }
                         turn.view_usage
                             .pressure
                             .consumed(windows, turn.turn_frame.steps.len());

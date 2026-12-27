@@ -94,6 +94,24 @@ pub(super) struct ContentChange {
     note_changed: bool,
     attention: Option<TaskNoteAttention>,
     attention_changed: bool,
+    guide_reply: bool,
+}
+
+/// Bound only after the actual note checkpoint lands. Never deserialize
+/// a submission from a tool result or recover one from a saved guide.
+pub(super) struct GuideReply {
+    identity: ToolOperationIdentity,
+    directive: u64,
+    sequence: u64,
+    note_id: String,
+    revision: u64,
+}
+
+pub(super) fn offers_guide_reply(spec: &ToolSpec) -> bool {
+    spec.name == "task.notes"
+        && spec.input_schema["properties"]["reply"]["type"] == "string"
+        && inquiry::guide_offered(spec)
+        && verified::offered(spec)
 }
 
 impl PendingTaskNote {
@@ -103,6 +121,71 @@ impl PendingTaskNote {
 }
 
 impl RuntimeActor {
+    /// This path submits an ordinary draft to the existing final review
+    /// after one successful tool. It never makes a task.manage report.
+    pub(super) fn take_guide_reply(&mut self) -> Option<String> {
+        let receipt = self
+            .state
+            .turn
+            .as_mut()?
+            .project_recall
+            .guide_reply
+            .take()?;
+        if !self.guide_reply_available()
+            || self.state.durable_sequence != Some(receipt.sequence)
+            || self.state.checkpoint_write_failed
+            || self.state.pending_task_note.is_some()
+            || self.state.task_id != receipt.identity.task_id
+            || self.core.run_id() != receipt.identity.run_id
+            || self.state.generation != receipt.identity.generation
+        {
+            return None;
+        }
+        let turn = self.state.turn.as_mut()?;
+        let batch = turn.action_batch.as_ref()?;
+        if turn.turn_id != receipt.identity.turn_id
+            || turn.execution.directive_revision != receipt.directive
+            || !turn.pending_tools.is_empty()
+            || turn.op.is_some()
+            || batch.requested != 1
+            || batch.terminal != 1
+            || batch.succeeded != 1
+            || batch.failed != 0
+        {
+            return None;
+        }
+        let [
+            ..,
+            TurnFrameStep::AssistantToolCalls { calls, .. },
+            TurnFrameStep::ToolResult { output, .. },
+        ] = turn.turn_frame.steps.as_slice()
+        else {
+            return None;
+        };
+        let [call] = calls.as_slice() else {
+            return None;
+        };
+        if !output.ok
+            || output.tool_name != "task.notes"
+            || output.call_id != call.id
+            || call.name != "task.notes"
+            || call.id != receipt.identity.call_id
+            || ArgumentDigest::from_json(&call.arguments) != receipt.identity.argument_digest
+        {
+            return None;
+        }
+        let note = turn.execution.task_notes.get(&receipt.note_id)?;
+        if note.revision != receipt.revision
+            || note.directive_revision != receipt.directive
+            || Some(note.task_id) != receipt.identity.task_id
+        {
+            return None;
+        }
+        let answer = call.arguments["reply"].as_str()?.to_owned();
+        turn.reply_evidence.bind_guide_versions(note);
+        Some(answer)
+    }
+
     pub(super) fn capture_task_note_listing(&self, call: &ToolCall) -> Option<TaskNoteListing> {
         if call.name != "task.notes" || call.arguments["op"] != "list" {
             return None;
@@ -286,6 +369,20 @@ impl RuntimeActor {
         } else {
             None
         };
+        let guide_reply = matches!(&request, TaskNoteRequest::Retain { reply: Some(_), .. });
+        if guide_reply
+            && (!self.guide_reply_available()
+                || !matches!(&lesson, Some(TaskNoteRequest::Plan {plan, ..})
+                if matches!(plan.as_ref(), agent_contracts::TaskNotePlan::Guide {..}))
+                || !turn
+                    .tool_surface
+                    .as_ref()
+                    .is_some_and(|s| s.specs.iter().any(offers_guide_reply)))
+        {
+            return Err(AgentError::InvalidRequest(
+                "reply needs a standalone retain of the guide offered on this decision".into(),
+            ));
+        }
         let planned = matches!(&request, TaskNoteRequest::Plan { .. })
             || matches!(&lesson, Some(TaskNoteRequest::Plan { .. }));
         if planned
@@ -435,6 +532,11 @@ impl RuntimeActor {
             let (note, changed) = self.prepare_task_note(request)?;
             (note, changed, true)
         };
+        if guide_reply && !note_changed {
+            return Err(AgentError::InvalidRequest(
+                "reply requires saving a new local guide".into(),
+            ));
+        }
         if attention == Some(TaskNoteAttention::Watch)
             && crate::execution::task_notes::source_paths(&note)
                 .next()
@@ -472,6 +574,7 @@ impl RuntimeActor {
         }
         let attention_changed = attention.is_some_and(|mode| notes.attention(&note) != mode);
         Ok(NoteChange::Note(Box::new(ContentChange {
+            guide_reply,
             consulted,
             replacement,
             note,
@@ -781,14 +884,33 @@ impl RuntimeActor {
             unreachable!("parked note has a tool response")
         };
         match disposition {
-            Ok(sequence) => format_change_response(
-                output,
-                &change,
-                true,
-                Some(sequence),
-                self.services.project_memory_workspace().is_some(),
-                self.services.decision_checks,
-            ),
+            Ok(sequence) => {
+                format_change_response(
+                    output,
+                    &change,
+                    true,
+                    Some(sequence),
+                    self.services.project_memory_workspace().is_some(),
+                    self.services.decision_checks,
+                );
+                if pending.interrupt.is_none()
+                    && output.ok
+                    && let NoteChange::Note(saved) = &change
+                    && saved.guide_reply
+                    && saved.note_changed
+                    && let Some(identity) = completion.tool_identity.as_ref()
+                    && identity.operation_id == pending.operation_id
+                    && let Some(turn) = self.state.turn.as_mut()
+                {
+                    turn.project_recall.guide_reply = Some(Box::new(GuideReply {
+                        identity: identity.clone(),
+                        sequence,
+                        directive: saved.note.directive_revision,
+                        note_id: saved.note.id.clone(),
+                        revision: saved.note.revision,
+                    }));
+                }
+            }
             Err(error) => {
                 completion.recovery_required = Some(crate::output::bound_error_message(format!(
                     "task note checkpoint failed: {error}"

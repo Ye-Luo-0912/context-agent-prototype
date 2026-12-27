@@ -22,7 +22,7 @@ mod outcomes;
 mod pace;
 pub(super) use pace::settled as settled_investigation_budget;
 mod refusals;
-pub(super) use refusals::project_unavailable;
+pub(super) use refusals::project_tool_arguments;
 mod source_rule;
 mod startup;
 pub(super) mod watch;
@@ -50,6 +50,9 @@ pub(super) struct ProjectRecall {
     lesson_start: usize,
     pub(super) lesson_pending: Option<OperationId>,
     pub(super) lesson_seen: bool,
+    // Single-use, non-checkpointed receipt. The draft stays in the
+    // admitted parent call and never enters the guide's text.
+    pub(super) guide_reply: Option<Box<super::task_notes::GuideReply>>,
     staged: Option<Box<learning::Staged>>,
     reviewed_lookup: Option<usize>,
     guide_reads: guide::Visibility,

@@ -567,6 +567,7 @@ impl EvidenceReview {
         let TaskNoteRequest::Retain {
             id,
             candidate,
+            reply: None,
             plan: None,
             attention,
         } = request

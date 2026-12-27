@@ -124,6 +124,7 @@ pub struct PromptAssembler {
     compact_carried_headers: bool,
     verified_file_context: bool,
     goal_outcomes: bool,
+    guide_reply: bool,
     context_blocks: bool,
     read_balance: bool,
     answer_review: bool,
@@ -301,6 +302,7 @@ impl PromptAssembler {
             compact_carried_headers: false,
             verified_file_context: false,
             goal_outcomes: false,
+            guide_reply: false,
             context_blocks: false,
             read_balance: false,
             answer_review: false,
@@ -359,6 +361,11 @@ impl PromptAssembler {
 
     pub(crate) fn with_goal_outcomes(mut self, enabled: bool) -> Self {
         self.goal_outcomes = enabled;
+        self
+    }
+
+    pub(crate) fn with_guide_reply(mut self) -> Self {
+        self.guide_reply = true;
         self
     }
 
@@ -3943,10 +3950,17 @@ fn render_focus_frame(
                     .iter()
                     .any(|r| crate::execution::task_notes::mentions_note_id(text, &r.note.id))
             });
+        let advice = if assembler.is_some_and(|a| a.guide_reply) {
+            ClosingAdvice::Inspection
+        } else if named {
+            ClosingAdvice::NamedGoal
+        } else {
+            ClosingAdvice::Standard
+        };
         out.push_str(&render_progress_rows(
             progress,
             evidence,
-            named,
+            advice,
             assembler.is_some_and(|a| a.context_blocks),
         ));
     }
@@ -4156,19 +4170,26 @@ const PRIO_SETTLEMENT: u8 = 70;
 const PRIO_OPPORTUNITY: u8 = 60;
 
 fn render_task_progress(progress: &TaskProgressView) -> String {
-    render_progress_rows(progress, None, false, false)
+    render_progress_rows(progress, None, ClosingAdvice::Standard, false)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ClosingAdvice {
+    Standard,
+    NamedGoal,
+    Inspection,
 }
 
 fn render_progress_rows(
     progress: &TaskProgressView,
     evidence: Option<&RequestEvidence>,
-    named_goal: bool,
+    advice: ClosingAdvice,
     show_tool_budget: bool,
 ) -> String {
     let mut out = ProgressTextBudget::new();
     out.push(&budgeted_progress_header(
         progress,
-        named_goal,
+        advice,
         show_tool_budget,
     ));
     // Live decision limits and the latest structural correction must survive
@@ -5594,12 +5615,17 @@ fn progress_header(progress: &TaskProgressView) -> String {
 
 #[cfg(test)]
 fn goal_progress_header(progress: &TaskProgressView, named_goal: bool) -> String {
-    budgeted_progress_header(progress, named_goal, false)
+    let advice = if named_goal {
+        ClosingAdvice::NamedGoal
+    } else {
+        ClosingAdvice::Standard
+    };
+    budgeted_progress_header(progress, advice, false)
 }
 
 fn budgeted_progress_header(
     progress: &TaskProgressView,
-    named_goal: bool,
+    advice: ClosingAdvice,
     show_tools: bool,
 ) -> String {
     let text_only = progress.decision_budget.is_some_and(budget_text_only);
@@ -5610,9 +5636,9 @@ fn budgeted_progress_header(
     if let Some(run) = &progress.autonomous_execution {
         // Only simplify ordinary advisory wording. Verification, unresolved
         // reports, deadlines, actual authority and completion remain intact.
-        let ordinary = named_goal
+        let ordinary = advice != ClosingAdvice::Standard
             && !run.require_verified_task_completion
-            && !run.final_review_pending
+            && (!run.final_review_pending || advice == ClosingAdvice::Inspection)
             && !run.disposition_stale
             && run.reported_disposition.is_none()
             && run.validation_checks == 0
@@ -5645,6 +5671,12 @@ fn budgeted_progress_header(
                 "Target=verified_task_completion. A text reply does not close the task."
             } else {
                 "Text-only handoff."
+            }
+        } else if ordinary && advice == ClosingAdvice::Inspection {
+            if run.final_review_pending {
+                "Review the draft against current evidence. Check material gaps or give the user your answer."
+            } else {
+                "You can answer directly or submit a supported report. Saving a local guide is optional. Sharing needs approval."
             }
         } else if ordinary {
             "A direct reply is available. Task-local notes and shared project records have separate receipts."
@@ -10482,6 +10514,22 @@ stale={stale_bytes:?}"
         assert!(ordinary.contains("direct reply is available"));
         assert!(!ordinary.contains("verify.run") && !ordinary.contains("standalone task.manage"));
         assert!(goal_progress_header(&p, false).contains("standalone task.manage"));
+        let advice =
+            |p: &TaskProgressView| budgeted_progress_header(p, ClosingAdvice::Inspection, false);
+        assert!(advice(&p).contains("answer directly"));
+        let mut test = p.clone();
+        test.autonomous_execution
+            .as_mut()
+            .unwrap()
+            .final_review_pending = true;
+        assert!(advice(&test).contains("Review the draft"));
+        test.autonomous_execution.as_mut().unwrap().validation_gaps = 1;
+        assert_eq!(advice(&test), progress_header(&test));
+        test.autonomous_execution
+            .as_mut()
+            .unwrap()
+            .require_verified_task_completion = true;
+        assert!(advice(&test).contains("Target=verified_task_completion"));
         p.autonomous_execution
             .as_mut()
             .unwrap()

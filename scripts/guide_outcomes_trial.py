@@ -1,0 +1,327 @@
+"""Fresh synthetic guide, independent review and wider-read cases. Local rehearsal by default.
+
+Only the exact successful rehearsal hash enables a single bounded free run.
+The fixture operator never contributes a measured answer, repairs a candidate
+or transmits a grade. Keep the measured workspace private.
+"""
+
+import argparse
+import asyncio
+from contextlib import ExitStack
+from dataclasses import replace
+import json
+from pathlib import Path
+import re
+import shutil
+
+import decision_adoption_trial as study
+from continuation_behavior_trial import check, digest, fingerprint, write_json
+from decision_adoption_cases import grade
+from decision_evidence_loopback import events
+from guide_outcome_cases import MAXIMUM, cases, delegate, design
+from pace_loopback import checkpoint_rows, script_response
+from selection_outcomes import summarize
+
+
+def verified_note(folder, row, q, project):
+    """Allow only a current, fully supported, location-only synthetic task note."""
+    if not row or row["writes"] != 1:
+        return None
+    calls, outcomes, receipts = [], [], set()
+    for event in events(folder):
+        if event["type"] == "tool_started" and event["call"]["name"] == "task.notes":
+            call = event["call"]
+            if call["arguments"].get("op") not in ("list", "retain"):
+                return None
+            if call["arguments"]["op"] == "retain":
+                calls.append(call)
+        if event["type"] == "checkpoint_durable":
+            receipts.add(event["sequence"])
+        if event["type"] == "tool_finished":
+            out = event["output"]
+            if calls and out["ok"] and out["tool_name"] == "task.notes" and out["call_id"] == calls[0]["id"]:
+                item = json.loads(out["model_content"])
+                if (item.get("persistence") == "checkpoint" and item.get("checkpoint_sequence") in receipts
+                        and item.get("interpretation_verified") is False):
+                    outcomes.append(item["note"])
+    if len(calls) != 1 or len(outcomes) != 1:
+        return None
+    note = outcomes[0]
+    plan = (note.get("basis") or {}).get("plan") or {}
+    labels = {
+        f"Where `{q.symbol}` first appears in the inspected files. Check for comments and unrelated matches.",
+        f"Selected references to `{q.symbol}`. Check their meaning at these locations.",
+        f"Selected locations while investigating `{q.symbol}`. Recheck the current branch and its callers.",
+    }
+    if not (note["task_id"] == row["task"] and note["revision"] == 1 and note["text"] in labels
+            and note["id"] == calls[0]["arguments"]["id"] and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", note["id"])
+            and note["id"] != "initial" and plan.get("kind") == "guide"
+            and len(plan["ranges"]) == len(note["evidence"]) == 2
+            and {x["path"] for x in plan["ranges"]} == set(q.paths)):
+        return None
+    for location, source in zip(plan["ranges"], note["evidence"], strict=True):
+        w = source["observed_body"]
+        if not (source["ok"] and source["tool"] == "fs.read" and w["complete"] and w["covers_file"]
+                and w["path"] == location["path"] and w["revision"] == digest(project / w["path"])
+                and 1 <= location["start_line"] <= 3 <= 5 <= location["end_line"] <= w["end_line"]):
+            return None
+    return note
+
+
+def rehearse(q, spec, req, n):
+    cards = {m["name"]: json.loads(m["content"]) for m in req["messages"] if m.get("name") in study.session.CARDS}
+    kind, answer = spec["kind"], spec["judge"]
+    if kind in ("maintain", "optional", "reuse"):
+        if n == 1:
+            lead = cards["project_memory_lead"]
+            return [(lead["lookup_tool"], lead["lookup"])]
+        if n == 2:
+            card = cards["source_guide" if kind == "reuse" else "guide_maintenance"]
+            return [(card["read_tool"], r) for r in card["not_in_request" if kind == "reuse" else "whole_files"]]
+        if kind == "maintain" and n == 3:
+            card = cards["lesson_candidate"]
+            return [(card["retain_tool"], dict(card["retain"], reply=json.dumps(answer)))]
+    if kind == "ask" and n == 1:
+        return delegate(q)
+    if kind == "choice" and n == 1:
+        return [("fs_read", {"path": p}) for p in q.paths]
+    if "research_goal" in cards:
+        if batch := cards["research_goal"].get("batch_arguments"):
+            return [("research_read", args) for args in batch]
+        return {"claims": [[r["path"], r["start_line"], r["end_line"], "Check the active rule."] for r in q.targets],
+                "open": [], "answers": {k: [v, [1] if k == "zone" else [1, 2]] for k, v in answer.items()}}
+    if kind == "wider" and n == 1 and spec["version"] == "base":
+        return [("fs_read", q.targets[0])]
+    return answer
+
+
+def actions(trace, expected):
+    ops = []
+    for event in trace:
+        if event["type"] != "tool_started":
+            continue
+        c = event["call"]
+        args = c["arguments"]
+        if c["name"] == "task.notes" and args.get("op") == "retain":
+            info = dict(retain=True, edited="plan" in args)
+            if isinstance(args.get("reply"), str):
+                info["submitted_reply"] = grade(args["reply"], expected)
+            ops.append(info)
+        if c["name"] == "project.memory":
+            ops.append(dict(search=args.get("op") == "search"))
+    return ops
+
+
+def stage(req, body, q, spec):
+    info = study.observe(req, spec, q)
+    info.update(tool_bytes=len(study.encode(req.get("tools", []))), bytes=len(body),
+                body_sha256=study.sha256(body).hexdigest())
+    if info["child"]:
+        check(not set(info["notes"]).intersection({"research_differences", "research_reconsider"}),
+              "parent comparison leaked to child")
+    for msg in req["messages"]:
+        if msg.get("name") in ("research_differences", "research_reconsider"):
+            card = json.loads(msg["content"])
+            info["contrasts"] = len(card["disagreements"])
+            if msg["name"] == "research_reconsider":
+                info["choices"] = [r[1] for r in card["disagreements"]]
+    return info
+
+
+async def measure(exe, folder, project, q, spec, channel, live, used):
+    recorded, forwarded = [], []
+    setup = spec["setup"]
+    limit = spec["max_forwards"]
+    seed = study.project_digest(spec["project"])
+    gate = None
+
+    def respond(_, n, body):
+        nonlocal gate
+        req = study.secure(body)
+        check(n == len(recorded) + 1 <= limit + len(setup) and study.project_snapshot(project) == seed,
+              "budget or workspace mismatch")
+        observed = stage(req, body, q, spec)
+        observed["setup"] = n <= len(setup)
+        recorded.append(observed)
+        if observed["setup"]:
+            action = setup[n - 1]
+        else:
+            pos = n - len(setup)
+            if pos == 1 and spec["kind"] == "preset":
+                check(observed["child"], "preset did not start a child")
+            if pos == 1 and spec["kind"] == "wider":
+                check(q.paths[0] not in recorded[2]["numbered_targets"]
+                      and q.paths[0] in recorded[3]["numbered_targets"], "no earlier selection and wider result")
+                check((q.paths[0] in observed["numbered_targets"]) == (spec["version"] == "new")
+                      and q.paths[1] in observed["numbered_targets"], "invalid reading comparison")
+            if live:
+                if gate is None:
+                    gate = study.Provider(folder, dict(spec, name="outcome-" + spec["name"]))
+                return gate.send(body)
+            action = rehearse(q, spec, req, pos)
+        if isinstance(action, dict):
+            return script_response([], n, json.dumps(action))
+        return script_response(action, n)
+
+    result = None
+    try:
+        try:
+            result = await study.session.run(
+                exe, folder, project, spec["name"], [], mode="deliberate", early_ranges=True,
+                child=spec["uses_child"], research_paths=q.paths, child_reads=[], delegate=respond,
+                channel=channel, question=spec["prompt"],
+            )
+        except RuntimeError as error:
+            if not live or str(error) != "missing delivery " + folder.name:
+                raise
+    finally:
+        if gate is not None:
+            forwarded = gate.finish(used)
+
+    check(not channel[-1].budget_unknown and len(channel[-1].attempts) == len(recorded)
+          and all(v["state"] == "completed" for v in channel[-1].attempts), "unsettled session")
+    trace = study.count_operations(folder, recorded)
+    if live:
+        check(forwarded, "missing measured requests")
+        for r, f in zip(recorded[len(setup):], forwarded, strict=True):
+            check(r["body_sha256"] == f["body_sha256"] and r["child"] == f["child"]
+                  and r["native_usage"] == [f[k] for k in study.TOKENS], "wrong role, bytes or accounting")
+    check(study.project_snapshot(project) == seed and not any(e["type"] == "task_completed" for e in trace),
+          "unexpected durable change")
+    if result is None:
+        check(any(e["type"] == "turn_failed" for e in trace)
+              and study.load(folder / "review.json")["delivery"] == "not_delivered", "unknown delivery")
+    else:
+        check(not any(t == "project.memory" and ok for t, ok in result["approvals"]), "unexpected publication")
+    expected = spec["judge"]
+    score = grade(result["answer"] if result else "", expected)
+    if not live:
+        check(score["score"] == 3, "failed simulated delivery")
+    outputs = [e["output"] for e in trace if e["type"] == "tool_finished"]
+    return result, dict(name=spec["name"], task=fingerprint(result["task"]) if result else None,
+                        requests=recorded, forwarded=forwarded, delivered=bool(result),
+                        tools=[[o["tool_name"], o["ok"]] for o in outputs],
+                        note_calls=actions(trace, expected), writes=result["writes"] if result else None,
+                        stops=[e["reason"] for e in trace if e["type"] == "autonomous_execution_stopped"],
+                        selection=summarize(trace), grade=score)
+
+async def conduct(args, out, live, log, used):
+    approved = {}
+    for q, spec in cases():
+        name, kind = spec["name"], spec["kind"]
+        parent = spec["conditional_on"]
+        if parent and parent not in approved:
+            log["skipped"].append(name)
+            continue
+        directory = out / (parent or name)
+        project = directory / "project"
+        if not parent:
+            for path, source in spec["project"].items():
+                f = project / path
+                f.parent.mkdir(parents=True, exist_ok=True)
+                with f.open("xb") as target:
+                    target.write(source.encode())
+        exe = args.base if spec["version"] == "base" else args.binary
+        with ExitStack() as stack:
+            def channel(part, count):
+                dest = directory / (part + "-ledger")
+                dest.mkdir()
+                return stack.enter_context(study.session.transport(dest, dict(study.LIMITS, max_requests=count)))
+
+            maintenance = kind in ("maintain", "optional")
+            if maintenance:
+                editor = channel("editor", 8)
+                owner = await study.seed(exe, directory, project, replace(q, old_target=True), editor)
+            budget = spec["max_forwards"] + len(spec["setup"])
+            reader = channel(name, budget)
+            folder = directory / name
+            result, row = await measure(exe, folder, project, q, spec, reader, live, used)
+            log["cases"].append(row)
+            check(len(used) <= MAXIMUM, "forward ceiling")
+            if maintenance:
+                note = verified_note(folder, result, q, project)
+                row["eligible"] = bool(note)
+                row["approved"] = False
+                if note and len(reader[-1].attempts) <= budget - 2:
+                    # Separate scripted operator turns, never forwarded.
+                    for label, task, op, key, link in [
+                        ("author", owner, "withdraw", "initial", editor),
+                        (name, result["task"], "publish", note["id"], reader),
+                    ]:
+                        receipt = await study.session.run(
+                            exe, directory / op, project, label,
+                            [("project_memory", dict(op=op, id=key, expected_revision=1))],
+                            owner=task, mode="deliberate", early_ranges=True, channel=link,
+                            question="Manage only the approved fixture record.",
+                            publish=op == "publish", withdraw=op == "withdraw",
+                        )
+                        check(receipt["tools"] == [["project.memory", True]]
+                              and ["project.memory", True] in receipt["approvals"], "operator approval missing")
+                    row.update(approved=True, locations=note["basis"]["plan"]["ranges"])
+                    approved[name] = result["task"]
+            if parent and result:
+                check(result["task"] != approved[parent], "not a fresh consumer")
+                row["routes"] = [e["route"] for e in checkpoint_rows(directory, result["task"])]
+        for receipt in directory.glob("*-ledger/wire.json"):
+            audit = study.load(receipt)
+            check(audit["relay_closed"] and not audit["active_calls_after_close"] and not audit["budget_unknown"],
+                  "unsettled local ledger")
+        print(name, "delivered", row["delivered"], "forwards", len(row["forwarded"]), flush=True)
+        write_json(out / "progress.json", log)
+
+
+def rehearsal_ok(log):
+    rows = {row["name"]: row for row in log["cases"]}
+    check(rows["maintain"]["approved"] and rows["maintain-next"]["routes"] == ["guide"]
+          and not rows["optional"]["approved"] and log["skipped"] == ["optional-next"], "invalid transfer")
+    for name in ("asked", "delegated"):
+        notes = {k for req in rows[name]["requests"] for k in req["notes"]}
+        check({"research_differences", "research_reconsider"} <= notes, "missing comparison")
+    for pair in ("oak", "pine"):
+        for version, visible in (("base", 0), ("new", 2)):
+            check(rows[pair + "-" + version]["selection"]["later_wider_visible"] == visible, "visibility drift")
+
+
+async def main(args):
+    directory = args.output.resolve()
+    live = bool(args.run_free)
+    recipe = design(args.binary, args.base)
+    pin = fingerprint(recipe)
+    if live:
+        earlier = study.load(directory / "rehearse" / "results.json")
+        check(args.run_free == pin == earlier["plan"] == fingerprint(study.load(directory / "plan.json"))
+              and earlier["complete"] and earlier["attempts"] == 0, "rehearsal mismatch")
+        rehearsal_ok(earlier)
+        check(shutil.which("magpie.com") or shutil.which("magpie"), "usage audit unavailable")
+        with study.SECURE.open(study.GATEWAY + "/models", timeout=8) as response:
+            check(study.FREE in [v["id"] for v in json.load(response)["data"]], "free route unavailable")
+    else:
+        directory.mkdir(parents=True)
+        write_json(directory / "plan.json", recipe)
+    out = directory / ("measured" if live else "rehearse")
+    out.mkdir()
+    used = set()
+    log = dict(plan=pin, cases=[], skipped=[], start=study.now(), complete=False)
+    write_json(out / "started.json", log)
+    try:
+        await conduct(args, out, live, log, used)
+        if not live:
+            rehearsal_ok(log)
+        check(design(args.binary, args.base) == recipe, "changed inputs")
+        attempts = sum(len(study.load(p)["attempts"]) for p in out.glob("*/*/provider/receipt.json"))
+        check(attempts == len(used) <= MAXIMUM, "unsettled forwarding")
+        log.update(complete=True)
+    finally:
+        log["finish"] = study.now()
+        log["attempts"] = sum(len(study.load(p)["attempts"]) for p in out.glob("*/*/provider/receipt.json"))
+        write_json(out / "results.json", log)
+    print("Plan", pin, "confirmed forwards", log["attempts"])
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--binary", required=True, type=Path)
+    cli.add_argument("--base", required=True, type=Path)
+    cli.add_argument("--output", required=True, type=Path)
+    cli.add_argument("--run-free", help="Hash from this exact completed rehearsal")
+    asyncio.run(main(cli.parse_args()))
