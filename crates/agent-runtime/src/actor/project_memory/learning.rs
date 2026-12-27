@@ -814,11 +814,25 @@ impl RuntimeActor {
             && source_only(turn, true))
         .then(|| super::guide::selected(turn))
         .flatten();
+        let searched = offer
+            && self.guide_reply_available()
+            && values.is_none()
+            && findings.is_none()
+            && published.is_none()
+            && investigation.is_none()
+            && selected.is_none()
+            && recall.renewal.is_none()
+            && recall.directive_offer.is_none()
+            && recall.observation_offer.is_none()
+            && super::guide::subject(question).is_some()
+            && super::super::read_view::last_selection(turn).is_none()
+            && self.inspection_context(false);
         if investigation.is_none()
             && !primary
             && published.is_none()
             && findings.is_none()
             && selected.is_none()
+            && !searched
         {
             return None;
         }
@@ -942,6 +956,10 @@ impl RuntimeActor {
             pages = super::guide::selected_pages(turn, input, visible, &windows)?;
             if let Some(note) = super::guide::from_selection(question, &windows, &pages) {
                 advice.candidate = Candidate::new(turn, "selected_lines", note);
+            }
+        } else if searched {
+            if let Some(note) = super::guide::discovery::searched_pages(turn, &pages) {
+                advice.candidate = Candidate::new(turn, "observed_guide", note);
             }
         } else if automatic && values.is_none() && self.services.transfer() {
             if super::super::read_view::last_selection(turn).is_none()

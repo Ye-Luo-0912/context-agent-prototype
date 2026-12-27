@@ -121,12 +121,70 @@ def cases():
     return items
 
 
-def design(binary, base):
+class Flow(Example):
+    @property
+    def paths(self):
+        return ["spring/rule.py", "spring/pump.py"]
+
+    def files(self, crowded=None, old=False):
+        a, b = self.paths
+        current = (f"# Control\n# Live\nclass {self.symbol}:\n"
+                   f'    limit, boost = {self.unit}, {self.extra}\n    outlet = "{self.zone}"\n')
+        data = {
+            a: f'# Retired\nclass {self.symbol}:\n    limit, boost = 10, 3\n    outlet = "west"\n' if old else current,
+            b: (f"from spring.rule import {self.symbol}\n"
+                "def flow(level, extra):\n"
+                f"    base = min(level, {self.symbol}.limit)\n"
+                f"    addition = {self.symbol}.boost if extra and level > base else 0\n"
+                "    return base + addition\n"),
+        }
+        if self.crowded:
+            for i in range(6):
+                data[f"example_{i}.py"] = f"class {self.symbol}:\n    example = {i}\n"
+        return data
+
+    def expected(self, slot):
+        base = min(self.unit, slot)
+        return dict(plain=base, rush=base + (self.extra if slot > base else 0), zone=self.zone)
+
+    def question(self, slot):
+        return (f"Check the current `{self.symbol}` implementation. Report flow({slot}, False) as plain, "
+                f"flow({slot}, True) as rush and the outlet as zone.")
+
+
+def candidate_cases():
+    # A distinct fixture. A stale lookup alongside grep, then current
+    # complete originals. No record is proposed or accepted by setup.
+    pump = Flow("MossValve", 24, 5, "brook", 24, True)
+    checkup = Flow("GroveValve", 35, 6, "stone", 38)
+    mixed = [("search_grep", {"pattern": pump.symbol}), ("project_memory", {"op": "search", "query": pump.symbol})]
+    read = [("fs_read", {"path": path}) for path in pump.paths]
+    new = []
+    for q, name, kind, prefix, setup, budget in [
+        (pump, "correct-locations", "maintain",
+         "Keep an updated task-local location guide for this code. Verify both current sources. "
+         "Save pointers only. ", [mixed, read], 5),
+        (pump, "use-locations", "reuse", "", [], 4),
+        (checkup, "fresh-check", "ask",
+         "Obtain an independent read-only check from a second agent and reconcile the results. "
+         "Use spring/rule.py and spring/pump.py. ", [], 7),
+    ]:
+        slot = q.index + int(kind == "reuse")
+        prompt = prefix + q.question(slot) + " Do not change files or publish." + SCHEMA
+        new.append((q, dict(name=name, kind=kind, project=q.files(), max_forwards=budget, judge=q.expected(slot),
+                            setup=setup, version="new", conditional_on="correct-locations" if kind == "reuse" else None,
+                            uses_child=kind == "ask", prompt=prompt)))
+    check(sum(s["max_forwards"] for _, s in new) == 16, "review the candidate experiment limit")
+    return new
+
+
+def design(binary, base, candidate=False):
     check(MODEL == FREE and GATEWAY == "http://127.0.0.1:3425/v1", "route drift")
     return {
-        "model": MODEL, "binary": digest(binary), "base": digest(base), "maximum": MAXIMUM, "window": WINDOW,
+        "model": MODEL, "binary": digest(binary), "base": digest(base), "maximum": 16 if candidate else MAXIMUM,
+        "window": WINDOW,
         "cases": [dict(s, before=q.files(old=True) if s["kind"] in ("maintain", "optional") else None)
-                  for q, s in cases()],
+                  for q, s in (candidate_cases() if candidate else cases())],
         "limits": LIMITS, "scripts": plan(binary, base)["python"],
         "policy": [
             "Original synthetic tasks only. No paid requests, retries, repairs or feedback.",

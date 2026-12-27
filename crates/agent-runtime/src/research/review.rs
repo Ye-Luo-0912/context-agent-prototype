@@ -20,6 +20,8 @@ pub(crate) fn offer(spec: &mut ToolSpec, one_slot: bool) {
     props["max_decisions"]["description"] = json!("At least 2, or 1 for collect.");
     if one_slot {
         props["max_decisions"]["maximum"] = json!(1);
+        props["max_decisions"]["description"] =
+            json!("One read batch. No independent report fits.");
         props["review"]["properties"]["intent"]["enum"] = json!(["collect"]);
         props["review"]["description"] = json!(
             "One read batch only. Choose collect with one 1-3 line target per path, up to four paths."
@@ -41,7 +43,7 @@ pub(crate) fn offer(spec: &mut ToolSpec, one_slot: bool) {
 fn schema() -> Value {
     json!({
         "type":"object","additionalProperties":false,"required":["intent","targets"],
-        "description":"1-3 lines each, 1-4 files. Collect reads only. Use a neutral question for independent, a hypothesis only for challenge.",
+        "description":"One 1-3 line target per file. Collect reads only. Use a neutral question for independent, a hypothesis only for challenge.",
         "properties":{
             "intent":{"type":"string","enum":["collect","challenge","independent"]},
             "hypothesis":{"type":"string","minLength":1,"maxLength":192},
@@ -50,7 +52,7 @@ fn schema() -> Value {
                     "additionalProperties":false,"properties":{
                         "path":{"type":"string","maxLength":MAX_PATH_BYTES},
                         "start_line":{"type":"integer","minimum":1},
-                        "end_line":{"type":"integer","minimum":1}
+                        "end_line":{"type":"integer","minimum":1,"description":"Inclusive. Use start_line, start_line + 1 or start_line + 2."}
                     }
                 }
             }

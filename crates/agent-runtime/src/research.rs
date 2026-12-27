@@ -176,12 +176,14 @@ impl ResearchConfig {
         }
         if let Some(reserve) = parent_reserve {
             scope["reserved_parent_decisions"] = json!(reserve);
-            scope["guidance"] = json!(if decisions == 1 {
+            scope["guidance"] = json!(if decisions == 1 && invalid_independent {
+                "No child started. Independent review no longer fits. One read batch remains for collect only. Use the visible sources, check material gaps and disclose that independent review was unavailable."
+            } else if decisions == 1 {
                 "One-based positions. One child batch fits. Skip for known reads or collect only missing target lines."
             } else if invalid_independent {
                 "No child started. For independent review, omit gaps_only and hypothesis. Choose one decisive interval per file, end_line <= start_line + 2. The child may inspect more within those files. Collect cannot provide an independent judgment."
             } else {
-                "One-based positions. Read directly or collect gaps. For independent review omit gaps_only and hypothesis, even for files you already read. Use 1-3 inclusive lines per target."
+                "One-based positions. Read directly or collect gaps. For independent review omit gaps_only and hypothesis. Pick 1-3 decisive lines per file even if the child needs to read more."
             });
         }
         let mut msg = ModelMessage::user(scope.to_string());

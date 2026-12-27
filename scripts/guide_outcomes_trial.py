@@ -18,7 +18,7 @@ import decision_adoption_trial as study
 from continuation_behavior_trial import check, digest, fingerprint, write_json
 from decision_adoption_cases import grade
 from decision_evidence_loopback import events
-from guide_outcome_cases import MAXIMUM, cases, delegate, design
+from guide_outcome_cases import MAXIMUM, candidate_cases, cases, delegate, design
 from pace_loopback import checkpoint_rows, script_response
 from selection_outcomes import summarize
 
@@ -72,6 +72,12 @@ def rehearse(q, spec, req, n):
     cards = {m["name"]: json.loads(m["content"]) for m in req["messages"] if m.get("name") in study.session.CARDS}
     kind, answer = spec["kind"], spec["judge"]
     if kind in ("maintain", "optional", "reuse"):
+        if kind == "maintain" and spec["setup"]:
+            if n == 1:
+                card = cards["lesson_candidate"]
+                check(card["source"] == "renewed_guide", "missing fresh originals")
+                return [(card["retain_tool"], dict(card["retain"], reply=json.dumps(answer)))]
+            return answer
         if n == 1:
             lead = cards["project_memory_lead"]
             return [(lead["lookup_tool"], lead["lookup"])]
@@ -149,6 +155,9 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
             pos = n - len(setup)
             if pos == 1 and spec["kind"] == "preset":
                 check(observed["child"], "preset did not start a child")
+            if pos == 1 and spec["kind"] == "maintain" and setup:
+                check(observed["offer"] == "renewed_guide" and set(observed["numbered_targets"]) == set(q.paths),
+                      "no visible opportunity to retain")
             if pos == 1 and spec["kind"] == "wider":
                 check(q.paths[0] not in recorded[2]["numbered_targets"]
                       and q.paths[0] in recorded[3]["numbered_targets"], "no earlier selection and wider result")
@@ -207,7 +216,7 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
 
 async def conduct(args, out, live, log, used):
     approved = {}
-    for q, spec in cases():
+    for q, spec in (candidate_cases() if args.candidate_start else cases()):
         name, kind = spec["name"], spec["kind"]
         parent = spec["conditional_on"]
         if parent and parent not in approved:
@@ -237,7 +246,7 @@ async def conduct(args, out, live, log, used):
             folder = directory / name
             result, row = await measure(exe, folder, project, q, spec, reader, live, used)
             log["cases"].append(row)
-            check(len(used) <= MAXIMUM, "forward ceiling")
+            check(len(used) <= (16 if args.candidate_start else MAXIMUM), "forward ceiling")
             if maintenance:
                 note = verified_note(folder, result, q, project)
                 row["eligible"] = bool(note)
@@ -272,6 +281,12 @@ async def conduct(args, out, live, log, used):
 
 def rehearsal_ok(log):
     rows = {row["name"]: row for row in log["cases"]}
+    if "correct-locations" in rows:
+        check(rows["correct-locations"]["approved"] and rows["use-locations"]["routes"] == ["guide"],
+              "failed transfer")
+        check(any("research_reconsider" in req["notes"] for req in rows["fresh-check"]["requests"]),
+              "missing independent review")
+        return
     check(rows["maintain"]["approved"] and rows["maintain-next"]["routes"] == ["guide"]
           and not rows["optional"]["approved"] and log["skipped"] == ["optional-next"], "invalid transfer")
     for name in ("asked", "delegated"):
@@ -285,7 +300,7 @@ def rehearsal_ok(log):
 async def main(args):
     directory = args.output.resolve()
     live = bool(args.run_free)
-    recipe = design(args.binary, args.base)
+    recipe = design(args.binary, args.base, args.candidate_start)
     pin = fingerprint(recipe)
     if live:
         earlier = study.load(directory / "rehearse" / "results.json")
@@ -307,9 +322,9 @@ async def main(args):
         await conduct(args, out, live, log, used)
         if not live:
             rehearsal_ok(log)
-        check(design(args.binary, args.base) == recipe, "changed inputs")
+        check(design(args.binary, args.base, args.candidate_start) == recipe, "changed inputs")
         attempts = sum(len(study.load(p)["attempts"]) for p in out.glob("*/*/provider/receipt.json"))
-        check(attempts == len(used) <= MAXIMUM, "unsettled forwarding")
+        check(attempts == len(used) <= recipe["maximum"], "unsettled forwarding")
         log.update(complete=True)
     finally:
         log["finish"] = study.now()
@@ -323,5 +338,7 @@ if __name__ == "__main__":
     cli.add_argument("--binary", required=True, type=Path)
     cli.add_argument("--base", required=True, type=Path)
     cli.add_argument("--output", required=True, type=Path)
+    cli.add_argument("--candidate-start", action="store_true",
+                     help="Use distinct sources with a scripted two-decision lead-in for the maintenance task.")
     cli.add_argument("--run-free", help="Hash from this exact completed rehearsal")
     asyncio.run(main(cli.parse_args()))

@@ -29,7 +29,7 @@ fn exact_versions(files: &[FileBodyWindow]) -> Option<BTreeMap<String, String>> 
 /// An import may be the first occurrence while a nearby use determines
 /// the answer. Extend only a proposed pointer on a rechecked whole page.
 /// Do not move the start, join distant ranges, or edit a model selection.
-fn nearby_uses(question: &str, pages: &Pages) -> Option<TaskNoteRequest> {
+pub(super) fn nearby_uses(question: &str, pages: &Pages) -> Option<TaskNoteRequest> {
     let mut proposal = from_pages(question, pages)?;
     let symbol = subject(question)?;
     let TaskNoteRequest::Plan { plan, .. } = &mut proposal else {
@@ -91,12 +91,13 @@ pub(in crate::actor::project_memory) async fn notice(
         .turn_frame
         .steps
         .get(turn.project_recall.lesson_start..)?;
+    let (call, result) = discovery::lookup(steps, &input.turn_frame.steps)?;
     let TurnFrameStep::ToolResult {
         output,
         facts: Some(facts),
         disposition: ToolResultDisposition::TransientNoPersist,
         ..
-    } = steps.last()?
+    } = result
     else {
         return None;
     };
@@ -106,12 +107,10 @@ pub(in crate::actor::project_memory) async fn notice(
         || facts.may_mutate_workspace() != Some(false)
         || facts.failure_diagnosis().is_some()
         || facts.approval_refusal().is_some()
-        || !matches!(input.turn_frame.steps.last(),Some(TurnFrameStep::ToolResult{output:o,..})
-            if o.call_id==output.call_id && o.tool_name==output.tool_name && o.model_content==output.model_content)
     {
         return None;
     }
-    query(single(&steps[..steps.len() - 1])?, output)?;
+    query(call, output)?;
     let page: ProjectMemorySearch = serde_json::from_str(&output.model_content).ok()?;
     let [hit] = page.matches.as_slice() else {
         return None;

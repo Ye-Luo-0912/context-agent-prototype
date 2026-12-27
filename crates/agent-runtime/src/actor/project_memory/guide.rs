@@ -7,6 +7,7 @@ use agent_contracts::{
     visible_body_windows_cover,
 };
 use serde_json::json;
+pub(super) mod discovery;
 pub(in crate::actor) mod management;
 pub(in crate::actor) mod renew;
 pub(super) mod usage;

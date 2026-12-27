@@ -16,9 +16,12 @@ pub(super) fn goal(
     // The wire instructions must not depend on whether the parent made a
     // prediction or what keys, types and values it used.
     if slots == 1 || coverage.has_reads() {
-        data["optional"] = json!(
-            "For results explicitly named in the question, add answers mapping field names to [value,[one-based target numbers]]. Use short strings, booleans or integers. Cite each supporting target in claims. Omit unknowns."
+        data["guidance"] = json!(
+            "Return JSON. Write exactly one claim per checked target. Copy its path and both bounds unchanged. Use one line up to 160 characters per finding or open question. Put separate results in optional answers using names from the question, with one-based target numbers. Use short strings, booleans or integers. Omit unknowns."
         );
+        data["format"] = json!({
+            "claims":[["path",1,2,"finding"]],"open":[],"answers":{"field":["value",[1]]}
+        });
     }
     if slots > 1 {
         let batch = coverage.last_batch(review);
