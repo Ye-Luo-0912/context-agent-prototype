@@ -411,6 +411,12 @@ mode extends `adaptive` and is off by default.
   checked excerpts may carry `research_comparison`. Its visibility entries
   refer to the parent request before delegation, in target order. A null
   entry indicates a missing excerpt. No conclusion is inferred.
+- A child can attach `answers` to an independent report. Each field pairs
+  a string, integer or boolean with one-based target numbers. Only visible
+  cited claims can support a field. An explicit JSON parent proposal may
+  prompt `research_differences` and then `research_reconsider` on the
+  existing draft review. The parent decides what to verify. With one
+  remaining child decision, only collection fits.
 - A confirmed last provider request can be reserved for a text reply
   on eligible read-only tasks. This neither waives evidence requirements
   nor changes the task's completion policy.
@@ -465,8 +471,23 @@ mode extends `adaptive` and is off by default.
   Keep the exact candidate ID and path order. The original bindings
   and versions are checked again. Existing wire requests can omit
   `plan`. Rust callers constructing `TaskNoteRequest::Retain` should
-  pass `plan: None` for plain retention and handle the new
+  pass `plan: None` and `reply: None` for plain retention and handle the new
   `ResearchIntent::Independent` variant in exhaustive matches.
+- A wider direct reread after actual exposure of a selection can keep the
+  same-version page for at most two further consumed parent requests
+  within the joint selection limits. A fresh selection supersedes it.
+  No storage lease or additional model decision is created.
+- A complete symbol search followed by one complete batch can offer
+  local navigation. A stale lookup can also be paired with one native
+  search. Only original file reads support a retained guide.
+- On eligible autonomous inspection turns with checkpoints, a standalone
+  `task.notes` retain of a guide may include `reply`. Copy the current
+  `lesson_candidate.retain` object and add the optional answer. It goes
+  through ordinary review and delivery after the local checkpoint.
+  This has no effect on publication, approval or task completion.
+  A refused useful vote on a fresh renewal can prompt one revalidated
+  offer with a different token. See the
+  [session examples](AGENT_RUNTIME_SESSION.md#保存导航时一并提交普通答复).
 - With `collect` and `gaps_only=true`, fully observed direct ranges can
   jointly satisfy a target at the same rechecked file revision. Ordinary
   research still requires whole pages to skip files. Only excerpts that
