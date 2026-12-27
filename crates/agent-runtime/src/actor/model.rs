@@ -4020,6 +4020,22 @@ impl RuntimeActor {
                         wire.as_mut(),
                     );
                 }
+                if checked_review && let Some(extra) = advice.take_alternative() {
+                    let bytes = extra.content.len();
+                    let priced = final_inputs.price_state_note(
+                        extra,
+                        extra_note_limit,
+                        wire.as_ref(),
+                        |input| self.closeout_body_bytes(input),
+                    );
+                    if final_inputs.append_priced_state_note(
+                        priced,
+                        extra_note_limit,
+                        wire.as_mut(),
+                    ) {
+                        advice.included_alternative(bytes);
+                    }
+                }
                 learning = Some(advice);
             }
             // Expose cost only in spare space after the actual handoff,

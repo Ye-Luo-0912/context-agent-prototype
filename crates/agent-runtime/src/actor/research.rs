@@ -158,16 +158,23 @@ impl ResearchState {
             self.handoff
                 .as_ref()
                 .is_some_and(|h| h.report == ResearchReport::TargetLinesRead)
-                && coverage.only_quoted_targets(goal, quoted)
+                && coverage.only_quoted_targets(&goal, quoted)
         })
     }
 
     pub(super) fn parent_targets(
         &self,
-    ) -> Option<(&agent_contracts::ResearchReview, &ResearchCoverage)> {
+    ) -> Option<(
+        std::borrow::Cow<'_, agent_contracts::ResearchReview>,
+        &ResearchCoverage,
+    )> {
         let goal = self.choice.as_ref()?.request.review.as_ref()?;
         let handoff = self.handoff.as_ref()?;
-        (self.closed && handoff.coverage.can_suggest_targets()).then_some((goal, &handoff.coverage))
+        if !self.closed || !handoff.coverage.can_suggest_targets() {
+            return None;
+        }
+        let goal = handoff.coverage.resolve_review(goal, &handoff.report)?;
+        Some((goal, &handoff.coverage))
     }
 
     pub(super) fn inquiry_decisions(&self, question: &str) -> Option<usize> {
@@ -604,7 +611,7 @@ impl RuntimeActor {
                     && properties["end_line"]["type"] == "integer"
             })
             .map(|s| self.services.model_transport().model_tool_name(&s.name));
-        let (message, stamp) = answers.compare(prior, review, goal, read.as_deref())?;
+        let (message, stamp) = answers.compare(prior, review, &goal, read.as_deref())?;
         if !first && turn.research.reply_basis.differences != Some(stamp) {
             return None;
         }

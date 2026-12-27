@@ -2235,13 +2235,41 @@ pub enum ResearchIntent {
 #[serde(deny_unknown_fields)]
 pub struct ResearchReview {
     pub intent: ResearchIntent,
+    /// Only an independent review may leave target selection to the child.
+    /// An explicit list always has the original nonempty, exact semantics.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "provided_targets"
+    )]
     pub targets: Vec<crate::GuideRange>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hypothesis: Option<String>,
 }
 
+fn provided_targets<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Vec<crate::GuideRange>, D::Error> {
+    let targets = Vec::<crate::GuideRange>::deserialize(d)?;
+    if targets.is_empty() {
+        return Err(serde::de::Error::custom(
+            "omit targets for child selection or give a nonempty list",
+        ));
+    }
+    Ok(targets)
+}
+
 impl ResearchReview {
+    pub fn child_selects_targets(&self) -> bool {
+        self.intent == ResearchIntent::Independent
+            && self.targets.is_empty()
+            && self.hypothesis.is_none()
+    }
+
     fn validate(&self, paths: &[String], gaps_only: bool) -> Result<(), String> {
+        if self.child_selects_targets() && (1..=4).contains(&paths.len()) && !gaps_only {
+            return Ok(());
+        }
         if !(1..=4).contains(&self.targets.len())
             || self.targets.len() != paths.len()
             || self.targets.iter().enumerate().any(|(i, r)| {

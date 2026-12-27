@@ -133,7 +133,7 @@ impl RuntimeActor {
         let gaps = if let Some(quoted) = admitted_quotes
             && let Some((goal, coverage)) = turn.research.parent_targets()
         {
-            coverage.missing_for_parent(goal, quoted, visible, |path| {
+            coverage.missing_for_parent(&goal, quoted, visible, |path| {
                 turn.execution
                     .fact_for(path)
                     .filter(|f| f.freshness == agent_contracts::ResourceFreshness::Fresh)

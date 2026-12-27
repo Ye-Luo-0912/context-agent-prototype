@@ -435,14 +435,156 @@ pub(in crate::actor) async fn confirm(services: &RuntimeServices, keys: &[Key]) 
     Ok(())
 }
 
-/// Offer edits only after an explicit selection that includes the consulted
-/// locations' files. Never splice stored claims or copy their bodies.
-pub(in crate::actor::project_memory) async fn proposal(
+/// Consider only the same source set. Both guides must add a location.
+/// An existing superset, a hole or a distant occurrence is not a reason
+/// to keep another guide. Preserve the latest consultation's path order.
+fn union(left: &[GuideRange], right: &[GuideRange]) -> Option<Vec<GuideRange>> {
+    if left.is_empty() || left.len() != right.len() || left.len() > MAX_TASK_NOTE_SOURCES {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut adds_left = false;
+    let mut adds_right = false;
+    for b in right {
+        let a = left.iter().find(|a| a.path == b.path)?;
+        if !a.valid()
+            || !b.valid()
+            || a.end_line.saturating_add(1) < b.start_line
+            || b.end_line.saturating_add(1) < a.start_line
+        {
+            return None;
+        }
+        let merged = GuideRange {
+            path: b.path.clone(),
+            start_line: a.start_line.min(b.start_line),
+            end_line: a.end_line.max(b.end_line),
+        };
+        if !merged.valid() {
+            return None;
+        }
+        adds_left |= &merged != b;
+        adds_right |= &merged != a;
+        out.push(merged);
+    }
+    (adds_left && adds_right).then_some(out)
+}
+
+/// A fresh, unmarked whole-file batch after two explicit lookups. Every
+/// source must be checked on both public heads and visible in this request.
+async fn reconcile(
     services: &RuntimeServices,
     turn: &ActiveTurn,
+    owner: TaskId,
     input: &ModelInput,
     visible: &[FileBodyWindow],
 ) -> Option<(&'static str, TaskNoteRequest, Vec<Key>)> {
+    let recall = &turn.project_recall;
+    let a = recall.consultations.front()?;
+    let b = recall.consultations.back()?;
+    if a.key.memory_id == b.key.memory_id
+        || a.step.checked_add(2) != Some(b.step)
+        || a.step < recall.lesson_start
+        || turn.autonomous_review_pending
+        || [a, b].iter().any(|g| {
+            matches!(
+                turn.execution
+                    .task_notes
+                    .guide_preferences
+                    .get(owner, g.key),
+                Some(GuideVerdict::Defer | GuideVerdict::Retire)
+            )
+        })
+    {
+        return None;
+    }
+    let ranges = union(&a.ranges, &b.ranges)?;
+    let [
+        TurnFrameStep::AssistantToolCalls {
+            calls,
+            response_state: None,
+            ..
+        },
+        results @ ..,
+    ] = turn.turn_frame.steps.get(b.step + 1..)?
+    else {
+        return None;
+    };
+    if results.len() != ranges.len() || calls.len() != ranges.len() {
+        return None;
+    }
+    let pages = super::super::learning::whole_pages(turn, input, visible);
+    let mut seen = HashSet::new();
+    for call in calls {
+        if call.name != "fs.read"
+            || call.id.is_empty()
+            || call.arguments.get("keep_lines").is_some()
+            || call.arguments.get("context").is_some()
+        {
+            return None;
+        }
+        let path = call.arguments["path"].as_str()?;
+        let body = pages.get(path)?;
+        let version = ContentDigest::sha256_bytes(body.as_bytes()).to_string();
+        if !seen.insert(path)
+            || ![a, b].iter().all(|g| {
+                g.files
+                    .iter()
+                    .any(|w| w.path == path && w.revision.as_ref() == Some(&version))
+            })
+        {
+            return None;
+        }
+        let step = results.iter().find(
+            |s| matches!(s,TurnFrameStep::ToolResult{output,..} if output.call_id==call.id),
+        )?;
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(f),
+            disposition: ToolResultDisposition::PersistObservation,
+            ..
+        } = step
+        else {
+            return None;
+        };
+        let w = crate::actor::evidence_review::admitted_file_window(output, f)?;
+        if !w.covers_file || w.path != path || w.revision != Some(version) || !visible.contains(&w)
+        {
+            return None;
+        }
+    }
+    let symbol = subject(&turn.turn_frame.user_message)?;
+    if !ranges.iter().any(|r| {
+        pages.get(&r.path).is_some_and(|body| {
+            body.lines()
+                .take(r.end_line as usize)
+                .skip(r.start_line as usize - 1)
+                .any(|line| has_word(line, symbol))
+        })
+    }) {
+        return None;
+    }
+    let keys = vec![a.key, b.key];
+    let proposal = plan(
+        format!(
+            "Adjacent references to `{symbol}` from two guides. Recheck these locations in the originals."
+        ),
+        ranges,
+    )?;
+    confirm(services, &keys).await.ok()?;
+    Some(("adjacent_guides", proposal, keys))
+}
+
+/// Explicit selections take precedence over a possible adjacent union.
+pub(in crate::actor::project_memory) async fn proposal(
+    services: &RuntimeServices,
+    turn: &ActiveTurn,
+    owner: TaskId,
+    input: &ModelInput,
+    visible: &[FileBodyWindow],
+) -> Option<(&'static str, TaskNoteRequest, Vec<Key>)> {
+    if crate::actor::read_view::last_selection(turn).is_none() {
+        return Box::pin(reconcile(services, turn, owner, input, visible)).await;
+    }
     let (at, windows) = crate::actor::read_view::selected_ranges(turn)?;
     let recall = &turn.project_recall;
     if recall.consultations.is_empty()

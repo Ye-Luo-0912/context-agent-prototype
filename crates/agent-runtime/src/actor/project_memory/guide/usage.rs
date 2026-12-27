@@ -3,6 +3,7 @@
 use super::*;
 use crate::actor::evidence_review::{admitted_file_window, unique_file_review_source};
 use crate::execution::task_notes::guide_history::{Summary, Visit};
+use crate::execution::task_notes::guide_outcomes::{History, ReadExtension};
 
 // GuideRange::valid limits each file to eight lines. Track just the
 // unobserved lines of this consultation, never previous or child bodies.
@@ -40,6 +41,8 @@ impl Gaps {
 }
 
 pub(in crate::actor::project_memory) struct Cursor {
+    targets: Vec<GuideRange>,
+    prompted: bool,
     lookup: usize,
     through: usize,
     remaining: Gaps,
@@ -48,6 +51,8 @@ pub(in crate::actor::project_memory) struct Cursor {
 }
 
 pub(in crate::actor::project_memory) struct Step {
+    pub alternative: Option<ModelMessage>,
+    pub prompted: bool,
     assessment: Option<String>,
     pub first: bool,
     pub hint_bytes: u32,
@@ -58,6 +63,45 @@ pub(in crate::actor::project_memory) struct Step {
 }
 
 impl Cursor {
+    /// A page deliberately wider than a single pointer, with all other
+    /// pointers read exactly. Whole-file reads are too ambiguous to learn
+    /// from. These counters only reach storage through committed outcomes.
+    pub(in crate::actor::project_memory) fn extension(
+        &self,
+        pages: &[FileBodyWindow],
+    ) -> Option<ReadExtension> {
+        if pages.len() != self.targets.len()
+            || usize::from(self.visit.reads) != pages.len()
+            || usize::from(self.visit.missing) != pages.len()
+            || self.visit.broader != 1
+        {
+            return None;
+        }
+        let mut result = None;
+        for (index, r) in self.targets.iter().enumerate() {
+            let w = pages.iter().find(|w| w.path == r.path)?;
+            if !w.complete || w.covers_file {
+                return None;
+            }
+            let before = u8::try_from(r.start_line.checked_sub(w.start_line?)?).ok()?;
+            let after = u8::try_from(w.end_line?.checked_sub(r.end_line)?).ok()?;
+            if before == 0 && after == 0 {
+                continue;
+            }
+            let change = ReadExtension {
+                index: index as u8,
+                before,
+                after,
+                prompted: self.prompted,
+            };
+            change.range(&self.targets)?;
+            if result.replace(change).is_some() {
+                return None;
+            }
+        }
+        result
+    }
+
     pub(in crate::actor::project_memory) fn filled(
         &self,
         owner: TaskId,
@@ -144,6 +188,42 @@ impl ActiveGuide {
 }
 
 impl RuntimeActor {
+    fn guide_extension(
+        &self,
+        owner: TaskId,
+        guide: &ActiveGuide,
+        tool: &ToolSpec,
+    ) -> Option<ModelMessage> {
+        let (extension, support, samples) = History::extension(
+            owner,
+            guide.key,
+            self.state
+                .tasks
+                .list_records()
+                .iter()
+                .rev()
+                .filter(|t| t.id != owner)
+                .map(|t| (t.id, &t.resume.task_notes.guide_outcomes)),
+        )?;
+        let range = extension.range(&guide.ranges)?;
+        let props = &tool.input_schema["properties"];
+        if tool.risk != agent_contracts::ToolRisk::ReadOnly
+            || props["path"]["type"] != "string"
+            || props["start_line"]["type"] != "integer"
+            || props["end_line"]["type"] != "integer"
+        {
+            return None;
+        }
+        super::super::learning::message(
+            "guide_alternative",
+            json!({
+                "tool":self.services.model_transport().model_tool_name("fs.read"),
+                "read":range, "matching_tasks":support, "eligible_tasks":samples,
+                "optional":"Other tasks read these extra lines before answering. You may substitute this range for the same path or ignore it. Verify the current source."
+            }),
+        )
+    }
+
     pub(in crate::actor::project_memory) fn guide_summary(
         &self,
         turn: &ActiveTurn,
@@ -278,7 +358,35 @@ impl RuntimeActor {
                 reads.push((index, w));
             }
         }
+        let alternative = if first
+            && self.services.deliberate_guides()
+            && !guide.released
+            && advice
+                .review
+                .as_ref()
+                .is_some_and(|m| m.name.as_deref() == Some("source_guide"))
+            && !matches!(
+                turn.execution
+                    .task_notes
+                    .guide_preferences
+                    .get(owner, guide.key),
+                Some(agent_contracts::GuideVerdict::Retire | agent_contracts::GuideVerdict::Defer)
+            )
+            && missing.ranges(&guide.ranges) == guide.ranges
+        {
+            spec.and_then(|tool| self.guide_extension(owner, &guide, tool))
+                .filter(|extra| {
+                    advice
+                        .review
+                        .as_ref()
+                        .is_some_and(|m| m.content.len() + extra.content.len() <= 1536)
+                })
+        } else {
+            None
+        };
         advice.guide = Some(Box::new(Step {
+            alternative,
+            prompted: false,
             assessment,
             owner,
             guide,
@@ -329,6 +437,8 @@ impl Step {
                     );
                 }
                 turn.project_recall.guide_visit = Some(Box::new(Cursor {
+                    targets: self.guide.ranges,
+                    prompted: self.prompted,
                     lookup: self.guide.lookup_step,
                     through,
                     remaining: self.presented,

@@ -372,12 +372,6 @@ impl RuntimeActor {
                 continue;
             }
             if opaque
-                || turn
-                    .view_usage
-                    .reopened
-                    .as_ref()
-                    .is_some_and(|p| p.keeps(i, &source, turn))
-                || source == *wanted
                 || protected.contains(&source.path)
                 || path_exactly_in_directive(directive, &source.path)
                 || path_exactly_in_directive(&task.anchor.next_action, &source.path)
@@ -385,6 +379,28 @@ impl RuntimeActor {
                     crate::execution::task_notes::source_paths(n).any(|p| p == source.path)
                 })
             {
+                continue;
+            }
+            let retained = turn
+                .view_usage
+                .reopened
+                .as_ref()
+                .is_some_and(|p| p.keeps(i, &source, turn));
+            if retained || source == *wanted {
+                // A later retained page also supplies the exact selected
+                // excerpt. Keep the page intact. An earlier, optional copy
+                // may use the same shorter reference as a batch reread.
+                if dedup
+                    && self.services.deliberate_guides()
+                    && super::super::evidence_review::unique_file_review_source(
+                        &turn.turn_frame,
+                        &output.call_id,
+                    )
+                    .is_some()
+                    && let Some(text) = excerpt(output, &source, wanted)
+                {
+                    newer.insert(wanted.path.as_str(), text);
+                }
                 continue;
             }
             let Some(text) = excerpt(output, &source, wanted) else {

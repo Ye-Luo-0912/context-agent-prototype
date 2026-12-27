@@ -17,7 +17,7 @@ mod question;
 #[derive(Default)]
 pub(super) struct ViewUsage {
     pub(super) pressure: read_view::Pressure,
-    pub(super) reopened: Option<read_view::Reopened>,
+    pub(super) reopened: Option<Box<read_view::Reopened>>,
     /// Only an explicit choice on this directive can be extended.
     pub(super) selection_revision: Option<u64>,
     // This is a list of full windows in one admitted request, not cached bodies.

@@ -196,7 +196,7 @@ def checkpoint_rows(root, owner):
             for r in rows:
                 check(
                     r["owner"] == owner
-                    and set(r) - {"closing"}
+                    and set(r) - {"closing", "extension"}
                     == {
                         "owner",
                         "turn",
@@ -212,6 +212,13 @@ def checkpoint_rows(root, owner):
                     },
                     "checkpoint stored extra detail",
                 )
+                if "extension" in r:
+                    ext = r["extension"]
+                    check(r["route"] == "guide" and set(ext) == {"index", "before", "after", "prompted"}
+                          and type(ext["prompted"]) is bool
+                          and all(type(ext[k]) is int and ext[k] >= 0 for k in ("index", "before", "after"))
+                          and ext["index"] < 4 and 1 <= ext["before"] + ext["after"] <= 2,
+                          "invalid relative expansion")
                 if "closing" in r:
                     entry = r["closing"]
                     check(

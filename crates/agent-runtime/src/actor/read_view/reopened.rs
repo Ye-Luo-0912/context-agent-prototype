@@ -4,17 +4,18 @@
 use super::{ActiveTurn, FileBodyWindow, TurnFrameStep, accepted_window, ranges};
 use agent_contracts::{ToolResultDisposition, visible_body_windows_cover};
 
-/// Only a reference to an immutable turn observation, cleared on reselection.
-/// Two consumed parent decisions leave room for an answer and its review.
+/// Only indices of immutable observations, newest first. At most two
+/// consecutive repairs can participate. The second cannot carry an older
+/// partner forward indefinitely.
 pub(in crate::actor) struct Reopened {
-    at: usize,
+    pages: Vec<usize>,
     selection: usize,
     remaining: u8,
 }
 
 impl Reopened {
     pub(super) fn keeps(&self, i: usize, source: &FileBodyWindow, turn: &ActiveTurn) -> bool {
-        self.at == i
+        self.pages.contains(&i)
             && self.remaining > 0
             && turn.view_usage.selection_revision == Some(turn.execution.directive_revision)
             && turn
@@ -27,77 +28,164 @@ impl Reopened {
             && ranges::current(&turn.execution, source)
     }
 
-    fn candidate(turn: &ActiveTurn, visible: &[FileBodyWindow]) -> Option<Self> {
+    fn after_receipt(
+        turn: &ActiveTurn,
+        visible: &[FileBodyWindow],
+        prior: Option<Box<Self>>,
+    ) -> Option<Box<Self>> {
+        let (selection, selected) = ranges::active(turn)?;
         let steps = &turn.turn_frame.steps;
-        let prior = &turn.view_usage.pressure;
-        let start = prior.consumed_steps();
-        let [
-            TurnFrameStep::AssistantToolCalls {
-                calls,
-                response_state: None,
-                ..
-            },
-            result @ TurnFrameStep::ToolResult {
-                output,
-                disposition: ToolResultDisposition::PersistObservation,
-                ..
-            },
-        ] = steps.get(start..)?
-        else {
-            return None;
-        };
-        let [call] = calls.as_slice() else {
-            return None;
-        };
-        if call.name != "fs.read"
-            || call.id.is_empty()
-            || call.id != output.call_id
-            || call.arguments.get("keep_lines").is_some()
-            || call.arguments.get("context").is_some()
-            || output.artifact_ref.is_some()
+        let start = turn.view_usage.pressure.consumed_steps();
+        let before = turn.view_usage.pressure.previous();
+        let mut old = prior.filter(|g| g.selection == selection);
+        if let Some(g) = &mut old {
+            g.pages.retain(|i| {
+                steps
+                    .get(*i)
+                    .and_then(accepted_window)
+                    .is_some_and(|p| ranges::current(&turn.execution, &p) && visible.contains(&p))
+            });
+        }
+        if selection < start
+            && let Some(page) = direct_page(turn, start, visible)
+            && let Some(chosen) = selected.iter().find(|w| w.path == page.path)
         {
-            return None;
+            let mut refined = false;
+            if let Some(g) = &mut old {
+                // Asking for a strict subset of an already visible page
+                // supersedes the broad copy. The explicit view still wins.
+                g.pages.retain(|i| {
+                    let Some(prior) = accepted_window(&steps[*i]) else {
+                        return false;
+                    };
+                    if contains_more(&prior, &page) && before.contains(&prior) {
+                        refined = true;
+                        return false;
+                    }
+                    true
+                });
+            }
+            if (wider_than_shown(chosen, &page, before) || refined && contains_more(&page, chosen))
+                && fits(turn, &selected, &[(steps.len() - 1, &page)])
+            {
+                let mut pages = vec![steps.len() - 1];
+                // A second distinct file can complete a comparison in two
+                // decisions. Reprice both bodies, including both headers.
+                if let Some(&i) = old.as_ref().and_then(|g| g.pages.first())
+                    && i + 1 == start
+                    && let Some(previous) = accepted_window(&steps[i])
+                    && previous.path != page.path
+                    && before.contains(&previous)
+                    && fits(turn, &selected, &[(steps.len() - 1, &page), (i, &previous)])
+                {
+                    pages.push(i);
+                }
+                return Some(Box::new(Self {
+                    pages,
+                    selection,
+                    remaining: 2,
+                }));
+            }
         }
-        let page = accepted_window(result)?;
-        let (selected_at, selected) = ranges::active(turn)?;
-        if selected_at >= start
-            || !visible.contains(&page)
-            || !ranges::current(&turn.execution, &page)
-            || call.arguments["path"] != page.path
-            || !page.complete
-        {
-            return None;
-        }
-        let chosen = selected.iter().find(|w| w.path == page.path)?;
-        if !wider_than_shown(chosen, &page, prior.previous()) {
-            return None;
-        }
-        // Check the union with the rest of the selection against the same
-        // page, line and rendered byte limits used by an explicit choice.
-        let wanted = selected
-            .iter()
-            .map(|w| {
-                let w = if w.path == page.path { &page } else { w };
-                Some(ranges::LineRange {
-                    path: w.path.clone(),
-                    start_line: w.start_line?,
-                    end_line: w.end_line?,
-                })
-            })
-            .collect::<Option<Vec<_>>>()?;
-        // Preserve the full result, including its original page header.
-        let excerpt = ranges::excerpt(output, &page, &page)?;
-        let overhead = output.model_content.len().saturating_sub(excerpt.len());
-        ranges::bind_with_overhead(wanted, overhead, |r| {
-            ranges::source_page(steps, &turn.execution, r, None)
-        })
-        .ok()?;
-        Some(Self {
-            at: steps.len() - 1,
-            selection: selected_at,
-            remaining: 2,
-        })
+        let mut g = old?;
+        g.remaining = g.remaining.checked_sub(1)?;
+        (g.remaining > 0 && !g.pages.is_empty()).then_some(g)
     }
+}
+
+fn direct_page(
+    turn: &ActiveTurn,
+    start: usize,
+    visible: &[FileBodyWindow],
+) -> Option<FileBodyWindow> {
+    let steps = &turn.turn_frame.steps;
+    let [
+        TurnFrameStep::AssistantToolCalls {
+            calls,
+            response_state: None,
+            ..
+        },
+        step @ TurnFrameStep::ToolResult {
+            output,
+            disposition: ToolResultDisposition::PersistObservation,
+            ..
+        },
+    ] = steps.get(start..)?
+    else {
+        return None;
+    };
+    let [call] = calls.as_slice() else {
+        return None;
+    };
+    let page = accepted_window(step)?;
+    (call.name == "fs.read"
+        && !call.id.is_empty()
+        && call.id == output.call_id
+        && call.arguments.get("keep_lines").is_none()
+        && call.arguments.get("context").is_none()
+        && output.artifact_ref.is_none()
+        && call.arguments["path"] == page.path
+        && page.complete
+        && ranges::current(&turn.execution, &page)
+        && visible.contains(&page))
+    .then_some(page)
+}
+
+fn fits(
+    turn: &ActiveTurn,
+    selected: &[FileBodyWindow],
+    repaired: &[(usize, &FileBodyWindow)],
+) -> bool {
+    let steps = &turn.turn_frame.steps;
+    let wanted = selected
+        .iter()
+        .map(|w| {
+            let w = repaired
+                .iter()
+                .map(|(_, p)| *p)
+                .find(|p| p.path == w.path)
+                .unwrap_or(w);
+            Some(ranges::LineRange {
+                path: w.path.clone(),
+                start_line: w.start_line?,
+                end_line: w.end_line?,
+            })
+        })
+        .collect::<Option<Vec<_>>>();
+    let Some(wanted) = wanted else { return false };
+    let mut overhead = 0;
+    for &(index, p) in repaired {
+        let Some(TurnFrameStep::ToolResult { output, .. }) = steps.get(index) else {
+            return false;
+        };
+        let Some(body) = ranges::excerpt(output, p, p) else {
+            return false;
+        };
+        overhead += output.model_content.len().saturating_sub(body.len());
+    }
+    ranges::bind_with_overhead(wanted, overhead, |r| {
+        ranges::source_page(steps, &turn.execution, r, None)
+    })
+    .is_ok()
+}
+
+fn contains_more(broad: &FileBodyWindow, narrow: &FileBodyWindow) -> bool {
+    let (Some(a), Some(b), Some(lo), Some(hi)) = (
+        narrow.start_line,
+        narrow.end_line,
+        broad.start_line,
+        broad.end_line,
+    ) else {
+        return false;
+    };
+    broad.complete
+        && narrow.complete
+        && narrow.path == broad.path
+        && narrow.revision.is_some()
+        && narrow.revision == broad.revision
+        && lo <= a
+        && hi >= b
+        && (lo < a || hi > b)
 }
 
 fn wider_than_shown(
@@ -105,53 +193,25 @@ fn wider_than_shown(
     page: &FileBodyWindow,
     before: &[FileBodyWindow],
 ) -> bool {
-    let (Some(a), Some(b), Some(lo), Some(hi)) = (
-        chosen.start_line,
-        chosen.end_line,
-        page.start_line,
-        page.end_line,
-    ) else {
-        return false;
-    };
-    chosen.complete
-        && page.complete
-        && chosen.path == page.path
-        && chosen.revision.is_some()
-        && chosen.revision == page.revision
-        && lo <= a
-        && hi >= b
-        && (lo < a || hi > b)
+    contains_more(page, chosen)
         && before.contains(chosen)
         && !visible_body_windows_cover(
             before,
             &page.path,
             page.revision.as_deref(),
-            Some(lo),
-            Some(hi),
+            page.start_line,
+            page.end_line,
         )
 }
 
 impl ActiveTurn {
-    /// Called only after Core accepted the parent consumption receipt. An
-    /// engine preview, a child, or a failed transport cannot spend or renew it.
+    /// Only after Core accepts the parent ACK. A preview, a child or a
+    /// failed transport cannot spend or renew the temporary allowance.
     pub(in crate::actor) fn observe_reopened_page(&mut self, visible: &[FileBodyWindow]) {
-        if self.view_usage.selection_revision != Some(self.execution.directive_revision) {
-            self.view_usage.reopened = None;
-            return;
+        let prior = self.view_usage.reopened.take();
+        if self.view_usage.selection_revision == Some(self.execution.directive_revision) {
+            self.view_usage.reopened = Reopened::after_receipt(self, visible, prior);
         }
-        let next = Reopened::candidate(self, visible);
-        self.view_usage.reopened = next.or_else(|| {
-            let mut old = self.view_usage.reopened.take()?;
-            if old.remaining <= 1 || ranges::active(self)?.0 != old.selection {
-                return None;
-            }
-            let page = accepted_window(self.turn_frame.steps.get(old.at)?)?;
-            if !old.keeps(old.at, &page, self) || !visible.contains(&page) {
-                return None;
-            }
-            old.remaining -= 1;
-            Some(old)
-        });
     }
 }
 

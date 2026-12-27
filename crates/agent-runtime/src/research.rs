@@ -181,9 +181,9 @@ impl ResearchConfig {
             } else if decisions == 1 {
                 "One-based positions. One child batch fits. Skip for known reads or collect only missing target lines."
             } else if invalid_independent {
-                "No child started. For independent review, omit gaps_only and hypothesis. Choose one decisive interval per file, end_line <= start_line + 2. The child may inspect more within those files. Collect cannot provide an independent judgment."
+                "No child started. For independent review omit gaps_only and hypothesis. Leave out targets for child selection, or choose one interval per file with end_line <= start_line + 2. Collect cannot give an independent judgment."
             } else {
-                "One-based positions. Read directly or collect gaps. For independent review omit gaps_only and hypothesis. Pick 1-3 decisive lines per file even if the child needs to read more."
+                "One-based positions. Read directly or collect gaps. For a blind check set review to {\"intent\":\"independent\"} and select 1-4 files. The child can choose the lines. Omit gaps_only and hypothesis."
             });
         }
         let mut msg = ModelMessage::user(scope.to_string());
@@ -761,16 +761,27 @@ impl ResearchCoverage {
             let progress = extract
                 .then(|| coverage.checked_progress(&checked))
                 .flatten();
-            let targets = goal.as_ref().map(|g| coverage.checked_targets(g, &checked));
+            let resolved = goal
+                .as_ref()
+                .zip(detail.as_ref())
+                .and_then(|(g, detail)| coverage.resolve_review(g, detail));
+            let targets = resolved
+                .as_deref()
+                .map(|g| coverage.checked_targets(g, &checked));
             if independent {
+                let chosen = goal.as_ref().is_some_and(|g| g.child_selects_targets());
+                if chosen && resolved.is_none() {
+                    return Ok((progress, None, Some(review::unresolved_selection())));
+                }
                 let report = match &detail {
                     Some(ResearchReport::Final(s)) if s.len() <= MAX_REPORT_BYTES => {
                         Some(s.as_str())
                     }
                     _ => None,
                 };
-                let review =
-                    targets.and_then(|t| t.independent(report, coverage.failed_reads == 0));
+                let review = targets.and_then(|t| {
+                    t.independent_with_origin(report, coverage.failed_reads == 0, chosen)
+                });
                 return Ok((progress, None, review));
             }
             let (findings, verdict) = match detail {

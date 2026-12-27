@@ -30,6 +30,10 @@ pub(crate) fn offer(spec: &mut ToolSpec, one_slot: bool) {
         spec.input_schema["required"] = json!(["question", "paths", "review"]);
         spec.description="Only one child decision remains. Collect the named lines in one read batch or skip. Call alone.".into();
     } else {
+        props["review"]["required"] = json!(["intent"]);
+        props["review"]["description"] = json!(
+            "Independent: omit targets to let the child locate evidence in 1-4 files. Otherwise select 1-3 lines in each file. Only challenge takes a hypothesis. Collect requires targets."
+        );
         props["parent_answer"] = json!({
             "type":"string","minLength":1,"maxLength":192,
             "description":"Independent only. Your tentative answer for later comparison, withheld from the child."
@@ -66,9 +70,26 @@ fn named(name: &str, content: String) -> ModelMessage {
     msg
 }
 
+pub(super) fn unresolved_selection() -> ReviewCard {
+    ReviewCard {
+        message:named("research_check",json!({
+            "intent":"independent","selection":"unconfirmed",
+            "targets":[],"findings":[],"open":null,"report_complete":false,
+            "all_targets_cited":false,"all_excerpts":false,
+            "guidance":"The child did not bind a unique short excerpt to every file. Use coverage to recheck the originals or disclose this gap."
+        }).to_string()),
+        quoted:Vec::new(), includes_claims:false, answers:None,
+    }
+}
+
 /// A pricing probe only. The actual optional card is separately priced
 /// against the packed parent and its transport before it can be included.
 pub(crate) fn reserve(g: &ResearchReview) -> ModelMessage {
+    if g.child_selects_targets() {
+        // The actual quotes are unknown until the child returns. Never
+        // budget a free handoff on the basis of an empty target list.
+        return named("research_check", "x".repeat(MAX_REVIEW_BYTES));
+    }
     let basis = json!(g).to_string();
     let room = (basis.len() + 384 + 256 * g.targets.len()).min(MAX_REVIEW_BYTES);
     named("research_check", "x".repeat(room))
@@ -490,6 +511,63 @@ mod tests {
             )]),
         };
         (coverage, BTreeMap::from([(path, body)]))
+    }
+
+    #[test]
+    fn child_selects_only_when_the_parent_omits_independent_targets() {
+        let mut r = request(ResearchIntent::Independent);
+        r.review.as_mut().unwrap().targets.clear();
+        r.validate().unwrap();
+        let raw = serde_json::to_value(&r).unwrap();
+        assert_eq!(raw["review"], json!({"intent":"independent"}));
+        assert_eq!(
+            serde_json::from_value::<ResearchRequest>(raw.clone()).unwrap(),
+            r
+        );
+        let mut invalid = raw.clone();
+        invalid["review"]["targets"] = json!([]);
+        assert!(serde_json::from_value::<ResearchRequest>(invalid).is_err());
+        for intent in [ResearchIntent::Collect, ResearchIntent::Challenge] {
+            let mut other = request(intent);
+            other.review.as_mut().unwrap().targets.clear();
+            assert!(other.validate().is_err());
+        }
+        for case in 0..4 {
+            let mut bad = r.clone();
+            match case {
+                0 => bad.gaps_only = Some(true),
+                1 => bad.max_decisions = Some(1),
+                2 => bad.review.as_mut().unwrap().hypothesis = Some("Do not send".into()),
+                _ => bad.paths = (1..=5).map(|n| format!("{n}.py")).collect(),
+            }
+            assert!(bad.validate().is_err());
+        }
+    }
+
+    #[test]
+    fn chosen_targets_need_complete_covered_spans_for_the_exact_file_set() {
+        let (mut coverage, _) = sample();
+        let mut goal = request(ResearchIntent::Independent).review.unwrap();
+        goal.targets.clear();
+        let shape = |c: Value| ResearchReport::Final(json!({"claims":c,"open":[]}).to_string());
+        let ok = shape(json!([["state.py", 2, 2, "one line"]]));
+        let picked = coverage.resolve_review(&goal, &ok).unwrap();
+        assert_eq!(picked.targets[0].start_line, 2);
+        assert!(goal.targets.is_empty());
+        for c in [
+            json!([]),
+            json!([["state.py", 1, 1, "unread"]]),
+            json!([["foreign.py", 2, 2, "outside"]]),
+            json!([["state.py", 2, 1, "reversed"]]),
+            json!([["state.py", 2, 2, "x"], ["state.py", 2, 2, "y"]]),
+        ] {
+            assert!(coverage.resolve_review(&goal, &shape(c)).is_none());
+        }
+        coverage.source_changed = true;
+        assert!(coverage.resolve_review(&goal, &ok).is_none());
+        coverage.source_changed = false;
+        coverage.allowed_paths.insert("other.py".into());
+        assert!(coverage.resolve_review(&goal, &ok).is_none());
     }
 
     #[test]

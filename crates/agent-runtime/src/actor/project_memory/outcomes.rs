@@ -375,7 +375,16 @@ impl ActiveTurn {
         }
         scope.sort();
         let evidence = ContentDigest::sha256_bytes(serde_json::json!(scope).to_string().as_bytes());
+        let extension = if route == Route::Guide {
+            self.project_recall
+                .guide_visit
+                .as_ref()
+                .and_then(|v| v.extension(&trace.pages))
+        } else {
+            None
+        };
         self.execution.task_notes.guide_outcomes.record(Outcome {
+            extension,
             owner: trace.owner,
             turn: self.turn_id,
             key: trace.key,

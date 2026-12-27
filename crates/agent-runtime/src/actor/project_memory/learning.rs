@@ -213,6 +213,19 @@ pub(in crate::actor) struct Advice {
     lookup_step: Option<usize>,
 }
 
+impl Advice {
+    pub(in crate::actor) fn take_alternative(&mut self) -> Option<ModelMessage> {
+        self.guide.as_mut()?.alternative.take()
+    }
+
+    pub(in crate::actor) fn included_alternative(&mut self, bytes: usize) {
+        if let Some(step) = self.guide.as_mut() {
+            step.prompted = true;
+            step.hint_bytes = step.hint_bytes.saturating_add(bytes as u32);
+        }
+    }
+}
+
 impl ActiveTurn {
     // An assessment of the just-offered *new* guide cannot record a
     // preference. Only an unambiguous rejected useful vote is a reason to
@@ -869,6 +882,7 @@ impl RuntimeActor {
             if let Some((source, kind, keys)) = Box::pin(super::guide::management::proposal(
                 &self.services,
                 turn,
+                owner,
                 input,
                 visible,
             ))

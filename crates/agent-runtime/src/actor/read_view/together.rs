@@ -142,7 +142,7 @@ pub(in crate::actor) fn offer_on_read(
         }));
         if services.deliberate_guides() {
             props[KEY]["description"] = json!(
-                "This turn, mark each read [\"this\"] or [\"3-5\"] to replace. Prefix each with \"extend\" to add files to visible lines: [\"extend\",\"3-5\"]. Or one read [\"a:4-8\"]. [] clears. 8 files, 64 lines, 4096 bytes."
+                "Each read: [\"this\"] or [\"3-5\"] replaces, [\"extend\",\"3-5\"] adds files, [\"revise\",\"3-5\"] edits. One mode per batch. Or one [\"a:4-8\"]. [] clears. This turn, 8 files, 64 lines, 4096 bytes."
             );
         } else if services.adaptive_guides() {
             props[KEY]["description"] = json!(
@@ -214,14 +214,22 @@ fn line_range(value: &Value) -> Result<ranges::LineRange, &'static str> {
     })
 }
 
-fn local_mark(call: &agent_contracts::ToolCall) -> Option<(&str, bool)> {
-    let (one, extend) = match call.arguments.get(KEY)?.as_array()?.as_slice() {
-        [one] => (one, false),
-        [mode, one] if mode == "extend" => (one, true),
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum Mark {
+    Replace,
+    Extend,
+    Revise,
+}
+
+fn local_mark(call: &agent_contracts::ToolCall) -> Option<(&str, Mark)> {
+    let (one, mode) = match call.arguments.get(KEY)?.as_array()?.as_slice() {
+        [one] => (one, Mark::Replace),
+        [mode, one] if mode == "extend" => (one, Mark::Extend),
+        [mode, one] if mode == "revise" => (one, Mark::Revise),
         _ => return None,
     };
     let s = one.as_str()?;
-    (!s.contains(':')).then_some((s, extend))
+    (!s.contains(':')).then_some((s, mode))
 }
 
 fn own_range(mark: &str, w: &FileBodyWindow) -> Result<ranges::LineRange, &'static str> {
@@ -243,7 +251,7 @@ fn prior_selection(
     turn: &ActiveTurn,
     batch: usize,
 ) -> Result<Vec<ranges::LineRange>, &'static str> {
-    let unavailable = "Extend needs a visible, current line selection on this directive";
+    let unavailable = "Extend and revise need a visible, current selection on this directive";
     let (at, selected) = ranges::active(turn).ok_or(unavailable)?;
     let pressure = &turn.view_usage.pressure;
     if turn.view_usage.selection_revision != Some(turn.execution.directive_revision)
@@ -277,15 +285,17 @@ fn joint(
     calls: &[agent_contracts::ToolCall],
     output: &ToolOutput,
     current: FileBodyWindow,
-    extend: bool,
+    mode: Mark,
 ) -> Result<Option<ReadView>, &'static str> {
     let invalid = "Mark each read's own page in one read-only batch, one interval per file";
     if calls.len() > LIMIT
         || calls.iter().enumerate().any(|(i, c)| {
             c.id.is_empty()
                 || c.name != "fs.read"
-                || local_mark(c).is_none_or(|(_, add)| add != extend)
-                || calls[..i].iter().any(|other| other.id == c.id)
+                || local_mark(c).is_none_or(|(_, op)| op != mode)
+                || calls[..i]
+                    .iter()
+                    .any(|other| other.id == c.id || other.arguments["path"] == c.arguments["path"])
         })
     {
         return Err(invalid);
@@ -314,15 +324,16 @@ fn joint(
         pages.push((old, w));
     }
     pages.push((output, current));
-    let mut wanted = if extend {
+    let mut wanted = if mode != Mark::Replace {
         prior_selection(turn, batch)?
     } else {
         Vec::new()
     };
     let carried = wanted.len();
-    if carried + calls.len() > LIMIT {
+    if mode != Mark::Revise && carried + calls.len() > LIMIT {
         return Err("Select at most eight files including the earlier lines");
     }
+    let mut bound = 0;
     for call in calls {
         let mut hits = pages.iter().filter(|(page, _)| page.call_id == call.id);
         let Some((_, w)) = hits.next() else {
@@ -331,9 +342,21 @@ fn joint(
         if hits.next().is_some() {
             return Err(invalid);
         }
-        wanted.push(own_range(local_mark(call).ok_or(invalid)?.0, w)?);
+        let range = own_range(local_mark(call).ok_or(invalid)?.0, w)?;
+        if mode == Mark::Revise {
+            // Preserve order and rebind the replacement to this new read.
+            // An earlier, wider page is not proof of this call's bounds.
+            let slot = wanted
+                .iter_mut()
+                .find(|r| r.path == range.path)
+                .ok_or("Use revise only for paths already selected")?;
+            *slot = range;
+        } else {
+            wanted.push(range);
+        }
+        bound += 1;
     }
-    if wanted.len() != carried + pages.len() {
+    if bound != pages.len() {
         return Err(invalid);
     }
     let view = ranges::bind_resolved(wanted, |r| {
@@ -367,16 +390,16 @@ fn bind(
         return Err("Read selection unavailable for this call");
     }
     if services.adaptive_guides()
-        && let Some((_, extend)) = local_mark(call)
+        && let Some((_, mode)) = local_mark(call)
     {
-        if extend && !services.deliberate_guides() {
-            return Err("Extending a selection is unavailable");
+        if mode != Mark::Replace && !services.deliberate_guides() {
+            return Err("Extending or revising a selection is unavailable");
         }
         let facts = output
             .native_execution_facts()
             .ok_or("Missing read facts")?;
         let w = exact_read_window(output, &facts).ok_or("A complete read page is required")?;
-        return joint(turn, batch, calls, output, w, extend);
+        return joint(turn, batch, calls, output, w, mode);
     }
     if calls.iter().any(|c| {
         c.id != call.id
@@ -436,18 +459,19 @@ impl RuntimeActor {
                     json!({"applied":false,"pending_batch":true});
             }
             Ok(Some(view)) => {
-                let carried = calls
-                    .first()
-                    .and_then(local_mark)
-                    .filter(|(_, extend)| *extend)
-                    .map(|_| view.focus.len().saturating_sub(calls.len()));
+                let mode = calls.first().and_then(local_mark).map(|(_, mode)| mode);
+                let marked = calls.len();
+                let carried = view.focus.len().saturating_sub(marked);
                 turn.view_usage
                     .reset_selection(turn.execution.directive_revision);
                 output.metadata["read_range_view"] = json!(true);
                 output.metadata["read_view"] = json!(view);
                 output.metadata["keep_lines_status"] = json!({"applied":true,"selected_files":view.focus.len(),"scope":"this turn, subject to version and space"});
-                if let Some(n) = carried {
-                    output.metadata["keep_lines_status"]["carried_files"] = json!(n);
+                if matches!(mode, Some(Mark::Extend | Mark::Revise)) {
+                    output.metadata["keep_lines_status"]["carried_files"] = json!(carried);
+                    if mode == Some(Mark::Revise) {
+                        output.metadata["keep_lines_status"]["revised_files"] = json!(marked);
+                    }
                 }
             }
             Err(reason) => {

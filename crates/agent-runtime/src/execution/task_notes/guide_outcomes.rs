@@ -23,6 +23,40 @@ pub(crate) struct Closing {
     pub submitted: bool,
 }
 
+/// Only an offset relative to one published target. No file name,
+/// absolute line, text, user instruction or model answer is retained.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ReadExtension {
+    pub index: u8,
+    pub before: u8,
+    pub after: u8,
+    pub prompted: bool,
+}
+
+impl ReadExtension {
+    fn valid(self) -> bool {
+        usize::from(self.index) < MAX_TASK_NOTE_SOURCES
+            && (1..=2).contains(&(u16::from(self.before) + u16::from(self.after)))
+    }
+
+    pub(crate) fn range(
+        self,
+        original: &[agent_contracts::GuideRange],
+    ) -> Option<agent_contracts::GuideRange> {
+        if !self.valid() {
+            return None;
+        }
+        let r = original.get(usize::from(self.index))?;
+        let larger = agent_contracts::GuideRange {
+            path: r.path.clone(),
+            start_line: r.start_line.checked_sub(u32::from(self.before))?,
+            end_line: r.end_line.checked_add(u32::from(self.after))?,
+        };
+        larger.valid().then_some(larger)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Outcome {
@@ -37,6 +71,8 @@ pub(crate) struct Outcome {
     pub tools: u16,
     pub searches: u16,
     pub after_assessment: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extension: Option<ReadExtension>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closing: Option<Closing>,
 }
@@ -58,6 +94,9 @@ impl Outcome {
                     && self.batches + self.tools + c.reviews <= MAX_STEPS
             })
             && self.searches < self.tools
+            && self
+                .extension
+                .is_none_or(|e| self.route == Route::Guide && e.valid())
             && (self.route != Route::Guide || self.tools >= self.searches + 2)
     }
 }
@@ -155,6 +194,47 @@ pub(crate) struct Transfer {
 }
 
 impl History {
+    /// Take the latest committed use per other task. Agreement requires
+    /// distinct questions and identical final observation sets. Exact or
+    /// conflicting reads count against the suggestion. Never amplify it
+    /// by counting a read following our own suggestion as independent.
+    pub(crate) fn extension<'a>(
+        owner: TaskId,
+        key: Key,
+        others: impl Iterator<Item = (TaskId, &'a History)>,
+    ) -> Option<(ReadExtension, usize, usize)> {
+        let mut tasks = HashSet::new();
+        let mut questions = HashSet::new();
+        let mut turns = HashSet::new();
+        let mut counts = HashMap::new();
+        for (task, history) in others.take(OTHER_TASKS) {
+            if task == owner || !tasks.insert(task) {
+                continue;
+            }
+            let Some(row) = history
+                .0
+                .iter()
+                .rev()
+                .find(|x| x.key == key && x.route == Route::Guide)
+            else {
+                continue;
+            };
+            if row.owner != task || !turns.insert(row.turn) || !row.valid() {
+                return None;
+            }
+            if row.extension.is_some_and(|x| x.prompted) || !questions.insert(row.question) {
+                continue;
+            }
+            if let Some(x) = row.extension {
+                *counts.entry((x, row.evidence)).or_insert(0usize) += 1;
+            }
+        }
+        let total = questions.len();
+        counts.into_iter().find_map(|((extension, _), n)| {
+            (n >= 2 && 2 * n > total).then_some((extension, n, total))
+        })
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -341,6 +421,7 @@ mod tests {
             batches,
             searches: 0,
             after_assessment: true,
+            extension: None,
             closing: None,
         }
     }
@@ -351,6 +432,67 @@ mod tests {
                 turn: TurnId::new(),
                 ..row.clone()
             });
+        }
+    }
+
+    #[test]
+    fn extra_lines_require_independent_completed_routes_not_exposure_to_our_suggestion() {
+        let owner = TaskId::new();
+        let extension = ReadExtension {
+            index: 0,
+            before: 0,
+            after: 1,
+            prompted: false,
+        };
+        let mut a = case(TaskId::new(), Route::Guide, 2, 3);
+        a.extension = Some(extension);
+        let mut b = a.clone();
+        b.owner = TaskId::new();
+        b.turn = TurnId::new();
+        let ask = |values: &[&Outcome]| {
+            let records = values
+                .iter()
+                .map(|row| (row.owner, History(VecDeque::from([(*row).clone()]))))
+                .collect::<Vec<_>>();
+            History::extension(owner, a.key, records.iter().map(|(o, h)| (*o, h)))
+        };
+        assert!(ask(&[&a, &b]).is_none());
+        b.question = digest("different");
+        assert_eq!(ask(&[&a, &b]), Some((extension, 2, 2)));
+        for case in 0..6 {
+            let mut invalid = b.clone();
+            match case {
+                0 => invalid.owner = a.owner,
+                1 => invalid.turn = a.turn,
+                2 => invalid.evidence = digest("other"),
+                3 => invalid.key.revision += 1,
+                4 => invalid.extension.as_mut().unwrap().prompted = true,
+                _ => invalid.route = Route::Direct,
+            }
+            assert!(ask(&[&a, &invalid]).is_none());
+        }
+        let mut small = case(TaskId::new(), Route::Guide, 2, 3);
+        small.question = digest("short");
+        let mut other = case(TaskId::new(), Route::Guide, 2, 3);
+        other.question = digest("short too");
+        assert_eq!(ask(&[&a, &b, &small]), Some((extension, 2, 3)));
+        assert!(ask(&[&a, &b, &small, &other]).is_none());
+    }
+
+    #[test]
+    fn malformed_offsets_are_rejected_and_previous_outcomes_still_decode() {
+        let mut row = case(TaskId::new(), Route::Guide, 2, 3);
+        let raw = serde_json::to_value(&row).unwrap();
+        assert!(raw.get("extension").is_none());
+        assert_eq!(serde_json::from_value::<Outcome>(raw).unwrap(), row);
+        for (index, before, after) in [(4, 1, 0), (0, 0, 0), (0, 1, 2), (1, 255, 1)] {
+            row.extension = Some(ReadExtension {
+                index,
+                before,
+                after,
+                prompted: false,
+            });
+            assert!(!row.valid());
         }
     }
 

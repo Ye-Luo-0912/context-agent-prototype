@@ -15,6 +15,7 @@ import re
 import shutil
 
 import decision_adoption_trial as study
+import adaptive_decision_cases as adaptive
 from continuation_behavior_trial import check, digest, fingerprint, write_json
 from decision_adoption_cases import grade
 from decision_evidence_loopback import events
@@ -23,14 +24,19 @@ from pace_loopback import checkpoint_rows, script_response
 from selection_outcomes import summarize
 
 
-def verified_note(folder, row, q, project):
+def verified_note(folder, row, q, project, rejected_setup=False):
     """Allow only a current, fully supported, location-only synthetic task note."""
     if not row or row["writes"] != 1:
         return None
     calls, outcomes, receipts = [], [], set()
+    rejected = False
     for event in events(folder):
         if event["type"] == "tool_started" and event["call"]["name"] == "task.notes":
             call = event["call"]
+            if rejected_setup and call["id"] == "probe-3-0" and call["arguments"].get("op") == "assess_guide":
+                if rejected or call["arguments"].get("verdict") != "useful":
+                    return None
+                continue
             if call["arguments"].get("op") not in ("list", "retain"):
                 return None
             if call["arguments"]["op"] == "retain":
@@ -39,12 +45,16 @@ def verified_note(folder, row, q, project):
             receipts.add(event["sequence"])
         if event["type"] == "tool_finished":
             out = event["output"]
+            if rejected_setup and out["call_id"] == "probe-3-0" and out["tool_name"] == "task.notes":
+                if out["ok"] or out["metadata"].get("refused") != "task_note_binding" or rejected:
+                    return None
+                rejected = True
             if calls and out["ok"] and out["tool_name"] == "task.notes" and out["call_id"] == calls[0]["id"]:
                 item = json.loads(out["model_content"])
                 if (item.get("persistence") == "checkpoint" and item.get("checkpoint_sequence") in receipts
                         and item.get("interpretation_verified") is False):
                     outcomes.append(item["note"])
-    if len(calls) != 1 or len(outcomes) != 1:
+    if rejected != rejected_setup or len(calls) != 1 or len(outcomes) != 1:
         return None
     note = outcomes[0]
     plan = (note.get("basis") or {}).get("plan") or {}
@@ -147,12 +157,18 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
         check(n == len(recorded) + 1 <= limit + len(setup) and study.project_snapshot(project) == seed,
               "budget or workspace mismatch")
         observed = stage(req, body, q, spec)
+        if spec.get("adaptive"):
+            adaptive.observe(req, q, spec, observed)
         observed["setup"] = n <= len(setup)
         recorded.append(observed)
         if observed["setup"]:
             action = setup[n - 1]
+            if action == "assess-renewal":
+                action = adaptive.setup_step(req)
         else:
             pos = n - len(setup)
+            if pos == 1 and spec.get("adaptive"):
+                adaptive.ready(req, q, spec, recorded)
             if pos == 1 and spec["kind"] == "preset":
                 check(observed["child"], "preset did not start a child")
             if pos == 1 and spec["kind"] == "maintain" and setup:
@@ -167,7 +183,8 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
                 if gate is None:
                     gate = study.Provider(folder, dict(spec, name="outcome-" + spec["name"]))
                 return gate.send(body)
-            action = rehearse(q, spec, req, pos)
+            action = (adaptive.local(q, spec, req, pos, rehearse) if spec.get("adaptive")
+                      else rehearse(q, spec, req, pos))
         if isinstance(action, dict):
             return script_response([], n, json.dumps(action))
         return script_response(action, n)
@@ -216,7 +233,8 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
 
 async def conduct(args, out, live, log, used):
     approved = {}
-    for q, spec in (candidate_cases() if args.candidate_start else cases()):
+    matrix = adaptive.cases() if args.adaptive else candidate_cases() if args.candidate_start else cases()
+    for q, spec in matrix:
         name, kind = spec["name"], spec["kind"]
         parent = spec["conditional_on"]
         if parent and parent not in approved:
@@ -246,9 +264,10 @@ async def conduct(args, out, live, log, used):
             folder = directory / name
             result, row = await measure(exe, folder, project, q, spec, reader, live, used)
             log["cases"].append(row)
-            check(len(used) <= (16 if args.candidate_start else MAXIMUM), "forward ceiling")
+            check(len(used) <= (adaptive.LIMIT if args.adaptive else 16 if args.candidate_start else MAXIMUM),
+                  "forward ceiling")
             if maintenance:
-                note = verified_note(folder, result, q, project)
+                note = verified_note(folder, result, q, project, "assess-renewal" in spec["setup"])
                 row["eligible"] = bool(note)
                 row["approved"] = False
                 if note and len(reader[-1].attempts) <= budget - 2:
@@ -281,6 +300,8 @@ async def conduct(args, out, live, log, used):
 
 def rehearsal_ok(log):
     rows = {row["name"]: row for row in log["cases"]}
+    if "from-user" in rows:
+        return adaptive.verify(log)
     if "correct-locations" in rows:
         check(rows["correct-locations"]["approved"] and rows["use-locations"]["routes"] == ["guide"],
               "failed transfer")
@@ -300,7 +321,12 @@ def rehearsal_ok(log):
 async def main(args):
     directory = args.output.resolve()
     live = bool(args.run_free)
-    recipe = design(args.binary, args.base, args.candidate_start)
+    def inputs():
+        if args.adaptive:
+            return adaptive.plan(args.binary, args.base)
+        return design(args.binary, args.base, args.candidate_start)
+
+    recipe = inputs()
     pin = fingerprint(recipe)
     if live:
         earlier = study.load(directory / "rehearse" / "results.json")
@@ -322,7 +348,7 @@ async def main(args):
         await conduct(args, out, live, log, used)
         if not live:
             rehearsal_ok(log)
-        check(design(args.binary, args.base, args.candidate_start) == recipe, "changed inputs")
+        check(inputs() == recipe, "changed inputs")
         attempts = sum(len(study.load(p)["attempts"]) for p in out.glob("*/*/provider/receipt.json"))
         check(attempts == len(used) <= recipe["maximum"], "unsettled forwarding")
         log.update(complete=True)
@@ -338,7 +364,10 @@ if __name__ == "__main__":
     cli.add_argument("--binary", required=True, type=Path)
     cli.add_argument("--base", required=True, type=Path)
     cli.add_argument("--output", required=True, type=Path)
-    cli.add_argument("--candidate-start", action="store_true",
+    modes = cli.add_mutually_exclusive_group()
+    modes.add_argument("--adaptive", action="store_true",
+                       help="New short, wider and child-selected cases. Includes a scripted refusal.")
+    modes.add_argument("--candidate-start", action="store_true",
                      help="Use distinct sources with a scripted two-decision lead-in for the maintenance task.")
     cli.add_argument("--run-free", help="Hash from this exact completed rehearsal")
     asyncio.run(main(cli.parse_args()))
