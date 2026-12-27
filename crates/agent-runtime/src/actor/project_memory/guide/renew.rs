@@ -248,11 +248,12 @@ impl Renewal {
         turn: &ActiveTurn,
         input: &ModelInput,
         visible: &[FileBodyWindow],
+        read_end: usize,
     ) -> Option<TaskNoteRequest> {
         if turn.autonomous_review_pending || self.after <= turn.project_recall.lesson_start {
             return None;
         }
-        let tail = turn.turn_frame.steps.get(self.after..)?;
+        let tail = turn.turn_frame.steps.get(self.after..read_end)?;
         if tail.is_empty() || tail.len() > MAX_TASK_NOTE_SOURCES * 2 {
             return None;
         }
@@ -301,7 +302,7 @@ impl Renewal {
             let (at, windows) = crate::actor::read_view::selected_ranges(turn)?;
             if !services.read_together()
                 || at < self.after
-                || at + 1 != turn.turn_frame.steps.len()
+                || at + 1 != read_end
                 || windows.len() != seen.len()
                 || windows
                     .iter()

@@ -122,6 +122,60 @@ async def reserve(binary, root, before):
     return tally(lab)
 
 
+async def correct_action(binary, root, before):
+    lab = j.Lab(binary, root)
+    with t.session.transport(root, dict(t.session.LIMITS, max_requests=80,
+                                       max_input_tokens_total=750000, max_output_tokens_total=80000)) as ch:
+        await d.seed(lab, channel=ch, session_name="author")
+        file = lab.project / t.PATHS[0]
+        file.write_bytes(file.read_bytes().replace(b"quartz", b"copper"))
+        for key in (["baseline"] if before else [
+            "submit", "skip", "twice", "expired", "foreign", "siblings", "defer", "retire", "reset"
+        ]):
+            seen = []
+            opted = key not in {"baseline", "foreign", "siblings", "defer", "retire", "reset"}
+
+            def assess(notes):
+                offer = notes["lesson_candidate"]
+                seen.append(offer)
+                token = offer["candidate"] if key != "foreign" else t.retain(wrong=True)(notes)[1]["candidate"]
+                verdict = key if key in {"defer", "retire", "reset"} else "useful"
+                return "task_notes", dict(op="assess_guide", verdict=verdict, candidate=token)
+
+            def choose(notes):
+                if key == "twice":
+                    return assess(notes)
+                if key == "expired":
+                    return "task_notes", seen[0]["retain"]
+                if key == "submit":
+                    fresh = notes["lesson_candidate"]
+                    return fresh["retain_tool"], dict(fresh["retain"], reply=t.current_answer(lab.latest))
+                return None
+
+            additions = {1: [B]}
+            if key == "siblings":
+                additions[2] = [t.READS[3]]
+            row = await lab.run(key, [t.SEARCH, A, assess, choose], additional=additions, channel=ch,
+                                answer=lambda: t.current_answer(lab.latest))
+            offers = t.cards(row, "lesson_candidate")
+            check(len(offers) == 1 + int(opted), "unexpected invitation after " + key)
+            check(row["writes"] == int(key == "submit") and not row["approvals"] and row["reviews"] == 1
+                  and json.loads(row["answer"]) == dict(t.EXPECTED, lane="copper"), "wrong effect: " + key)
+            if opted:
+                old, fresh = offers
+                check(old["proposal"] == fresh["proposal"] and "op" not in fresh["proposal"]
+                      and fresh.get("correction") and old["candidate"] != fresh["candidate"]
+                      and fresh["candidate"] == fresh["retain"]["candidate"]
+                      and old["retain"]["id"] != fresh["retain"]["id"], "stale token or drift")
+            if key == "submit":
+                check(row["parent"] == 5 and row["tools"][-2:] == [["task.notes", False], ["task.notes", True]],
+                      "not a new decision")
+                check(t.local_note(root / key)["id"] == offers[1]["retain"]["id"], "wrong guide")
+            if key in ("expired", "twice"):
+                check(row["tools"][-1] == ["task.notes", False], "reused an old action")
+    return tally(lab)
+
+
 async def main(args):
     args.output.mkdir(parents=True)
     records = {}
@@ -129,8 +183,9 @@ async def main(args):
         if not exe:
             continue
         record = records[mode] = {"sha256": digest(exe)}
-        for exercise in (searched, changed, reserve):
-            record[exercise.__name__] = await exercise(exe, args.output / mode / exercise.__name__, mode == "before")
+        for exercise in (searched, changed, reserve, correct_action):
+            key = exercise.__name__.replace("_", "-")
+            record[key] = await exercise(exe, args.output / mode / key, mode == "before")
     write_json(args.output / "CONTROL.json", records)
     print("Verified", {k: sum(len(rows) for key, rows in v.items() if key != "sha256") for k, v in records.items()})
 

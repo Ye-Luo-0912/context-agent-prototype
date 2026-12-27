@@ -31,6 +31,7 @@ pub(super) fn message(name: &str, body: Value) -> Option<ModelMessage> {
 pub(in crate::actor) struct Candidate {
     pub(super) consulted: Vec<Key>,
     replacement: Option<Box<super::guide::renew::Renewal>>,
+    corrected: bool,
     token: String,
     revision: u64,
     source: &'static str,
@@ -43,6 +44,7 @@ impl Candidate {
         Some(Self {
             consulted: Vec::new(),
             replacement: None,
+            corrected: false,
             token: ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes())
                 .to_string()[..32]
                 .into(),
@@ -98,14 +100,25 @@ impl Candidate {
                 .iter()
                 .any(super::super::task_notes::offers_guide_reply);
             if self.replacement.is_some() || with_reply {
+                if with_reply {
+                    // The proposal is a preview. Show exactly one operation
+                    // to copy, with its id, rather than two conflicting ops.
+                    proposal.as_object_mut()?.remove("op");
+                    proposal.as_object_mut()?.remove("expected_revision");
+                }
                 let mut body = json!({
                     "source":self.source,"proposal":proposal,"candidate":self.token,
                     "optional": match (self.replacement.is_some(), with_reply) {
-                        (true, true) => "Check the lines. Skip or retain alone now. To edit, keep paths in order. Add reply to submit your answer for review with this local save. Sharing needs approval.",
-                        (false, true) => "Optional. To keep this guide for the task, call retain alone now. Add reply for ordinary answer review in the same decision. Sharing needs approval.",
+                        (true, true) => "Check the lines. Skip or copy retain as the entire arguments now. Add reply for answer review with the local save. To edit add plan with the same paths in order. Sharing needs approval.",
+                        (false, true) => "Skip or copy retain as the entire arguments now for a local save. Add reply for ordinary answer review. Sharing needs approval.",
                         _ => "Check the originals, especially imports. Skip or use retain alone now with a new id. To change lines include a plan with the same paths in order. Task only. Sharing needs separate approval."
                     }
                 });
+                if self.corrected {
+                    body["correction"] = json!(
+                        "No guide was saved. Assessment rates an existing guide. For this fresh candidate use the new retain arguments alone."
+                    );
+                }
                 if specs
                     .iter()
                     .any(super::super::task_notes::verified::offered)
@@ -116,6 +129,12 @@ impl Candidate {
                     ready["retain"] = json!({"op":"retain","id":format!("guide_{}", &self.token[..12]),"candidate":self.token});
                     if ready.to_string().len() <= MAX_CARD_BYTES {
                         body = ready;
+                    } else if self.corrected {
+                        return None;
+                    } else if with_reply {
+                        body["optional"] = json!(
+                            "Skip or call retain alone with this candidate and a new id. Add reply for answer review. Local only."
+                        );
                     }
                 }
                 return message("lesson_candidate", body);
@@ -195,6 +214,62 @@ pub(in crate::actor) struct Advice {
 }
 
 impl ActiveTurn {
+    // An assessment of the just-offered *new* guide cannot record a
+    // preference. Only an unambiguous rejected useful vote is a reason to
+    // offer fresh arguments once. A defer, retirement or skip stays final.
+    fn misdirected_renewal(&self, input: &ModelInput) -> Option<(&Candidate, usize)> {
+        let slot = self.project_recall.staged.as_ref()?;
+        let old = slot.candidate.as_ref()?;
+        let at = slot.consumed?;
+        if old.corrected
+            || old.replacement.is_none()
+            || slot.revision != self.execution.directive_revision
+            || old.revision != slot.revision
+        {
+            return None;
+        }
+        let [
+            TurnFrameStep::AssistantToolCalls { calls, .. },
+            TurnFrameStep::ToolResult { output, .. },
+        ] = self.turn_frame.steps.get(at..)?
+        else {
+            return None;
+        };
+        let [call] = calls.as_slice() else {
+            return None;
+        };
+        let [
+            ..,
+            TurnFrameStep::AssistantToolCalls { calls: sent, .. },
+            TurnFrameStep::ToolResult { output: shown, .. },
+        ] = input.turn_frame.steps.as_slice()
+        else {
+            return None;
+        };
+        if call.name != "task.notes"
+            || call.id.is_empty()
+            || calls != sent
+            || output.ok
+            || output.call_id != call.id
+            || output.tool_name != call.name
+            || output.metadata["refused"] != "task_note_binding"
+            || shown.ok
+            || shown.call_id != call.id
+            || shown.tool_name != call.name
+            || shown.model_content != output.model_content
+        {
+            return None;
+        }
+        let TaskNoteRequest::AssessGuide {
+            candidate,
+            verdict: agent_contracts::GuideVerdict::Useful,
+        } = TaskNoteRequest::from_tool_arguments(&call.arguments).ok()?
+        else {
+            return None;
+        };
+        (candidate == old.token).then_some((old, at))
+    }
+
     pub(super) fn requested_reset(&self, candidate: &str) -> Option<Key> {
         let s = self.project_recall.staged.as_ref()?;
         if s.revision != self.execution.directive_revision
@@ -737,9 +812,19 @@ impl RuntimeActor {
             advice.dependency = Some(dependency);
             return Some(advice);
         }
+        let correction = (recall.lesson_seen
+            && allow_candidate
+            && values.is_none()
+            && self.guide_reply_available()
+            && input
+                .tool_schemas
+                .iter()
+                .any(super::super::task_notes::offers_guide_reply))
+        .then(|| turn.misdirected_renewal(input))
+        .flatten();
         if self.services.deliberate_guides()
             && allow_candidate
-            && !recall.lesson_seen
+            && (!recall.lesson_seen || correction.is_some())
             && values.is_none()
             && self.handoff_decisions_used(turn) < self.decision_round_limit()
             && input
@@ -751,9 +836,30 @@ impl RuntimeActor {
                 .iter()
                 .any(super::super::task_notes::inquiry::offered)
         {
+            if let Some((prior, at)) = correction {
+                let renewal = prior.replacement.as_ref()?;
+                // Recheck the original read group, the packed pages, current
+                // shared head and versions. Never reuse an old action token.
+                let note =
+                    Box::pin(renewal.proposal(&self.services, turn, input, visible, at)).await?;
+                if note != prior.kind {
+                    return None;
+                }
+                let mut fresh = Candidate::new(turn, "renewed_guide", note)?;
+                fresh.replacement = Some(renewal.clone());
+                fresh.corrected = true;
+                advice.candidate = Some(fresh);
+                return Some(advice);
+            }
             if let Some(renewal) = recall.renewal.as_ref()
-                && let Some(note) =
-                    Box::pin(renewal.proposal(&self.services, turn, input, visible)).await
+                && let Some(note) = Box::pin(renewal.proposal(
+                    &self.services,
+                    turn,
+                    input,
+                    visible,
+                    turn.turn_frame.steps.len(),
+                ))
+                .await
                 && let Some(mut candidate) = Candidate::new(turn, "renewed_guide", note)
             {
                 candidate.replacement = Some(renewal.clone());
