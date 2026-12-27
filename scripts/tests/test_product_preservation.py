@@ -1,13 +1,25 @@
 import json
+from hashlib import sha256
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from product_preservation import PREFIX, SCOPED_PREFIX, Preservation, ScopedPreservation
-from product_trial import clean_env
+from product_trial import clean_env, digest
+
+
+class TrialDigestTests(unittest.TestCase):
+    def test_binary_digest_streams_the_exact_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / "session.bin"
+            for payload in (b"", bytes(range(256)) * 4096 + b"\xff\x00\r\n"):
+                binary.write_bytes(payload)
+                with patch.object(Path, "read_bytes", side_effect=MemoryError):
+                    self.assertEqual(digest(binary), sha256(payload).hexdigest())
 
 
 class PreservationTests(unittest.TestCase):

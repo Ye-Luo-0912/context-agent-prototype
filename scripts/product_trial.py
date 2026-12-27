@@ -4,7 +4,7 @@ import asyncio
 from collections import defaultdict
 from contextlib import contextmanager
 from decimal import Decimal
-from hashlib import sha256
+from hashlib import file_digest
 import json
 import os
 from pathlib import Path
@@ -25,7 +25,10 @@ def write_json(path, value):
 
 
 def digest(path):
-    return sha256(path.read_bytes()).hexdigest()
+    # Debug session binaries can be much larger than the remaining memory
+    # of a CI worker. Stream the exact bytes even for a sparse executable.
+    with path.open("rb") as source:
+        return file_digest(source, "sha256").hexdigest()
 
 
 _TEST_CONTEXT = re.compile(r"\b(?:tests?|verification|unittest)\b")
