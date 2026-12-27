@@ -88,6 +88,8 @@ class DecisionTrialTests(unittest.TestCase):
                 seen.add(spec["name"])
 
     def test_report_only_role_needs_a_real_child_instruction_and_marker(self):
+        self.assertFalse(child_report({}))
+        self.assertFalse(child_report({"messages": None}))
         req = dict(messages=[
             dict(role="system", content="READ-ONLY RESEARCH CHILD\nCheck."),
             dict(role="user", name="research_goal", content='{"select_lines":true}'),

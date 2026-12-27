@@ -185,7 +185,7 @@ def child_report(req):
     """A child may have no callable tools on its final, report-only packet."""
     if req.get("tools"):
         return False
-    messages = req["messages"]
+    messages = req.get("messages") or []
     budget = [json.loads(m["content"]) for m in messages if m["role"] == "user"
               and m.get("name") == "research_budget"]
     if len(budget) != 1 or budget[0].get("report_only") is not True:
