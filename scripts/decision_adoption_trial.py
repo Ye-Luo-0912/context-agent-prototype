@@ -95,7 +95,7 @@ def response_summary(wire, req, expected):
                 tools[i] = tools.get(i, "") + (f.get("name") or "")
                 args[i] = args.get(i, "") + (f.get("arguments") or "")
     log = {"tools": [tool if tool in names(req) else "not_offered" for tool in tools.values()]}
-    if "research_read" in names(req):
+    if session.child_packet(req):
         if not tools and text:
             log["child_report"] = True
         return log
@@ -158,7 +158,7 @@ class Provider:
                                                   "reported_output_limit_exceeded", "reported_total_limit_exceeded")),
               "unexpected usage, charge or retry")
         self.records.append({
-            "child": "research_read" in names(req), "body_sha256": sha256(body).hexdigest(),
+            "child": session.child_packet(req), "body_sha256": sha256(body).hexdigest(),
             **response_summary(wire, req, self.spec["judge"]),
         })
         self.stopped = False
@@ -199,7 +199,7 @@ class Provider:
 
 def observe(req, spec, q):
     tools = names(req)
-    child = "research_read" in tools
+    child = session.child_packet(req)
     notes = {}
     direct, references = [], []
     for m in req["messages"]:
@@ -217,7 +217,7 @@ def observe(req, spec, q):
                 if all(actual.get(i) == src[i-1] for i in range(ref["start_line"], ref["end_line"] + 1)):
                     direct.append(path)
     if child:
-        check(set(tools) == {"research_read"} and "parent_answer" not in json.dumps(req)
+        check((set(tools) == {"research_read"} or session.child_report(req)) and "parent_answer" not in json.dumps(req)
               and not (notes.keys() & {"project_memory_lead", "guide_maintenance", "research_comparison"}),
               "parent data or tools in research scope")
     card = notes.get("research_check", {})

@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 #[derive(Clone)]
 pub(in crate::actor) struct Renewal {
+    pub(in crate::actor::project_memory) simultaneous: bool,
     key: Key,
     after: usize,
     current: BTreeMap<String, String>,
@@ -68,6 +69,7 @@ pub(in crate::actor::project_memory) async fn notice(
     turn: &ActiveTurn,
     input: &ModelInput,
     owner: TaskId,
+    visible: &[FileBodyWindow],
 ) -> Option<(ModelMessage, Box<Renewal>, NoteReplyDependency)> {
     subject(&turn.turn_frame.user_message)?;
     // A refused plain answer can re-enter preparation without adding
@@ -91,7 +93,7 @@ pub(in crate::actor::project_memory) async fn notice(
         .turn_frame
         .steps
         .get(turn.project_recall.lesson_start..)?;
-    let (call, result) = discovery::lookup(steps, &input.turn_frame.steps)?;
+    let ((call, result), reads) = discovery::lookup(steps, &input.turn_frame.steps)?;
     let TurnFrameStep::ToolResult {
         output,
         facts: Some(facts),
@@ -153,6 +155,15 @@ pub(in crate::actor::project_memory) async fn notice(
         return None;
     }
     let current = exact_versions(&status.files)?;
+    let simultaneous = !reads.is_empty();
+    if simultaneous
+        && (reads.len() != current.len()
+            || reads
+                .iter()
+                .any(|w| !visible.contains(w) || current.get(&w.path) != w.revision.as_ref()))
+    {
+        return None;
+    }
     let old = exact_versions(&prior.files)?;
     if current.keys().ne(old.keys()) || old == current {
         return None;
@@ -209,10 +220,18 @@ pub(in crate::actor::project_memory) async fn notice(
             "Old locations are unconfirmed. Check current originals. For an optional local guide read each whole file once. To choose locations, mark each with keep_lines (up to 8 lines per file). Across batches use extend. You can also inspect first and edit when saving."
         );
     }
+    if simultaneous {
+        body.as_object_mut()?.remove("whole_files");
+        body["current_files_visible"] = json!(current.len());
+        body["guidance"] = json!(
+            "The published locations are stale. All current originals were read in this batch. Inspect these originals before answering or saving any local replacement."
+        );
+    }
     let msg = super::super::learning::message("guide_maintenance", body)?;
     Some((
         msg,
         Box::new(Renewal {
+            simultaneous,
             key: head.key,
             after: turn.turn_frame.steps.len(),
             current,
@@ -254,10 +273,28 @@ impl Renewal {
             return None;
         }
         let tail = turn.turn_frame.steps.get(self.after..read_end)?;
-        if tail.is_empty() || tail.len() > MAX_TASK_NOTE_SOURCES * 2 {
+        if tail.is_empty() != self.simultaneous || tail.len() > MAX_TASK_NOTE_SOURCES * 2 {
             return None;
         }
         let mut seen = HashSet::new();
+        if self.simultaneous {
+            // Even on a corrected decision the full, original batch must
+            // remain represented by the exact same current pages.
+            let suffix = turn.turn_frame.steps.len().checked_sub(read_end)?;
+            let sent = &input.turn_frame.steps;
+            let (_, pages) = discovery::lookup(
+                turn.turn_frame.steps.get(..read_end)?,
+                sent.get(..sent.len().checked_sub(suffix)?)?,
+            )?;
+            for w in pages {
+                if !visible.contains(&w)
+                    || self.current.get(&w.path) != w.revision.as_ref()
+                    || !seen.insert(w.path)
+                {
+                    return None;
+                }
+            }
+        }
         let marked = tail.iter().any(|s| {
             matches!(s,
             TurnFrameStep::AssistantToolCalls { calls, .. }

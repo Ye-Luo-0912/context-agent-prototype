@@ -7,6 +7,7 @@ from continuation_behavior_trial import check
 from guide_outcome_cases import Example, SCHEMA, design
 
 LIMIT = 56
+FOLLOWUP_LIMIT = 20
 
 
 @dataclass(frozen=True)
@@ -111,10 +112,40 @@ def cases():
     return matrix
 
 
-def plan(binary, base):
+def followup():
+    # New tasks, new ledgers, no requests from the earlier run.
+    guide = Pickup("BrookPeriod", 44, 7, "cliff", 8, True)
+    checkup = Pickup("AshWindow", 38, 5, "peak", 9)
+    requested = Pickup("DawnWindow", 32, 4, "mist", 6)
+    mixed = [("project_memory", dict(op="search", query=guide.symbol)),
+             *(("fs_read", dict(path=p)) for p in guide.paths),
+             ("search_grep", dict(pattern=guide.symbol))]
+    matrix = []
+    for name, kind, q, cap, setup, prefix in [
+        ("together", "maintain", guide, 5, [mixed],
+         "Refresh the project's outdated navigation in this task only. Keep the corrected source locations "
+         "for future inspections. Save pointers only. "),
+        ("consult", "reuse", guide, 4, [], "Use the project's saved navigation to find the current sources. "),
+        ("report", "preset", checkup, 4, [investigation(checkup)], ""),
+        ("inspect", "ask", requested, 7, [], "Get a second agent's independent check, then reconcile the evidence. "),
+    ]:
+        slot = q.index + int(kind == "reuse")
+        prompt = prefix + q.question(slot)
+        if kind in ("ask", "preset"):
+            prompt += " The two files are pickup/limits.py and pickup/route.py."
+        matrix.append((q, dict(name=name, kind=kind, project=q.files(), judge=q.expected(slot), setup=setup,
+                               max_forwards=cap, version="new", uses_child=kind in ("ask", "preset"),
+                               conditional_on="together" if kind == "reuse" else None, adaptive=True,
+                               prompt=prompt + " Do not modify files or publish." + SCHEMA)))
+    check(sum(spec["max_forwards"] for _, spec in matrix) == FOLLOWUP_LIMIT, "review followup limits")
+    return matrix
+
+
+def plan(binary, base, second=False):
     recipe = design(binary, base)
-    recipe.update(maximum=LIMIT, cases=[
-        dict(s, before=q.files(old=True) if s["kind"] in ("maintain", "optional") else None) for q, s in cases()
+    recipe.update(maximum=FOLLOWUP_LIMIT if second else LIMIT, cases=[
+        dict(s, before=q.files(old=True) if s["kind"] in ("maintain", "optional") else None)
+        for q, s in (followup() if second else cases())
     ])
     recipe["policy"].append(
         "Only the prescribed initial steps are simulated. After-correction includes a rejected useful vote. "
@@ -137,6 +168,10 @@ def observe(req, q, spec, info):
     info["child_selection"] = cards.get("research_check", {}).get("selection")
     info["may_delegate"] = "research_scope" in cards
     info["select_lines"] = bool(cards.get("research_goal", {}).get("select_lines"))
+    info["report_only"] = any(m.get("name") == "research_budget" and m["role"] == "user"
+                              and json.loads(m["content"]).get("report_only") is True for m in messages)
+    info["numbered_child_pages"] = sum(m["role"] == "tool" and '"numbered_lines"' in (m.get("content") or "")
+                                       for m in messages if info["child"])
     info["padding_present"] = any("# Display note " in (m.get("content") or "") for m in messages if m["role"] == "tool")
     if info["child"]:
         check(not any(m.get("name") == "guide_alternative" for m in messages), "private hint crossed roles")
@@ -183,6 +218,13 @@ def local(q, spec, req, pos, fallback):
 
 def verify(log):
     rows = {r["name"]: r for r in log["cases"]}
+    if "together" in rows:
+        check(not log["skipped"] and rows["together"]["approved"] and rows["consult"]["routes"] == ["guide"],
+              "missing conditional handoff")
+        for name in ("inspect", "report"):
+            check(sum(1 for s in rows[name]["requests"] if s["report_only"] and s["numbered_child_pages"] == 2) == 1
+                  and any(s["all_cited"] for s in rows[name]["requests"]), "missing complete report packet")
+        return
     check(log["skipped"] == ["optional-next"], "unexpected private workflow")
     for name in ("from-user", "after-correction"):
         check(rows[name]["approved"] and rows[name + "-next"]["routes"] == ["guide"], "missing reuse")

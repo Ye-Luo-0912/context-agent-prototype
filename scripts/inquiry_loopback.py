@@ -181,6 +181,26 @@ def transport(folder, limits=LIMITS):
     )
 
 
+def child_report(req):
+    """A child may have no callable tools on its final, report-only packet."""
+    if req.get("tools"):
+        return False
+    messages = req["messages"]
+    budget = [json.loads(m["content"]) for m in messages if m["role"] == "user"
+              and m.get("name") == "research_budget"]
+    if len(budget) != 1 or budget[0].get("report_only") is not True:
+        return False
+    check(budget[0].get("decisions_left_including_this") == 1 and
+          any(m["role"] == "system" and m["content"].startswith("READ-ONLY RESEARCH CHILD") for m in messages)
+          and any(m.get("name") == "research_goal" and m["role"] == "user"
+                  and json.loads(m["content"]).get("select_lines") is True for m in messages), "unexpected child")
+    return True
+
+
+def child_packet(req):
+    return any(t["function"]["name"] == "research_read" for t in req.get("tools", [])) or child_report(req)
+
+
 async def run(
     binary,
     folder,
@@ -226,7 +246,7 @@ async def run(
             inspect_wire(req)
         messages = req["messages"]
         tools = [t["function"]["name"] for t in req.get("tools", [])]
-        is_child = "research_read" in tools
+        is_child = child_packet(req)
         notes = {
             m["name"]: json.loads(m["content"])
             for m in messages
@@ -235,7 +255,7 @@ async def run(
         handoff = any("READ-ONLY RESEARCH HANDOFF" in (m.get("content") or "") for m in messages)
         if is_child:
             check(
-                tools == ["research_read"]
+                (tools == ["research_read"] or child_report(req))
                 and PRIVATE not in json.dumps(req)
                 and "dock-charge" not in json.dumps(req)
                 and not handoff

@@ -28,7 +28,7 @@ def compare(value=PRIOR):
 
 
 def assert_blind(packets):
-    child = [q for q in packets if "research_read" in p.names(q)]
+    child = [q for q in packets if t.session.child_packet(q)]
     check(len(child) == 2, "expected an independent read and report")
     for req in child:
         check("parent_answer" not in json.dumps(req), "forwarded candidate field")

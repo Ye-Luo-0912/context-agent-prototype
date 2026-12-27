@@ -107,7 +107,7 @@ def verify_roles(request):
             "research_scope",
         }:
             check(m["role"] == "user", "promoted planning hint")
-    if any(t["function"]["name"] == "research_read" for t in request.get("tools", [])):
+    if session.child_packet(request):
         check(
             "GLADE_701" not in json.dumps(request) and "source_guide" not in json.dumps(request),
             "private parent data",

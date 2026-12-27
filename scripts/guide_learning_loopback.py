@@ -137,6 +137,64 @@ async def merge(exe, root, before):
     return {k: dict(counts(v), sources=v["renewals"]) for k, v in lab.rows.items()}
 
 
+async def together(exe, root, before=False):
+    from guide_discovery_loopback import GREP
+    from decision_paths_loopback import d
+    lab = j.Lab(exe, root)
+    with t.session.transport(root, dict(t.session.LIMITS, max_requests=96,
+                                       max_input_tokens_total=650000, max_output_tokens_total=80000)) as ch:
+        await d.seed(lab, channel=ch, session_name="editor")
+        policy = lab.project / t.PATHS[0]
+        policy.write_bytes(policy.read_bytes().replace(b"quartz", b"copper"))
+        a, b = t.READS[:2]
+        mixed = [t.SEARCH, a, b, GREP]
+
+        def choose(notes):
+            card = notes.get("lesson_candidate", {})
+            if card.get("source") != "renewed_guide":
+                return None
+            return card["retain_tool"], dict(card["retain"], reply=t.current_answer(lab.latest))
+
+        for key, group in [("parallel", mixed), ("last", [GREP, b, a, t.SEARCH]), ("plain", [t.SEARCH, a, b])]:
+            r = await lab.run(key, [group[0], choose], additional={0: group[1:]}, channel=ch,
+                              answer=lambda: t.current_answer(lab.latest))
+            check(r["writes"] == int(not before) and not r["approvals"]
+                  and r["parent"] == 3 and r["reviews"] == 1
+                  and json.loads(r["answer"]) == dict(t.EXPECTED, lane="copper"), "fresh batch " + key)
+            if not before:
+                card = t.one(r, "guide_maintenance")
+                check(card["current_files_visible"] == 2 and "whole_files" not in card, "stale reread advice")
+                note = t.local_note(root / key)
+                check(len(note["evidence"]) == 2 and all(e["tool"] == "fs.read"
+                      and e["observed_body"]["covers_file"]
+                      and e["observed_body"]["revision"] == digest(lab.project / e["observed_body"]["path"])
+                      for e in note["evidence"]), "lookup treated as source")
+        if not before:
+            for name, group in [
+                ("partial", [t.SEARCH, a, ("fs_read", t.RANGES[1])]),
+                ("incomplete", [t.SEARCH, a]),
+                ("extra", [*mixed, t.READS[3]]),
+                ("repeat", [*mixed, a]),
+                ("two-lookups", [*mixed, t.SEARCH]),
+                ("two-searches", [*mixed, GREP]),
+                ("clipped", [t.SEARCH, a, b, ("search_grep", dict(pattern="HarborRoute", limit=1))]),
+            ]:
+                row = await lab.run(name, [group[0]], additional={0: group[1:]}, channel=ch)
+                check(not row["renewals"] and not row["writes"], "ambiguous fresh batch " + name)
+
+            def rate(notes):
+                return "task_notes", dict(op="assess_guide", candidate=notes["lesson_candidate"]["candidate"],
+                                          verdict="useful")
+
+            saved = await lab.run("correction", [t.SEARCH, rate, choose], additional={0: mixed[1:]},
+                                  channel=ch, answer=lambda: t.current_answer(lab.latest))
+            old, new = t.cards(saved, "lesson_candidate")
+            check(old["candidate"] != new["candidate"] and new.get("correction") and saved["writes"] == 1
+                  and not saved["approvals"] and saved["tools"][-2:] == [["task.notes", False], ["task.notes", True]],
+                  "missing correction after a refused vote")
+    return {k: dict(counts(v), sources=v["renewals"]) for k, v in lab.rows.items()}
+
+
 async def main(args):
     args.output.mkdir(parents=True)
     out = {}
@@ -145,9 +203,11 @@ async def main(args):
             before = name == "base"
             out[name] = dict(sha256=digest(exe),
                              history=await history(exe, args.helper, args.output / name / "history", before),
-                             merge=await merge(exe, args.output / name / "merge", before))
+                             merge=await merge(exe, args.output / name / "merge", before),
+                             together=await together(exe, args.output / name / "together", before))
     write_json(args.output / "CONTROL.json", out)
-    print("Verified", {key: (len(v["history"]["sequence"]), len(v["merge"])) for key, v in out.items()})
+    print("Verified", {key: (len(v["history"]["sequence"]), len(v["merge"]), len(v["together"]))
+                       for key, v in out.items()})
 
 
 if __name__ == "__main__":

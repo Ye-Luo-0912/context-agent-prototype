@@ -2,6 +2,62 @@
 //! runtime checks the citations, not the correctness of the interpretation.
 use super::*;
 
+impl ResearchHistory {
+    /// A read-only final report is possible only when all requested
+    /// originals are still in the child's actual protocol frame. Older
+    /// context snippets and a coverage bitmap alone are insufficient.
+    pub(crate) fn ready_to_report(&self, input: &ModelInput) -> bool {
+        self.coverage.has_reads()
+            && self.coverage.failed_reads == 0
+            && !self.coverage.allowed_paths.is_empty()
+            && self.coverage.allowed_paths.iter().all(|path| {
+                let Some(source) = self.coverage.sources.get(path) else {
+                    return false;
+                };
+                input.turn_frame.steps.iter().any(|s| {
+                    matches!(s,TurnFrameStep::ToolResult{output,..}
+                    if output.ok && output.tool_name==READ_TOOL && output.artifact_ref.is_none()
+                    && output.metadata["path"]==*path && output.metadata["whole_child_page"]==true
+                    && output.metadata["revision"]==source.revision.to_string())
+                })
+            })
+    }
+}
+
+/// Number only a disposable, separately priced input copy. Keep blank
+/// lines and exact source strings, including non-ASCII and leading spaces.
+pub(crate) fn number_child_pages(input: &mut ModelInput) -> Option<()> {
+    for step in &mut input.turn_frame.steps {
+        let TurnFrameStep::ToolResult { output, .. } = step else {
+            continue;
+        };
+        if output.tool_name != READ_TOOL
+            || !output.ok
+            || output.metadata["whole_child_page"] != true
+        {
+            continue;
+        }
+        let mut body: Value = serde_json::from_str(&output.model_content).ok()?;
+        let text = body.as_object_mut()?.remove("text")?;
+        let rows = text
+            .as_str()?
+            .split('\n')
+            .enumerate()
+            .map(|(i, text)| json!([i + 1, text]))
+            .collect::<Vec<_>>();
+        if rows.is_empty()
+            || rows.len() > MAX_PAGE_LINES
+            || body["start_line"] != 1
+            || body["end_line"] != rows.len()
+        {
+            return None;
+        }
+        body["numbered_lines"] = Value::Array(rows);
+        output.model_content = body.to_string();
+    }
+    Some(())
+}
+
 pub(super) fn goal(
     review: &ResearchReview,
     read_tool: &str,

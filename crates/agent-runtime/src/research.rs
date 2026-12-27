@@ -625,6 +625,11 @@ impl ResearchHistory {
         let mut body = metadata.clone();
         body["next_line"] = json!(next_line);
         body["text"] = json!(text);
+        let mut metadata = metadata;
+        // Private to the current child. The recovery record still needs
+        // fresh authorization and reconstruction against the original.
+        metadata["whole_child_page"] =
+            json!(window.start == 1 && next_line.is_none() && !window.partial_line);
         Ok(ToolOutput {
             call_id: call.id.clone(),
             tool_name: READ_TOOL.to_owned(),

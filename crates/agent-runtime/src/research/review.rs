@@ -9,6 +9,7 @@ const MAX_REVIEW_BYTES: usize = 2048;
 mod fields;
 pub(crate) use fields::CitedAnswers;
 mod independent;
+pub(crate) use independent::number_child_pages;
 
 pub(crate) fn offer(spec: &mut ToolSpec, one_slot: bool) {
     let props = &mut spec.input_schema["properties"];

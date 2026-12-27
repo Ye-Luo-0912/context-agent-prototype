@@ -23,7 +23,7 @@ fn batch(steps: &[TurnFrameStep]) -> Option<Vec<Pair<'_>>> {
     else {
         return None;
     };
-    if calls.is_empty() || calls.len() != results.len() || calls.len() > MAX_TASK_NOTE_SOURCES + 1 {
+    if calls.is_empty() || calls.len() != results.len() || calls.len() > MAX_TASK_NOTE_SOURCES + 2 {
         return None;
     }
     let mut ids = HashSet::new();
@@ -73,15 +73,20 @@ fn search<'a>(call: &ToolCall, step: &'a TurnFrameStep) -> Option<&'a SearchObse
     .then_some(obs)
 }
 
-/// A single full stale lookup may arrive beside one successful native
-/// grep. Both calls and the actual lookup result must survive packing.
-pub(super) fn lookup<'a>(steps: &'a [TurnFrameStep], sent: &[TurnFrameStep]) -> Option<Pair<'a>> {
+/// One stale lookup, optionally one grep and a batch of complete native
+/// originals. The lookup and every original must survive actual packing.
+pub(super) fn lookup<'a>(
+    steps: &'a [TurnFrameStep],
+    sent: &[TurnFrameStep],
+) -> Option<(Pair<'a>, Vec<FileBodyWindow>)> {
     let actual = batch(steps)?;
     let packed = batch(sent)?;
-    if actual.len() > 2 || actual.len() != packed.len() {
+    if actual.len() != packed.len() {
         return None;
     }
     let mut lookup = None;
+    let mut reads = Vec::new();
+    let mut grep = false;
     for ((call, original), (shown, projected)) in actual.into_iter().zip(packed) {
         if call != shown {
             return None;
@@ -98,11 +103,37 @@ pub(super) fn lookup<'a>(steps: &'a [TurnFrameStep], sent: &[TurnFrameStep]) -> 
                 return None;
             }
             lookup = Some((call, original));
-        } else {
+        } else if call.name == "fs.read"
+            && call.arguments.get("keep_lines").is_none()
+            && call.arguments.get("context").is_none()
+        {
+            let TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                disposition: ToolResultDisposition::PersistObservation,
+                ..
+            } = original
+            else {
+                return None;
+            };
+            let w = admitted_file_window(output, facts)?;
+            if !w.covers_file
+                || !w.complete
+                || call.arguments["path"] != w.path
+                || reads.iter().any(|old: &FileBodyWindow| old.path == w.path)
+                || !matches!(projected,TurnFrameStep::ToolResult{output:sent,..} if sent.model_content==output.model_content)
+            {
+                return None;
+            }
+            reads.push(w);
+        } else if !grep {
             search(call, original)?;
+            grep = true;
+        } else {
+            return None;
         }
     }
-    lookup
+    Some((lookup?, reads))
 }
 
 /// A short inspection can justify a pointer after one batch if a named

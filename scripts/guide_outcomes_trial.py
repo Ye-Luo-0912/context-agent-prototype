@@ -19,7 +19,7 @@ import adaptive_decision_cases as adaptive
 from continuation_behavior_trial import check, digest, fingerprint, write_json
 from decision_adoption_cases import grade
 from decision_evidence_loopback import events
-from guide_outcome_cases import MAXIMUM, candidate_cases, cases, delegate, design
+from guide_outcome_cases import candidate_cases, cases, delegate, design
 from pace_loopback import checkpoint_rows, script_response
 from selection_outcomes import summarize
 
@@ -233,7 +233,9 @@ async def measure(exe, folder, project, q, spec, channel, live, used):
 
 async def conduct(args, out, live, log, used):
     approved = {}
-    matrix = adaptive.cases() if args.adaptive else candidate_cases() if args.candidate_start else cases()
+    matrix = (adaptive.followup() if args.check_handoff else adaptive.cases() if args.adaptive
+              else candidate_cases() if args.candidate_start else cases())
+    maximum = sum(spec["max_forwards"] for _, spec in matrix)
     for q, spec in matrix:
         name, kind = spec["name"], spec["kind"]
         parent = spec["conditional_on"]
@@ -264,8 +266,7 @@ async def conduct(args, out, live, log, used):
             folder = directory / name
             result, row = await measure(exe, folder, project, q, spec, reader, live, used)
             log["cases"].append(row)
-            check(len(used) <= (adaptive.LIMIT if args.adaptive else 16 if args.candidate_start else MAXIMUM),
-                  "forward ceiling")
+            check(len(used) <= maximum, "forward ceiling")
             if maintenance:
                 note = verified_note(folder, result, q, project, "assess-renewal" in spec["setup"])
                 row["eligible"] = bool(note)
@@ -300,7 +301,7 @@ async def conduct(args, out, live, log, used):
 
 def rehearsal_ok(log):
     rows = {row["name"]: row for row in log["cases"]}
-    if "from-user" in rows:
+    if "from-user" in rows or "together" in rows:
         return adaptive.verify(log)
     if "correct-locations" in rows:
         check(rows["correct-locations"]["approved"] and rows["use-locations"]["routes"] == ["guide"],
@@ -322,8 +323,8 @@ async def main(args):
     directory = args.output.resolve()
     live = bool(args.run_free)
     def inputs():
-        if args.adaptive:
-            return adaptive.plan(args.binary, args.base)
+        if args.adaptive or args.check_handoff:
+            return adaptive.plan(args.binary, args.base, args.check_handoff)
         return design(args.binary, args.base, args.candidate_start)
 
     recipe = inputs()
@@ -365,6 +366,8 @@ if __name__ == "__main__":
     cli.add_argument("--base", required=True, type=Path)
     cli.add_argument("--output", required=True, type=Path)
     modes = cli.add_mutually_exclusive_group()
+    modes.add_argument("--check-handoff", action="store_true",
+                       help="New guide and final child decision cases. Does not reopen a previous trial.")
     modes.add_argument("--adaptive", action="store_true",
                        help="New short, wider and child-selected cases. Includes a scripted refusal.")
     modes.add_argument("--candidate-start", action="store_true",

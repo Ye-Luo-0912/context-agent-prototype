@@ -94,6 +94,12 @@ async def exercise(binary, root, before):
                           child_reply=json.dumps(packet), cap={"max_requests": 5},
                           answer=lambda: p.verified_excerpt_answer(lab))
         assert_blind(lab.packets)
+        child = [q for q in lab.packets if t.session.child_packet(q)]
+        check(not t.session.child_report(child[0]) and t.session.child_report(child[1]), "last report slot lost")
+        pages = [json.loads(m["content"]) for m in child[1]["messages"] if m["role"] == "tool"]
+        check(len(pages) == 2 and all(v["numbered_lines"] ==
+              [[i, s] for i, s in enumerate(t.FILES[v["path"]].splitlines(), 1)] for v in pages),
+              "incomplete or altered child lines")
         check(not r["writes"] and not r["approvals"] and not r["direct_reads"] and r["reviews"] == 1
               and r["parent"] == 3 and r["child"] == 2, "extra action")
         card = t.one(r, "research_check")
@@ -132,6 +138,26 @@ async def restore(exe, root):
     return {k: facts(v) for k, v in lab.rows.items()}
 
 
+async def invalid_report_call(exe, folder):
+    lab=j.Lab(exe,folder)
+    roles=[]
+    def reply(_driver,n,body):
+        req=json.loads(body)
+        roles.append(t.session.child_report(req))
+        if n==1:
+            return p.script_response([ask(max_decisions=2)],n)
+        if n==2:
+            return p.script_response([("research_read",dict(path=path,start_line=1)) for path in t.PATHS[:2]],n)
+        if n==3:
+            return p.script_response([("research_read",dict(path=t.PATHS[0],start_line=2))],n)
+        return p.script_response([],n,"No independent findings.")
+    r=await lab.run("attempt",[],child=True,child_reads=[],delegate=reply,cap=dict(max_requests=6))
+    check(roles == [False, False, True, False, False] and r["stops"] == ["invalid_read_batch"]
+          and r["child"] == 2 and r["tools"] == [["research.request", True]] and r["delivered"]
+          and not t.cards(r, "research_check"), "report-only operation accepted another read")
+    return facts(r)
+
+
 async def main(args):
     args.output.mkdir(parents=True)
     result = {}
@@ -140,6 +166,7 @@ async def main(args):
     result["binary"] = dict(sha256=digest(args.binary),
                             cases=await exercise(args.binary, args.output / "binary", False),
                             restore=await restore(args.binary, args.output / "restore"))
+    result["binary"]["cases"]["unoffered-read"] = await invalid_report_call(args.binary, args.output / "denied")
     write_json(args.output / "CONTROL.json", result)
     print("Verified", {k: len(v["cases"]) + len(v.get("restore", {})) for k, v in result.items()})
 

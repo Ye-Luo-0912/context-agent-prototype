@@ -817,10 +817,33 @@ impl RuntimeActor {
                 turn,
                 input,
                 owner,
+                visible,
             ))
             .await
         {
             advice.review = Some(msg);
+            if renewal.simultaneous
+                && allow_candidate
+                && !recall.lesson_seen
+                && self.guide_reply_available()
+                && self.handoff_decisions_used(turn) < self.decision_round_limit()
+                && input
+                    .tool_schemas
+                    .iter()
+                    .any(super::super::task_notes::offers_guide_reply)
+                && let Some(note) = Box::pin(renewal.proposal(
+                    &self.services,
+                    turn,
+                    input,
+                    visible,
+                    turn.turn_frame.steps.len(),
+                ))
+                .await
+                && let Some(mut candidate) = Candidate::new(turn, "renewed_guide", note)
+            {
+                candidate.replacement = Some(renewal.clone());
+                advice.candidate = Some(candidate);
+            }
             advice.renewal = Some(renewal);
             advice.dependency = Some(dependency);
             return Some(advice);
