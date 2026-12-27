@@ -94,6 +94,7 @@ pub(super) struct ContentChange {
     note_changed: bool,
     attention: Option<TaskNoteAttention>,
     attention_changed: bool,
+    retained_guide: bool,
     guide_reply: bool,
 }
 
@@ -370,10 +371,11 @@ impl RuntimeActor {
             None
         };
         let guide_reply = matches!(&request, TaskNoteRequest::Retain { reply: Some(_), .. });
+        let retained_guide = self.guide_reply_available()
+            && matches!(&lesson, Some(TaskNoteRequest::Plan {plan,..})
+                if matches!(plan.as_ref(), agent_contracts::TaskNotePlan::Guide{..}));
         if guide_reply
-            && (!self.guide_reply_available()
-                || !matches!(&lesson, Some(TaskNoteRequest::Plan {plan, ..})
-                if matches!(plan.as_ref(), agent_contracts::TaskNotePlan::Guide {..}))
+            && (!retained_guide
                 || !turn
                     .tool_surface
                     .as_ref()
@@ -574,6 +576,7 @@ impl RuntimeActor {
         }
         let attention_changed = attention.is_some_and(|mode| notes.attention(&note) != mode);
         Ok(NoteChange::Note(Box::new(ContentChange {
+            retained_guide,
             guide_reply,
             consulted,
             replacement,
@@ -1091,6 +1094,14 @@ fn format_change_response(
     if decision_checks || change.decision || change.verification {
         body["reusable_candidate"] = serde_json::json!(candidate);
         body["interpretation_verified"] = serde_json::json!(false);
+    }
+    if change.retained_guide && changed && durable && checkpoint_sequence.is_some() {
+        body["retain_complete"] = serde_json::json!(true);
+        if !change.guide_reply {
+            body["guidance"] = serde_json::json!(
+                "Guide saved in this task. This candidate is spent. Give your answer directly when ready. No second retain is needed."
+            );
+        }
     }
     if project_memory_available
         && !change.verification

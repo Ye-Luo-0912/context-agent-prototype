@@ -165,6 +165,8 @@ async def together(exe, root, before=False):
                 card = t.one(r, "guide_maintenance")
                 check(card["current_files_visible"] == 2 and "whole_files" not in card, "stale reread advice")
                 note = t.local_note(root / key)
+                (out,) = [o for o in t.note_output(root / key) if o["tool_name"] == "task.notes" and o["ok"]]
+                check(json.loads(out["model_content"])["retain_complete"] is True, "missing retain receipt")
                 check(len(note["evidence"]) == 2 and all(e["tool"] == "fs.read"
                       and e["observed_body"]["covers_file"]
                       and e["observed_body"]["revision"] == digest(lab.project / e["observed_body"]["path"])
@@ -181,6 +183,13 @@ async def together(exe, root, before=False):
             ]:
                 row = await lab.run(name, [group[0]], additional={0: group[1:]}, channel=ch)
                 check(not row["renewals"] and not row["writes"], "ambiguous fresh batch " + name)
+
+            local = await lab.run("local-only", [t.SEARCH, t.retain("rechecked")], additional={0: mixed[1:]},
+                                  channel=ch, answer=lambda: t.current_answer(lab.latest))
+            (saved,) = [o for o in t.note_output(root / "local-only") if o["tool_name"] == "task.notes" and o["ok"]]
+            receipt = json.loads(saved["model_content"])
+            check(local["writes"] == 1 and receipt["retain_complete"] and receipt["checkpoint_sequence"]
+                  and "candidate is spent" in receipt["guidance"], "ambiguous save state")
 
             def rate(notes):
                 return "task_notes", dict(op="assess_guide", candidate=notes["lesson_candidate"]["candidate"],

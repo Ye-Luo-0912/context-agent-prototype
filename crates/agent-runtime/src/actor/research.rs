@@ -243,6 +243,7 @@ impl ResearchState {
         self.skip_recorded = false;
         self.reply_basis = ReplyBasis::default();
         self.operation_id = None;
+        self.report_only = None;
         self.history = None;
         self.handoff = None;
     }

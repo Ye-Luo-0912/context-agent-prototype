@@ -425,6 +425,11 @@ impl Targets<'_> {
             "columns":["path","first","last","child_read","cited","observed_lines"],"targets":rows,
             "guidance":"Only quoted lines were checked. Evaluate any opinion independently. Excerpts do not count as parent reads."
         });
+        if self.goal.intent == ResearchIntent::Collect {
+            data["guidance"] = json!(
+                "Collection supplied source lines only. No independent judgment was made. Report that limit if relevant."
+            );
+        }
         // When framing or JSON escaping consumes the allowance, preserve
         // as many complete quotes as possible. Never cut a line to fit.
         let mut content = data.to_string();
