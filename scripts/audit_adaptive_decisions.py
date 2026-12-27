@@ -65,9 +65,18 @@ def trace_decisions(directory, case, row):
         if name not in ("task.notes", "project.memory", "research.request"):
             continue
         op = args.get("op") if name != "research.request" else (args.get("review") or {}).get("intent")
-        if op not in ("list", "search", "assess_guide", "retain", "collect", "challenge", "independent"):
+        if op not in ("list", "search", "assess_guide", "retain", "put", "collect", "challenge", "independent"):
             op = "other"
         entry = dict(step=number, setup=number <= position, tool=name, op=op, accepted=out["ok"])
+        if name == "task.notes" and op == "put" and out["ok"] and case.get("feedback"):
+            data = json.loads(out["model_content"])
+            note = data["note"]
+            check(data["persistence"] == "checkpoint" and data["storage_scope"] == "task_local"
+                  and data["checkpoint_sequence"] in durable and note["id"] == args["id"]
+                  and note["task_id"] == task and note["kind"] == args["kind"]
+                  and note["revision"] == args["expected_revision"] + 1
+                  and not (note.get("basis") or {}).get("plan"), "unconfirmed ordinary note")
+            entry.update(checkpointed_finding=note["kind"] == "finding", evidence_count=len(note["evidence"]))
         if op == "retain":
             entry.update(id_supplied="id" in args, with_draft="reply" in args)
             if out["ok"]:

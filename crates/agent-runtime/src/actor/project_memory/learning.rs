@@ -109,14 +109,14 @@ impl Candidate {
                 let mut body = json!({
                     "source":self.source,"proposal":proposal,"candidate":self.token,
                     "optional": match (self.replacement.is_some(), with_reply) {
-                        (true, true) => "Check the lines. Skip or copy retain as the entire arguments now. Add reply for answer review with the local save. To edit add plan with the same paths in order. Sharing needs approval.",
+                        (true, true) => "Check the lines. To save locally, copy retain including id. Omit kind. Add reply for answer review or plan to edit lines in path order. Skip if unhelpful. Sharing needs approval.",
                         (false, true) => "Skip or copy retain as the entire arguments now for a local save. Add reply for ordinary answer review. Sharing needs approval.",
                         _ => "Check the originals, especially imports. Skip or use retain alone now with a new id. To change lines include a plan with the same paths in order. Task only. Sharing needs separate approval."
                     }
                 });
                 if self.corrected {
                     body["correction"] = json!(
-                        "Nothing was saved. Copy the new retain object including op, id and candidate as your entire arguments. Call alone or skip. Assessment rates an existing guide."
+                        "Nothing was saved. Copy the new retain object including op, id and candidate. Omit kind. Call alone or skip. Assessment rates an existing guide."
                     );
                 }
                 if specs
@@ -278,12 +278,22 @@ impl ActiveTurn {
         }
         if call.arguments["op"] == "retain" {
             let args = call.arguments.as_object()?;
+            // A misplaced finding kind can accompany a missing id. Only
+            // refresh the offer after a confirmed rejection. Never carry
+            // the kind or any rejected reply into a new operation.
+            let mut expected = json!({"op":"retain","candidate":old.token});
+            if let Some(kind) = args.get("kind") {
+                if kind != "finding" {
+                    return None;
+                }
+                expected["kind"] = kind.clone();
+            }
             if call.arguments["candidate"] == old.token
                 && args
                     .keys()
-                    .all(|k| matches!(k.as_str(), "op" | "candidate" | "reply"))
+                    .all(|k| matches!(k.as_str(), "op" | "candidate" | "reply" | "kind"))
                 && args.get("reply").is_none_or(Value::is_string)
-                && projected.arguments == json!({"op":"retain","candidate":old.token})
+                && projected.arguments == expected
                 && super::refusals::invalid_note_arguments(result, call)
             {
                 return Some((old, at));

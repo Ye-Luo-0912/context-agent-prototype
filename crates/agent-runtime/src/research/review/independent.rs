@@ -112,7 +112,7 @@ pub(super) fn goal(
     read_tool: &str,
     slots: usize,
     coverage: &ResearchCoverage,
-    report_only: bool,
+    file_numbers: bool,
 ) -> ModelMessage {
     if review.child_selects_targets() {
         let mut data = json!({
@@ -130,7 +130,7 @@ pub(super) fn goal(
                     .collect::<Vec<_>>()
             );
         }
-        if report_only {
+        if file_numbers {
             data["file_numbers"] = json!((1..=coverage.allowed_paths.len()).collect::<Vec<_>>());
             data["guidance"] = json!(
                 "Return JSON. Use each file_number once in paths order or use all exact paths. Each claim is [file_number,first,last,finding]. Pick the decisive lines. Use integer bounds with first <= last <= first+2. Include open questions or an empty list. Keep each finding or question within 160 characters. Optional answers cite one-based claim positions."

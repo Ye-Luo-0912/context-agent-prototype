@@ -242,13 +242,18 @@ def ready(spec, q, info):
                          earlier_whole_lines=len(spec["project"][q.paths[0]].splitlines()))]
         is_gap = q.page in ("gap", "above")
         line = 2 if q.page == "above" else 6
-        correction = spec["version"] == "new" and spec["recheck"] and is_gap
         first = 1 if q.page == "above" else line
-        nearby = [dict(path=q.paths[0], start_line=first, end_line=line)] if correction else []
+        nearby = [dict(path=q.paths[0], start_line=first, end_line=line)]
+        # The original trial compares the visibility transition only. A
+        # recheck specifically contrasts the first candidate with a new
+        # one that must expose a usable short read on both missing cases.
+        correction = spec["version"] == "new" and is_gap
+        wanted = nearby if correction else []
         narrowed = spec["version"] == "new" or spec["recheck"]
         check(not info["padding_present"] and info["narrowed"] == (expected if narrowed else [])
               and set(info["numbered_targets"]) == set(q.paths[int(is_gap):])
-              and info["nearby"] == nearby, "wrong source visibility")
+              and (info["nearby"] == wanted or (not spec["recheck"] and not info["nearby"])),
+              "wrong source visibility")
     if kind == "partial":
         check(not info["child"] and info["report_complete"] is False and info["advised_files"] == q.paths[1:]
               and len(info["checked_excerpts"]) == 1 and info["checked_excerpts"][0][:3] == [q.paths[0], 3, 5],

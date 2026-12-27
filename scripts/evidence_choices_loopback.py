@@ -233,6 +233,45 @@ async def restore(exe, root):
     return {key: counts(r) for key, r in lab.rows.items()}
 
 
+async def report_budget(exe, root):
+    def dense(project):
+        t.seed(project)
+        for name in t.PATHS[:2]:
+            f = project / name
+            f.write_bytes(f.read_bytes() + b"# demo\n" * 64)
+
+    lab = j.Lab(exe, root, dense)
+    calls = [(k, dict(v, line_count=100)) for k, v in t.CHILD]
+    results = {}
+    # These caps apply to this fixture's local relay with fixed synthetic
+    # usage. Check what reached the wire, never infer admission from the cap.
+    for key, cap, numeric in [("room", 57500, True), ("paths", 56500, False),
+                              ("not-offered", 56500, True), ("reserved", 55500, False)]:
+        valid = key in ("room", "paths")
+        row = await lab.run(key, [ask(max_decisions=2)], child=True, child_reads=calls[:1],
+                            additional={1: calls[1:]}, child_reply=json.dumps(indexed() if numeric else claims()),
+                            answer=(lambda: p.verified_excerpt_answer(lab)) if valid else "No complete findings.",
+                            cap=dict(max_requests=5, max_input_tokens_total=cap))
+        reports = [req for req in lab.packets if t.session.child_report(req)]
+        check(len(reports) == int(key != "reserved") and row["child"] == 1 + len(reports)
+              and row["parent"] == 3 and row["delivered"], "lost parent slot or overspent " + key)
+        if reports:
+            (req,) = reports
+            pages = [json.loads(m["content"]) for m in req["messages"] if m["role"] == "tool"]
+            (goal,) = [json.loads(m["content"]) for m in req["messages"] if m.get("name") == "research_goal"]
+            check(len(pages) == 2 and ("file_numbers" in goal) == (key == "room")
+                  and all(("file_number" in page) == ("numbered_lines" in page) == (key == "room")
+                          for page in pages), "legend and pages priced separately")
+        if valid:
+            check(t.one(row, "research_check")["report_complete"] and json.loads(row["answer"]) == t.EXPECTED,
+                  "ordinary citation failed when number legend omitted")
+        else:
+            check(not t.cards(row, "research_comparison")
+                  and not any(c["targets"] for c in t.cards(row, "research_check")), "unoffered number accepted")
+        results[key] = dict(counts(row), cap=cap, numbered=key == "room", cited=valid)
+    return results
+
+
 async def main(args):
     args.output.mkdir(parents=True)
     result = {}
@@ -245,6 +284,7 @@ async def main(args):
             cases[group.__name__] = await group(exe, args.output / label / group.__name__, label == "base")
         if label == "binary":
             cases["restore"] = await restore(exe, args.output / label / "restore")
+            cases["budget"] = await report_budget(exe, args.output / label / "budget")
     write_json(args.output / "CONTROL.json", result)
     print("Verified", {k: sum(map(len, v["cases"].values())) for k, v in result.items()})
 

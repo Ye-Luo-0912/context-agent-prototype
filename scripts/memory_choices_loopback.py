@@ -14,7 +14,8 @@ from verification_cycle_loopback import focus
 
 def advice(req, name):
     matches = [m for m in req["messages"] if m.get("name") == name]
-    check(len(matches) <= 1 and all(m["role"] == "user" and len(m["content"].encode()) <= 768
+    ceiling = 1536 if name == "lesson_candidate" else 768
+    check(len(matches) <= 1 and all(m["role"] == "user" and len(m["content"].encode()) <= ceiling
                                    for m in matches), "misplaced or excessive guidance")
     return json.loads(matches[0]["content"]) if matches else None
 

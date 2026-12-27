@@ -94,12 +94,12 @@ impl ResearchHistory {
         goal: &ResearchReview,
         read_tool: &str,
         slots: usize,
-        report_only: bool,
+        file_numbers: bool,
     ) -> ModelMessage {
         let guidance = match goal.intent {
             ResearchIntent::Collect => "Batch remaining targets. No interpretation required.",
             ResearchIntent::Independent => {
-                return independent::goal(goal, read_tool, slots, &self.coverage, report_only);
+                return independent::goal(goal, read_tool, slots, &self.coverage, file_numbers);
             }
             ResearchIntent::Challenge => {
                 "Try to disprove the hypothesis. Inspect the targets and relevant exceptions independently. Finish with JSON {\"verdict\":\"supports|contradicts|unresolved\",\"claims\":[[\"path\",1,2,\"reason\"]],\"open\":[]}. Cite 1-3 complete lines per claim. State gaps."

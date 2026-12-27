@@ -4,6 +4,8 @@ use super::investigation::{SearchReason, after_first_exchange};
 use super::*;
 use agent_contracts::{FileBodyWindow, ToolRisk};
 
+mod saved_note;
+
 #[derive(Debug, PartialEq, Eq)]
 struct Entry<'a> {
     tool: &'static str,
@@ -99,7 +101,8 @@ fn only_inspection(steps: &[TurnFrameStep], checked_handoff: bool) -> bool {
                 if output.tool_name == "capability.manage"
                     && (output.ok
                         || observed
-                            && super::refusals::inspection_miss(&steps[i.saturating_sub(1)..=i]))
+                            && (super::refusals::inspection_miss(&steps[i.saturating_sub(1)..=i])
+                                || super::refusals::inspection_beside_read(steps, i)))
                 {
                     continue;
                 }
@@ -233,12 +236,13 @@ impl RuntimeActor {
     }
 
     pub(in crate::actor) fn last_investigation_request(&self) -> bool {
-        (self.inspection_context(false) || self.received_read_only_handoff())
-            && self
-                .services
-                .model_transport()
-                .cumulative_budget_feedback()
-                .is_some_and(last_settled_slot)
+        self.services
+            .model_transport()
+            .cumulative_budget_feedback()
+            .is_some_and(last_settled_slot)
+            && (self.inspection_context(false)
+                || self.received_read_only_handoff()
+                || self.after_local_source_note())
     }
 
     pub(in crate::actor) fn guide_reply_surface(&self) -> bool {

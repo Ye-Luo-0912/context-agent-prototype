@@ -190,18 +190,22 @@ pub(super) fn single_refusal(steps: &[TurnFrameStep]) -> bool {
 /// tool name. It is neither a new source nor a reason to spend the reply
 /// slot searching again. Never derive a replacement call from its arguments.
 pub(super) fn inspection_miss(steps: &[TurnFrameStep]) -> bool {
-    let [
-        TurnFrameStep::AssistantToolCalls { calls, .. },
-        TurnFrameStep::ToolResult {
-            output,
-            facts: Some(facts),
-            ..
-        },
-    ] = steps
-    else {
+    let [TurnFrameStep::AssistantToolCalls { calls, .. }, result] = steps else {
         return false;
     };
     let [call] = calls.as_slice() else {
+        return false;
+    };
+    confirmed_inspection_miss(call, result)
+}
+
+fn confirmed_inspection_miss(call: &ToolCall, result: &TurnFrameStep) -> bool {
+    let TurnFrameStep::ToolResult {
+        output,
+        facts: Some(facts),
+        ..
+    } = result
+    else {
         return false;
     };
     if call.name != "capability.manage"
@@ -233,6 +237,77 @@ pub(super) fn inspection_miss(steps: &[TurnFrameStep]) -> bool {
                 Some(d) => missing && d.class == ToolFailureClass::NoSearchMatch,
                 None => refused,
             }
+    })
+}
+
+/// Only for an already observed inspection approaching the final slot.
+/// Unlike the single-miss discovery rule, this never revives read options.
+pub(super) fn inspection_beside_read(steps: &[TurnFrameStep], at: usize) -> bool {
+    let Some(start) = steps.get(..at).and_then(|prior| {
+        prior
+            .iter()
+            .rposition(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))
+    }) else {
+        return false;
+    };
+    let Some((TurnFrameStep::AssistantToolCalls { calls, .. }, rest)) =
+        steps.get(start..).and_then(|s| s.split_first())
+    else {
+        return false;
+    };
+    let results = &rest[..rest
+        .iter()
+        .position(|s| matches!(s, TurnFrameStep::AssistantToolCalls { .. }))
+        .unwrap_or(rest.len())];
+    if !(2..=4).contains(&calls.len()) || results.len() != calls.len() || !unique(calls) {
+        return false;
+    }
+    calls.iter().all(|call| {
+        let Some((
+            i,
+            result @ TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                ..
+            },
+        )) = results.iter().enumerate().find(|(_, step)| {
+            matches!(step, TurnFrameStep::ToolResult{output,..}
+                if output.call_id == call.id && output.tool_name == call.name)
+        })
+        else {
+            return false;
+        };
+        if start + 1 + i == at {
+            return confirmed_inspection_miss(call, result);
+        }
+        if call.name != "fs.read" || output.artifact_ref.is_some() {
+            return false;
+        }
+        let Some(path) = call.arguments["path"].as_str() else {
+            return false;
+        };
+        let Some(native) = output.native_execution_facts() else {
+            return false;
+        };
+        if output.ok {
+            use crate::actor::evidence_review::admitted_file_window;
+            return [facts.as_ref(), &native]
+                .iter()
+                .all(|f| f.approval_refusal().is_none() && f.failure_diagnosis().is_none())
+                && admitted_file_window(output, facts).is_some_and(|w| {
+                    w.path == path && admitted_file_window(output, &native).as_ref() == Some(&w)
+                });
+        }
+        output.failure_class() == Some(ToolFailureClass::PathNotFound)
+            && output.metadata["path"] == path
+            && [facts.as_ref(), &native].iter().all(|f| {
+                f.may_mutate_workspace() == Some(false)
+                    && f.observed_absence() == Some(path)
+                    && f.approval_refusal().is_none()
+                    && f.resource_touches().is_empty()
+                    && f.failure_diagnosis()
+                        .is_some_and(|d| d.class == ToolFailureClass::PathNotFound)
+            })
     })
 }
 
@@ -445,6 +520,105 @@ mod tests {
                 }
             }
             assert!(!inspection_miss(&t.steps), "case {i}");
+        }
+    }
+
+    #[test]
+    fn sibling_absence_needs_the_bound_path_and_both_read_only_observations() {
+        let mut frame = TurnFrame::new("Inspect current sources.");
+        let path = "lib/none.rs";
+        frame.push_tool_calls(vec![
+            ToolCall {
+                id: "catalog".into(),
+                name: "capability.manage".into(),
+                arguments: json!({"op":"inspect","name":"unlisted"}),
+            },
+            ToolCall {
+                id: "file".into(),
+                name: "fs.read".into(),
+                arguments: json!({"path":path}),
+            },
+        ]);
+        let append = |f: &mut TurnFrame,
+                      id: &str,
+                      tool: &str,
+                      metadata,
+                      class,
+                      facts: ToolExecutionFacts| {
+            let facts =
+                facts
+                    .with_mutation_bound(false)
+                    .with_failure(agent_contracts::RuntimeDiagnosis {
+                        class,
+                        hint: "missing".into(),
+                    });
+            let out = ToolOutput {
+                call_id: id.into(),
+                tool_name: tool.into(),
+                ok: false,
+                summary: String::new(),
+                model_content: String::new(),
+                artifact_ref: None,
+                metadata,
+            }
+            .with_native_execution_facts(facts.clone());
+            f.push_tool_result(out, None, facts);
+        };
+        append(
+            &mut frame,
+            "catalog",
+            "capability.manage",
+            json!({"op":"inspect","miss":"not_found"}),
+            ToolFailureClass::NoSearchMatch,
+            ToolExecutionFacts::empty(),
+        );
+        append(
+            &mut frame,
+            "file",
+            "fs.read",
+            json!({"path":path,"_runtime":{"failure_class":"path_not_found"}}),
+            ToolFailureClass::PathNotFound,
+            ToolExecutionFacts::empty().with_observed_absence(path),
+        );
+        assert!(inspection_beside_read(&frame.steps, 1));
+        assert!(!inspection_miss(&frame.steps));
+        assert!(!inspection_beside_read(&frame.steps[..2], 1));
+        for i in 0..7 {
+            let mut changed = frame.clone();
+            let [
+                TurnFrameStep::AssistantToolCalls { calls, .. },
+                _,
+                TurnFrameStep::ToolResult {
+                    output,
+                    facts: Some(facts),
+                    ..
+                },
+            ] = changed.steps.as_mut_slice()
+            else {
+                panic!("missing fixture");
+            };
+            match i {
+                0 => calls[1].arguments["path"] = json!("other.rs"),
+                1 => calls[1].id = calls[0].id.clone(),
+                2 => output.metadata["path"] = json!("other.rs"),
+                3 => **facts = facts.as_ref().clone().with_mutation_bound(true),
+                4 => **facts = facts.as_ref().clone().with_observed_absence("other.rs"),
+                5 => {
+                    **facts =
+                        facts
+                            .as_ref()
+                            .clone()
+                            .with_failure(agent_contracts::RuntimeDiagnosis {
+                                class: ToolFailureClass::ApprovalDenied,
+                                hint: "denied".into(),
+                            })
+                }
+                _ => output.metadata = json!({"path":path}),
+            }
+            assert!(
+                !inspection_beside_read(&changed.steps, 1),
+                "unsafe sibling accepted {i}"
+            );
         }
     }
 

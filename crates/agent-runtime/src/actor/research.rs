@@ -13,6 +13,11 @@ const MAX_CHILD_OUTPUT_TOKENS: usize = 768;
 const LOCAL_WORK_TIMEOUT: Duration = Duration::from_secs(2);
 mod spend;
 
+struct PendingReport {
+    operation: OperationId,
+    file_numbers: bool,
+}
+
 #[derive(Default)]
 pub(super) struct ResearchState {
     choice: Option<ResearchChoice>,
@@ -26,7 +31,7 @@ pub(super) struct ResearchState {
     decisions: usize,
     cost: spend::Observed,
     operation_id: Option<OperationId>,
-    report_only: Option<OperationId>,
+    report_only: Option<PendingReport>,
     last_operation_id: Option<OperationId>,
     closed: bool,
     stop_reason: Option<ResearchStopReason>,
@@ -948,6 +953,7 @@ impl RuntimeActor {
             }
         };
         let mut report_only = false;
+        let mut numbered_goal = None;
         if parent.is_some() {
             let slots = research
                 .limit()
@@ -969,14 +975,15 @@ impl RuntimeActor {
                     report_only = slots == 1 && history.ready_to_report(&input);
                     if report_only {
                         input.tool_schemas.clear();
+                        numbered_goal = Some((
+                            input.current_state_frame.len(),
+                            history.review_goal(review, &tool, slots, true),
+                        ));
                     }
                 }
-                input.current_state_frame.push(history.review_goal(
-                    review,
-                    &tool,
-                    slots,
-                    report_only,
-                ));
+                input
+                    .current_state_frame
+                    .push(history.review_goal(review, &tool, slots, false));
             }
             let mut budget = serde_json::json!({
                 "decisions_left_including_this":slots,
@@ -1000,12 +1007,15 @@ impl RuntimeActor {
                 .await;
             return false;
         }
+        let mut file_numbers = false;
         if let Some((parent, limit)) = parent {
             if let Err(reason) = self.check_research_budget(parent, limit, &input, output_cap) {
                 self.stop_research(reason).await;
                 return false;
             }
-            if report_only
+            // First admit the ordinary path report. The number legend and
+            // numbered pages spend only spare capacity and travel together.
+            if let Some((index, goal)) = numbered_goal
                 && let Some(history) = self
                     .state
                     .turn
@@ -1013,6 +1023,7 @@ impl RuntimeActor {
                     .and_then(|turn| turn.research.history.as_ref())
             {
                 let mut numbered = input.clone();
+                numbered.current_state_frame[index] = goal;
                 if crate::research::review::number_child_pages(&mut numbered, history).is_some()
                     && crate::budget::model_message_tokens(&numbered.into_messages())
                         .saturating_add(output_cap)
@@ -1022,6 +1033,7 @@ impl RuntimeActor {
                         .is_ok()
                 {
                     input = numbered;
+                    file_numbers = true;
                 }
             }
             // Spend only slack after the ordinary child and its parent's
@@ -1050,7 +1062,10 @@ impl RuntimeActor {
         let research = &mut turn.research;
         let operation_id = OperationId::new();
         research.operation_id = Some(operation_id);
-        research.report_only = report_only.then_some(operation_id);
+        research.report_only = report_only.then_some(PendingReport {
+            operation: operation_id,
+            file_numbers,
+        });
         research.last_operation_id = Some(operation_id);
         research.decisions += 1;
         let research_round = research.decisions;
@@ -1272,9 +1287,12 @@ impl RuntimeActor {
         if research.operation_id == Some(operation) && self.services.deliberate_guides() {
             research.cost.observe(research.decisions, operation, usage);
         }
-        let text_only = research.report_only.take() == Some(operation);
+        let report = research
+            .report_only
+            .take()
+            .filter(|s| s.operation == operation);
         research.operation_id = None;
-        if text_only && !calls.is_empty() {
+        if report.is_some() && !calls.is_empty() {
             self.stop_research(ResearchStopReason::InvalidReadBatch)
                 .await;
             return;
@@ -1303,7 +1321,8 @@ impl RuntimeActor {
             } else {
                 research.closed = true;
                 research.handoff = research.history.take().map(|history| {
-                    let expanded = text_only
+                    let expanded = report
+                        .is_some_and(|s| s.file_numbers)
                         .then(|| history.expand_file_numbers(&content))
                         .flatten();
                     ResearchHandoff {

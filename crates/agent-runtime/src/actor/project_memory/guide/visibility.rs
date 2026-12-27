@@ -158,6 +158,22 @@ fn adjacent_match(question: &str, source: &str, first: u32, last: u32) -> Option
 }
 
 impl ActiveTurn {
+    pub(in crate::actor::project_memory) fn consumed_original(
+        &self,
+        evidence: &TaskNoteEvidence,
+    ) -> bool {
+        evidence.turn_id == self.turn_id
+            && evidence.tool == "fs.read"
+            && evidence.ok
+            && evidence.artifact_ref.is_none()
+            && self.project_recall.guide_reads.whole.iter().any(|i| {
+                *i >= self.project_recall.lesson_start
+                    && original(self, *i).is_some_and(|(o, w)| {
+                        o.call_id == evidence.call_id && evidence.observed_body.as_ref() == Some(&w)
+                    })
+            })
+    }
+
     /// Describe a transition in the actual parent inputs. The complete
     /// page must have its own consumed receipt on this directive. Never
     /// infer exposure from a cached body or an offered selection.
