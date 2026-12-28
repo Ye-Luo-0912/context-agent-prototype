@@ -569,6 +569,26 @@ mode extends `adaptive` and is off by default.
   Earlier records without `inputs` still inform usage statistics.
   Checkpoints with the new fields require a compatible reader. See
   [reply results](AGENT_RUNTIME_SESSION.md#交付之后怎样让结果影响下一次选择).
+- In the same checkpointed profile, the model can propose a falsifiable
+  route comparison after a standalone `task.notes` list. Use
+  `manage_learning` with the current row candidate and one offered
+  `test_direct_same`, `test_direct_related`, `test_guide_same`,
+  `test_guide_related` or `withdraw_trial` action. Only that decision
+  expands the action list. The owner can revise or withdraw the trial.
+  A crowded list can use `route_trials.rows_by_action` to map each action
+  to its exact zero-based row indices. Optional statistics yield space to
+  actionable entries before the 3,072-byte limit.
+  Compatible trials share a single observation. Competing predictions
+  or a comparable counterexample suspend directional advice.
+  A saving requires fewer batches and decisions without additional tools
+  on the same final evidence. Reported quality stays separate.
+  The same eight-reply history protects active baselines and outstanding
+  corrections. Checkpoints with `proposal` or `trials` need a compatible
+  reader. See [conditional trials](AGENT_RUNTIME_SESSION.md#让模型提出可验证的取证经验).
+- On eligible inspections, `evidence_pace.effort` can offer a targeted
+  check, a conditional independent review or an ordinary reply based on
+  current originals, the remaining decision ceiling and the actual
+  tool surface. No extra turn, child, permission or publication is granted.
 - On eligible autonomous inspection turns with checkpoints, a standalone
   `task.notes` retain of a guide may include `reply`. Copy the current
   `lesson_candidate.retain` object and add the optional answer. It goes

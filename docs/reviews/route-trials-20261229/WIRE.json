@@ -1,0 +1,361 @@
+{
+  "measurement": "local scripted decisions, serialized request sizes only",
+  "supplier_cache_rate": null,
+  "actual_debit": null,
+  "live_quality": null,
+  "commit": "9fa5edf0598ccb65992cdd4226945be6b48237b5",
+  "previous_commit": "def3cfe8231b2ad1c40427799d62e8c7f7b6155f",
+  "comparison": {
+    "order_1": [
+      "baseline",
+      "new",
+      "feedback"
+    ],
+    "order_2": [
+      "feedback",
+      "new",
+      "baseline"
+    ],
+    "both_orders": {
+      "baseline": {
+        "model_requests": 16,
+        "bytes": [
+          16410,
+          16413,
+          16413
+        ]
+      },
+      "new": {
+        "model_requests": 16,
+        "bytes": [
+          16410,
+          16413,
+          16413
+        ]
+      },
+      "feedback": {
+        "model_requests": 16,
+        "bytes": [
+          16410,
+          16550,
+          16413
+        ]
+      }
+    },
+    "comparison_control_sha256": [
+      "9f1f94213d0101867af3c55c1153b36d35f3b3fbc8865b470069546b01258364",
+      "e786a3e059981c99b0ad3a2f79460de1cc90e6da21eb937b697c58b6bab2d2ad"
+    ],
+    "delta": [
+      0,
+      137,
+      0
+    ]
+  },
+  "pilot_rehearsal": {
+    "plan": "cc371b2d40cc04aacf58b21535890c84e9a8fcf1a9e3096d54f20384f684b345",
+    "grade_from_script": true,
+    "provider_forwards": 0,
+    "rows": [
+      {
+        "label": "author",
+        "calls": 3,
+        "body_bytes": [
+          18891,
+          19427,
+          18617
+        ],
+        "total_bytes": 56935,
+        "tools_bytes": [
+          12266,
+          11460,
+          11363
+        ],
+        "tools": [
+          [
+            "task.notes",
+            true
+          ],
+          [
+            "task.notes",
+            true
+          ]
+        ],
+        "scripted_changes": [
+          "test_direct_related"
+        ],
+        "first_trial": null,
+        "historical_report": null,
+        "effort": [],
+        "delivery_confirmed": true
+      },
+      {
+        "label": "follow",
+        "calls": 3,
+        "body_bytes": [
+          16685,
+          18487,
+          18406
+        ],
+        "total_bytes": 53578,
+        "tools_bytes": [
+          12266,
+          11363,
+          11363
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "scripted_changes": [],
+        "first_trial": "direct",
+        "historical_report": null,
+        "effort": [
+          "answer_if_supported"
+        ],
+        "delivery_confirmed": true
+      },
+      {
+        "label": "neutral",
+        "calls": 3,
+        "body_bytes": [
+          16600,
+          21079,
+          20750
+        ],
+        "total_bytes": 58429,
+        "tools_bytes": [
+          12266,
+          13704,
+          13704
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "scripted_changes": [],
+        "first_trial": null,
+        "historical_report": null,
+        "effort": [],
+        "delivery_confirmed": true,
+        "lead_bytes": 672,
+        "prefix_comparison": {
+          "equal_messages_before_difference": 7,
+          "first_change": [
+            "end",
+            "end"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        },
+        "compared_by_runtime": false,
+        "first_delta": 0,
+        "total_delta": 0
+      },
+      {
+        "label": "incorrect",
+        "calls": 3,
+        "body_bytes": [
+          16641,
+          21125,
+          20750
+        ],
+        "total_bytes": 58516,
+        "tools_bytes": [
+          12266,
+          13704,
+          13704
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "scripted_changes": [],
+        "first_trial": null,
+        "historical_report": "recheck_guide",
+        "effort": [
+          "compare_sources"
+        ],
+        "delivery_confirmed": true,
+        "lead_bytes": 709,
+        "prefix_comparison": {
+          "equal_messages_before_difference": 4,
+          "first_change": [
+            "project_memory_lead",
+            "project_memory_lead"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        },
+        "compared_by_runtime": false,
+        "first_delta": 41,
+        "total_delta": 87
+      },
+      {
+        "label": "proposed",
+        "calls": 3,
+        "body_bytes": [
+          16688,
+          21121,
+          20750
+        ],
+        "total_bytes": 58559,
+        "tools_bytes": [
+          12266,
+          13704,
+          13704
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "scripted_changes": [],
+        "first_trial": "direct",
+        "historical_report": null,
+        "effort": [
+          "answer_if_supported"
+        ],
+        "delivery_confirmed": true,
+        "lead_bytes": 740,
+        "prefix_comparison": {
+          "equal_messages_before_difference": 4,
+          "first_change": [
+            "project_memory_lead",
+            "project_memory_lead"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        },
+        "compared_by_runtime": true,
+        "first_delta": 88,
+        "total_delta": 130
+      },
+      {
+        "label": "withdrawn",
+        "calls": 3,
+        "body_bytes": [
+          16600,
+          21079,
+          20750
+        ],
+        "total_bytes": 58429,
+        "tools_bytes": [
+          12266,
+          13704,
+          13704
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "scripted_changes": [],
+        "first_trial": null,
+        "historical_report": null,
+        "effort": [],
+        "delivery_confirmed": true,
+        "lead_bytes": 672,
+        "prefix_comparison": {
+          "equal_messages_before_difference": 4,
+          "first_change": [
+            "project_memory_lead",
+            "project_memory_lead"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        },
+        "compared_by_runtime": false,
+        "first_delta": 0,
+        "total_delta": 0
+      },
+      {
+        "label": "positive",
+        "calls": 3,
+        "body_bytes": [
+          16586,
+          21125,
+          20750
+        ],
+        "total_bytes": 58461,
+        "tools_bytes": [
+          12266,
+          13704,
+          13704
+        ],
+        "tools": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ]
+        ],
+        "scripted_changes": [],
+        "first_trial": null,
+        "historical_report": "try_guide",
+        "effort": [
+          "answer_if_supported"
+        ],
+        "delivery_confirmed": true,
+        "lead_bytes": 654,
+        "prefix_comparison": {
+          "equal_messages_before_difference": 4,
+          "first_change": [
+            "project_memory_lead",
+            "project_memory_lead"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        },
+        "compared_by_runtime": false,
+        "first_delta": -14,
+        "total_delta": 32
+      }
+    ],
+    "hash": "92bdbd7f5810afddfa42f1cb87c1f3acd6a162639382885a00ab51e79d033917"
+  },
+  "prefix_probe": {
+    "baseline": "neutral",
+    "condition_names": [
+      "neutral",
+      "incorrect",
+      "proposed",
+      "withdrawn",
+      "positive"
+    ],
+    "stable_tools_digest": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+    "stable_system_digest": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+    "repeat_digest": "deaf808b7203c010b5c5f61e1e20f1fbb452ca3db44545172927f8401895f857"
+  }
+}

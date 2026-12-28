@@ -1,0 +1,51 @@
+{
+  "complete": false,
+  "source_commit": "9fa5edf0598ccb65992cdd4226945be6b48237b5",
+  "plan": "cc371b2d40cc04aacf58b21535890c84e9a8fcf1a9e3096d54f20384f684b345",
+  "utc_start": "2026-12-28T17:14:08.683658+00:00",
+  "utc_finish": "2026-12-28T17:14:14.057013+00:00",
+  "requested_route": "opencode-zen-free/deepseek-v4.1-flash-free",
+  "maximum_forwards": 35,
+  "per_arm_limit": 5,
+  "attempted_arm": "author",
+  "completed_arms": [],
+  "not_started": [
+    "follow",
+    "neutral",
+    "incorrect",
+    "proposed",
+    "withdrawn",
+    "positive"
+  ],
+  "local_setup_calls": 10,
+  "forwarded": 1,
+  "matched": 0,
+  "unknown": 1,
+  "retried": 0,
+  "closed_relays": 2,
+  "identical_request_digest": true,
+  "request_sha256": "68fb1daa9318c6f686ae23d36b277779cc97fc6083daa3a42b78a34b6b242515",
+  "request_bytes": 18891,
+  "upstream_status": 429,
+  "relay_status": 502,
+  "input_reserved": 22987,
+  "output_reserved": 3072,
+  "reported_usage": null,
+  "actual_debit": null,
+  "model_grade": null,
+  "native": {
+    "admitted": 1,
+    "settled": 1,
+    "fully_reported": 0,
+    "terminal": "provider_transport",
+    "delivered": false,
+    "model_tool_calls": 0,
+    "trial_changes": 0
+  },
+  "digests": {
+    "script": "a695111074ce6f5ff8df18c889d8d9ade629c4526e9170ef83e01e0872326fbc",
+    "outer": "694ebe6cb39d50731e05ec9ca5c443437812c82fd7243e9754f78d540feaf6bc",
+    "inner": "de5923261e5c069773d3d36ba4cc9791e1301a085305f63d6e89824bcd4fe686",
+    "trial": "f68c99a75f39ac151f3cbcc7bd63778717f7a9538ac5cb4d01f1b386401203a5"
+  }
+}

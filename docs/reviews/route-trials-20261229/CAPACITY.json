@@ -1,0 +1,121 @@
+{
+  "initial_commit": "9fa5edf0598ccb65992cdd4226945be6b48237b5",
+  "initial_result": "no_trial_option_for_seventh_row",
+  "initial_listing": {
+    "rows": 7,
+    "visible_options": 5,
+    "bytes": 2918,
+    "retractable": 6,
+    "newest_trial_available": false
+  },
+  "initial_binary": "3e8a1cd528d4eb4ee0c9549c1ab0ee35afa6b04dc4eb1fe99403813090ee43a2",
+  "script_sha256": "0bd32ba05c68b8a43a735bc75d3f9976a49e8dad28273adb11501a57e53ac833",
+  "verified_edits": 10,
+  "replacement_only_after_explicit_withdrawal": true,
+  "capacity_check": {
+    "binary": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "calls": 134,
+    "turns": 38,
+    "controls": [
+      {
+        "name": "keep0",
+        "rows": 1,
+        "listed": 1,
+        "bytes": 999,
+        "withdrawable": 0,
+        "accessible": true
+      },
+      {
+        "name": "keep1",
+        "rows": 2,
+        "listed": 2,
+        "bytes": 1430,
+        "withdrawable": 1,
+        "accessible": true
+      },
+      {
+        "name": "keep2",
+        "rows": 3,
+        "listed": 3,
+        "bytes": 1826,
+        "withdrawable": 2,
+        "accessible": true
+      },
+      {
+        "name": "keep3",
+        "rows": 4,
+        "listed": 4,
+        "bytes": 2222,
+        "withdrawable": 3,
+        "accessible": true
+      },
+      {
+        "name": "keep4",
+        "rows": 5,
+        "listed": 5,
+        "bytes": 2618,
+        "withdrawable": 4,
+        "accessible": true
+      },
+      {
+        "name": "keep5",
+        "rows": 6,
+        "listed": 6,
+        "bytes": 3014,
+        "withdrawable": 5,
+        "accessible": true
+      },
+      {
+        "name": "keep6",
+        "rows": 7,
+        "listed": 7,
+        "bytes": 3070,
+        "withdrawable": 6,
+        "accessible": true
+      },
+      {
+        "name": "keep7",
+        "rows": 8,
+        "listed": 8,
+        "bytes": 3059,
+        "withdrawable": 7,
+        "accessible": true
+      },
+      {
+        "name": "unpin",
+        "rows": 9,
+        "listed": 8,
+        "bytes": 3066,
+        "withdrawable": 8,
+        "accessible": true
+      },
+      {
+        "name": "reuse",
+        "rows": 8,
+        "listed": 8,
+        "bytes": 3059,
+        "withdrawable": 7,
+        "accessible": true
+      }
+    ],
+    "provider_calls": 0,
+    "retained": 8
+  },
+  "fixed_commit": "e6dbdc11e198aac295ed21dc4b0f7fed6f43ec3f",
+  "file_count": 7375,
+  "inputs_sha256": "1faa6f89e0685b66caabed8ae91ffe831b0fba87a99541ba02eeeb3606cde5db",
+  "capacity_trigger": "opportunity missing from the seventh row",
+  "control_sha256": "e68226e26d95d5ad9a20e8f59d5b34a3d3dcb21a6784bc93f76d87d5f51b4144",
+  "final_controls": {
+    "binary": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "helper": "f3a1cf63ce523eff2b43b625151d7072eaf8fac46ed81571275413de677c0069",
+    "turns": 85,
+    "requests": 282,
+    "summary": "a5eeb7d96b8e9d9e6be6d169701463d841da98e9f099f2474a9b9b150f8fed29",
+    "same_outcomes_and_call_counts": true,
+    "wire_rows_unchanged_in_both_orders": true,
+    "offline_only_plan": "39a6ef5ba494c29aeeba0ce28c590cacfbba0fb36f22b3dff19f045ba981b788",
+    "same_rehearsal_actions_and_bytes": true,
+    "live_forwards_on_fixed_build": 0
+  }
+}

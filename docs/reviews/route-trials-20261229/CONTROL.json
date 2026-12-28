@@ -1,0 +1,398 @@
+{
+  "commit": "9fa5edf0598ccb65992cdd4226945be6b48237b5",
+  "runtime_inputs": {
+    "count": 7374,
+    "files_sha256": "3218514a8baf8728ce3d9f5039cbde918220cde30e17adac5fcf69f529e2b080"
+  },
+  "comparison_order": [
+    "prior_state",
+    "previous_savings",
+    "previous_no_gain",
+    "new_batches",
+    "new_decisions"
+  ],
+  "controls": {
+    "binary": "3e8a1cd528d4eb4ee0c9549c1ab0ee35afa6b04dc4eb1fe99403813090ee43a2",
+    "helper": "7bea8bc03fdce81a49589ab8c1f205e138a84282df74db214c208070a63e7a13",
+    "cases": {
+      "evolution": {
+        "count": 12,
+        "observations": [
+          [
+            "proposed",
+            0,
+            0,
+            1,
+            3
+          ],
+          [
+            "observed",
+            1,
+            0,
+            1,
+            3
+          ],
+          [
+            "supported",
+            2,
+            0,
+            3,
+            5
+          ],
+          [
+            "counterexample",
+            2,
+            1,
+            1,
+            3
+          ]
+        ],
+        "revision": 2,
+        "withdrawn": true
+      },
+      "joint": {
+        "count": 11,
+        "joint_owners": 2,
+        "shared_votes": 1,
+        "conflict": "independent",
+        "child": 2
+      },
+      "privacy": {
+        "count": 17,
+        "private": true,
+        "withdrawn_without_resurrection": true
+      },
+      "stale": {
+        "count": 8,
+        "stale_candidate": true,
+        "changed_at_save": true,
+        "changed_at_use": true
+      },
+      "results": {
+        "count": 7,
+        "false_negative_reviewed": true,
+        "original_fields": 3,
+        "after_withdrawal": 1
+      },
+      "budget": {
+        "count": 9,
+        "choices": {
+          "one": {
+            "choice": "last_check",
+            "parent": 3,
+            "child": 0
+          },
+          "plenty": {
+            "choice": "independent_if_needed",
+            "parent": 3,
+            "child": 0
+          },
+          "local": {
+            "choice": "compare_sources",
+            "parent": 3,
+            "child": 0
+          }
+        }
+      },
+      "coverage": {
+        "count": 6,
+        "unknown_pages": 1,
+        "other_route": 1,
+        "savings": 0
+      },
+      "limits": {
+        "count": 4,
+        "kept_reply": true
+      },
+      "ownership": {
+        "count": 11,
+        "contributor_visibility": [
+          0,
+          1,
+          0
+        ],
+        "review_can_be_skipped": true
+      }
+    },
+    "turns": 85,
+    "requests": 282,
+    "child_requests": 2,
+    "model": "scripted",
+    "provider_calls": 0
+  },
+  "trial_edits": {
+    "test_direct_related": 8,
+    "test_direct_same": 1,
+    "test_guide_related": 2,
+    "withdraw_trial": 3
+  },
+  "duplicate_run_summary_sha256": "a1304c8f047899e3ec80629d1c8b94fbd248c870eb7a99b9c428e2d41c6a2822",
+  "packets": [
+    {
+      "label": "baseline",
+      "calls": 5,
+      "tool_calls": 3,
+      "confirmed_delivery": true,
+      "route_offered": null,
+      "prior_state": null,
+      "prior_observations": null,
+      "decision": []
+    },
+    {
+      "label": "one",
+      "calls": 3,
+      "tool_calls": 2,
+      "confirmed_delivery": true,
+      "route_offered": "direct",
+      "prior_state": "proposed",
+      "prior_observations": {
+        "corrected": 0,
+        "no_gain": 0,
+        "other_pages": 0,
+        "other_route": 0,
+        "saved": 0
+      },
+      "decision": [
+        {
+          "choice": "answer_if_supported",
+          "reason": "route_trial"
+        }
+      ]
+    },
+    {
+      "label": "two",
+      "calls": 3,
+      "tool_calls": 2,
+      "confirmed_delivery": true,
+      "route_offered": "direct",
+      "prior_state": "observed",
+      "prior_observations": {
+        "corrected": 0,
+        "no_gain": 0,
+        "other_pages": 0,
+        "other_route": 0,
+        "saved": 1
+      },
+      "decision": [
+        {
+          "choice": "answer_if_supported",
+          "reason": "route_trial"
+        }
+      ]
+    },
+    {
+      "label": "slow",
+      "calls": 5,
+      "tool_calls": 3,
+      "confirmed_delivery": true,
+      "route_offered": "direct",
+      "prior_state": "supported",
+      "prior_observations": {
+        "corrected": 0,
+        "no_gain": 0,
+        "other_pages": 0,
+        "other_route": 0,
+        "saved": 2
+      },
+      "decision": []
+    },
+    {
+      "label": "again",
+      "calls": 3,
+      "tool_calls": 2,
+      "confirmed_delivery": true,
+      "route_offered": null,
+      "prior_state": "counterexample",
+      "prior_observations": {
+        "corrected": 0,
+        "no_gain": 1,
+        "other_pages": 0,
+        "other_route": 0,
+        "saved": 2
+      },
+      "decision": [
+        {
+          "choice": "compare_sources",
+          "reason": "counterexample"
+        }
+      ]
+    },
+    {
+      "label": "same",
+      "calls": 2,
+      "tool_calls": 2,
+      "confirmed_delivery": true,
+      "route_offered": "direct",
+      "prior_state": "proposed",
+      "prior_observations": {
+        "corrected": 0,
+        "no_gain": 0,
+        "other_pages": 0,
+        "other_route": 0,
+        "saved": 0
+      },
+      "decision": [
+        {
+          "choice": "answer_if_supported",
+          "reason": "route_trial"
+        }
+      ]
+    },
+    {
+      "label": "outside",
+      "calls": 2,
+      "tool_calls": 0,
+      "confirmed_delivery": true,
+      "route_offered": null,
+      "prior_state": null,
+      "prior_observations": null,
+      "decision": []
+    },
+    {
+      "label": "closed",
+      "calls": 3,
+      "tool_calls": 2,
+      "confirmed_delivery": true,
+      "route_offered": null,
+      "prior_state": null,
+      "prior_observations": null,
+      "decision": []
+    }
+  ],
+  "first_local_receipts": {
+    "budget/local": {
+      "turns": 3,
+      "requests": 13,
+      "child": 0,
+      "wire_digest": "1d573b285bc910b43bc62764bff0ed0e6bfbde90145831c3db516fa4f08e77ef"
+    },
+    "budget/one": {
+      "turns": 3,
+      "requests": 13,
+      "child": 0,
+      "wire_digest": "a56cf3ee047551bab23e51d0e33170b5a43371a72632394609dabb6c2e60ed31"
+    },
+    "budget/plenty": {
+      "turns": 3,
+      "requests": 13,
+      "child": 0,
+      "wire_digest": "9598efedee0830842278804fb8a48176932d6d682d62ffd69b4f145ad28c8a0f"
+    },
+    "coverage": {
+      "turns": 6,
+      "requests": 22,
+      "child": 0,
+      "wire_digest": "c118dc127502e5d1ea4c2efadd1ad1e0012f883e88ba308867f44149b6b6e3eb"
+    },
+    "evolution": {
+      "turns": 12,
+      "requests": 40,
+      "child": 0,
+      "wire_digest": "7eeb05f24a0bfa8b6433eca69b1c08c68c476cd75357ca65426c6d7077124839"
+    },
+    "joint": {
+      "turns": 11,
+      "requests": 41,
+      "child": 2,
+      "wire_digest": "94b223153f92097da3fca0c97fdb4c96a04fe25d2c667ffd29dd25d13b1af0f9"
+    },
+    "limits": {
+      "turns": 4,
+      "requests": 15,
+      "child": 0,
+      "wire_digest": "d90f9b119f8f7fd1bf47e42414d4a04dd66d65400b29d381cdc3484df501c119"
+    },
+    "ownership": {
+      "turns": 11,
+      "requests": 29,
+      "child": 0,
+      "wire_digest": "2eabb87b5389c1d144a9a5b6dc8bd2e2930d8f3f1a99fedd198c4f7201540948"
+    },
+    "privacy": {
+      "turns": 17,
+      "requests": 46,
+      "child": 0,
+      "wire_digest": "501564fc68c251d924a5dc59f581b7e59afeaaf39b525827787c299b4d763d1f"
+    },
+    "results": {
+      "turns": 7,
+      "requests": 24,
+      "child": 0,
+      "wire_digest": "30973d9d7d0dfd0ca4f58fb61c093f3dc46c2eb6393f059fcadca08995b51e73"
+    },
+    "stale": {
+      "turns": 8,
+      "requests": 26,
+      "child": 0,
+      "wire_digest": "cb4f6ff1480425593d50489d1e55d84b4346df2e200bcf9cd133f068fe00f78a"
+    }
+  },
+  "from_committed_sources": {
+    "budget/local": {
+      "turns": 3,
+      "requests": 13,
+      "child": 0,
+      "wire_digest": "d955f415645d776de137fb9e0913f15c122df3749491f3522f0d2c4c4baedf39"
+    },
+    "budget/one": {
+      "turns": 3,
+      "requests": 13,
+      "child": 0,
+      "wire_digest": "f51a98e6c08110955eca2692003677e9fa6b9b3e16df3599b59575f6521427d8"
+    },
+    "budget/plenty": {
+      "turns": 3,
+      "requests": 13,
+      "child": 0,
+      "wire_digest": "c4f136dc43478b553ea9a6641f0abd7d9848f0132e7f8c51f86c441fd20afdf7"
+    },
+    "coverage": {
+      "turns": 6,
+      "requests": 22,
+      "child": 0,
+      "wire_digest": "90e4bb6d288957bd1e8547566301ce63f600e5551e6fa29e6af0b7b58aa45422"
+    },
+    "evolution": {
+      "turns": 12,
+      "requests": 40,
+      "child": 0,
+      "wire_digest": "d2ed69320ba48b06010467d7d1329989efbe69e72b59193a4d29290ec30eaf93"
+    },
+    "joint": {
+      "turns": 11,
+      "requests": 41,
+      "child": 2,
+      "wire_digest": "6e9bbd42c15d38cce8ce0f1a03a7d124b50f1db67032ea1a2dac5ca032c9e659"
+    },
+    "limits": {
+      "turns": 4,
+      "requests": 15,
+      "child": 0,
+      "wire_digest": "fbf1ce887b63ec093513d9822aed2180f2acc6a32ab15bbcbfa3b3edcce4081d"
+    },
+    "ownership": {
+      "turns": 11,
+      "requests": 29,
+      "child": 0,
+      "wire_digest": "83eed2a72f722ba2c228daf2f1be09676220e559b88e081ad55b23a7e307c999"
+    },
+    "privacy": {
+      "turns": 17,
+      "requests": 46,
+      "child": 0,
+      "wire_digest": "56f9a0863a33df67f5de78e6079d19daef5469ce5177da7d5c7822945b058659"
+    },
+    "results": {
+      "turns": 7,
+      "requests": 24,
+      "child": 0,
+      "wire_digest": "399222d5453403025e52161d83e8cd622e4ee625d714aa36a1320a5e6e2bff4f"
+    },
+    "stale": {
+      "turns": 8,
+      "requests": 26,
+      "child": 0,
+      "wire_digest": "eb0791191cb198daf35b0ba58c9f0f2b229df8f83858a380e5a9adc0febee269"
+    }
+  }
+}
