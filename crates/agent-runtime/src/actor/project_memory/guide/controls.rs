@@ -8,15 +8,82 @@ use agent_contracts::GuideLearningAction;
 struct TrialOption {
     index: usize,
     menu: Menu,
-    withdrawal_only: bool,
 }
 
 impl TrialOption {
     fn accepts(&self, index: usize, action: GuideLearningAction) -> bool {
-        self.index == index
-            && (!self.withdrawal_only || action == GuideLearningAction::WithdrawTrial)
-            && self.menu.actions().contains(&action)
+        self.index == index && self.menu.actions().contains(&action)
     }
+}
+
+/// Pack all applicable actions before spending any space on per-row
+/// detail. Otherwise six older trials can starve a newly recorded reply.
+/// The same typed menu determines both the display and later admission.
+fn fit_trials(
+    base: &serde_json::Value,
+    details: &[serde_json::Value],
+) -> Option<serde_json::Value> {
+    if details.is_empty() {
+        return None;
+    }
+    let mut next = base.clone();
+    let mut indices = std::collections::BTreeMap::<&str, Vec<usize>>::new();
+    let mut options = Vec::new();
+    for item in details {
+        let row = usize::try_from(item["row_index"].as_u64()?).ok()?;
+        for a in item["actions"].as_array()? {
+            indices.entry(a.as_str()?).or_default().push(row);
+        }
+        options.push(json!({"row_index":row,"actions":item["actions"]}));
+    }
+    if let Some(rows) = indices.get("withdraw_trial") {
+        next["withdraw_trial"] = json!({"row_indices":rows});
+    }
+    next["route_trials"] = json!({
+        "optional":"Use the row candidate with one listed action to propose, revise or withdraw a trial. Same repeats the question. Related tests other questions on this guide version. Predict fewer batches and decisions on identical final pages with no more tools. A faster route does not grade the answer.",
+        "options":options
+    });
+    if next.to_string().len() > 3072 {
+        next.as_object_mut()?.remove("local_results");
+    }
+    if next.to_string().len() > 3072 {
+        // Up to 24 rows can coexist (holds, visits and outcomes). List
+        // each action name once with its exact zero-based row indices.
+        next["optional"] = json!(
+            "Use one action alone with the row candidate. Local, pause, forget and resume affect only this task's contributions."
+        );
+        next["route_trials"] = json!({
+            "rows_by_action":indices,
+            "optional":"Rows from zero. Same repeats the question. Related tests other questions. Predict fewer batches and decisions for the same evidence with no more tools."
+        });
+        if next.to_string().len() > 3072 {
+            next.as_object_mut()?.remove("withdraw_trial");
+        }
+        return (next.to_string().len() <= 3072).then_some(next);
+    }
+    // Prioritize a comparable baseline for every candidate over a
+    // detailed account of a single earlier attempt.
+    for field in [
+        "baseline",
+        "current",
+        "state",
+        "trial_revision",
+        "current_baseline",
+        "overlap",
+        "observations",
+    ] {
+        for (i, detail) in details.iter().enumerate() {
+            if let Some(value) = detail.get(field) {
+                next["route_trials"]["options"][i][field] = value.clone();
+                if next.to_string().len() > 3072 {
+                    next["route_trials"]["options"][i]
+                        .as_object_mut()?
+                        .remove(field);
+                }
+            }
+        }
+    }
+    Some(next)
 }
 
 pub(in crate::actor) struct Offer {
@@ -141,37 +208,6 @@ impl RuntimeActor {
                 menus.push((i, r, menu));
             }
         }
-        // Existing predictions get priority so their owner can retract them.
-        menus.sort_by_key(|(_, _, m)| m.prior.is_none());
-        // Keep a route for withdrawing even the last pinned trial when
-        // not every detailed comparison fits. It grants no other action.
-        let active = menus
-            .iter()
-            .filter(|(_, _, m)| m.prior.is_some())
-            .map(|(i, _, _)| *i)
-            .collect::<Vec<_>>();
-        if !active.is_empty() {
-            let mut compact = listing.clone();
-            compact["withdraw_trial"] = json!({"row_indices":active});
-            if compact.to_string().len() > 3072 {
-                compact
-                    .as_object_mut()
-                    .expect("listing")
-                    .remove("local_results");
-            }
-            if compact.to_string().len() <= 3072 {
-                for &(index, _, menu) in &menus {
-                    if menu.prior.is_some() {
-                        offered.push(TrialOption {
-                            index,
-                            menu,
-                            withdrawal_only: true,
-                        });
-                    }
-                }
-                *listing = compact;
-            }
-        }
         for (index, r, menu) in menus {
             let mut item = json!({"row_index":index,"actions":menu.actions()});
             if let Some(basis) = menu.basis {
@@ -207,23 +243,12 @@ impl RuntimeActor {
                 }
             }
             options.push(item);
-            let mut extra = listing.clone();
-            extra["route_trials"] = json!({
-                "optional":"Use the row candidate with one listed action to propose, revise or withdraw a trial. Same repeats the question. Related tests other questions on this guide version. Predict fewer batches and decisions on identical final pages with no more tools. A faster route does not grade the answer.",
-                "options":options,
-            });
-            if extra.to_string().len() <= 3072 {
-                offered.retain(|entry| entry.index != index);
-                offered.push(TrialOption {
-                    index,
-                    menu,
-                    withdrawal_only: false,
-                });
-                *listing = extra;
-            } else {
-                options.pop();
-            }
+            offered.push(TrialOption { index, menu });
         }
+        let Some(complete) = fit_trials(listing, &options) else {
+            return vec![];
+        };
+        *listing = complete;
         offered
     }
 
@@ -472,5 +497,68 @@ impl ActiveTurn {
         }
         self.execution.task_notes.prepare_learning(*sample, action).ok_or_else(|| AgentError::InvalidRequest(
             "Inapplicable action, changed samples or eight held guides. List again to inspect the current task.".into()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guide_trial_listing_never_hides_the_last_candidate_or_adds_an_action() {
+        for total in [8usize, 16, 24] {
+            let rows: Vec<_> = (0..total)
+                .map(|i| {
+                    json!([
+                        "0123456789abcdef",
+                        u64::MAX,
+                        "forgotten",
+                        1,
+                        3,
+                        5,
+                        format!("{i:032x}")
+                    ])
+                })
+                .collect();
+            let basic = json!({
+                "columns":["memory_prefix","revision","learning","visits","via_guide","direct","candidate"],
+                "rows":rows,"tool":"task_notes","op":"manage_learning","optional":"x".repeat(280),
+                "local_results": {"columns":"x".repeat(140),"rows":[[1,0,1,0,0]]}
+            });
+            let details:Vec<_>=(total-8..total).map(|i| {
+                let mut actions=trials::ACTIONS.to_vec();
+                actions.remove(i%4);
+                json!({"row_index":i,"actions":actions,"current":"test_direct_related","trial_revision":u64::MAX,
+                    "baseline":{"via":"guide","batches":3,"decisions":5,"tools":3},
+                    "state":"counterexample","observations":{"no_gain":1,"other_pages":2,"other_route":3,"saved":4,"corrected":1}})
+            }).collect();
+            let shown = fit_trials(&basic, &details).unwrap();
+            assert!(shown.to_string().len() <= 3072);
+            assert_eq!(shown["rows"], basic["rows"]);
+            let trials = &shown["route_trials"];
+            for detail in &details {
+                let index = &detail["row_index"];
+                for action in trials::ACTIONS {
+                    let action = json!(action);
+                    let offered = if let Some(items) = trials["options"].as_array() {
+                        items.iter().find(|o| o["row_index"] == *index).unwrap()["actions"]
+                            .as_array()
+                            .unwrap()
+                            .contains(&action)
+                    } else {
+                        trials["rows_by_action"][action.as_str().unwrap()]
+                            .as_array()
+                            .is_some_and(|rows| rows.contains(index))
+                    };
+                    assert_eq!(
+                        offered,
+                        detail["actions"].as_array().unwrap().contains(&action)
+                    );
+                }
+            }
+            if total == 24 {
+                assert!(trials["rows_by_action"].is_object());
+            }
+        }
     }
 }
