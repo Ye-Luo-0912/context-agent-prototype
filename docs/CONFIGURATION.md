@@ -551,6 +551,24 @@ mode extends `adaptive` and is off by default.
   Old checkpoints load with an empty control list. Older readers reject
   checkpoints containing this new field. See the
   [management example](AGENT_RUNTIME_SESSION.md#怎样管理本任务留下的导航经验).
+- In this same opt-in profile, two independent, acknowledged returns
+  for adjacent lines can support a combined read. A reported correction
+  for that range suppresses the suggestion until it is amended, withdrawn,
+  forgotten or outside the eligible history.
+- An idle local operator can list eligible replies with `guide_results`
+  and use `report_guide_result` with the exact task, turn and feedback
+  revision. Only the operator can report `worked`, `needs_correction`
+  or `withdrawn`. Explicit corrections take precedence over route cost.
+  On later tasks, `reported_results` counts reports by task and route.
+  A native test exit is tracked separately. An explicitly named,
+  available recipe can yield a historical `prior_check` when both the
+  recipe definition and project source inventory still match. A second
+  failure after a recheck favors inspecting the test and implementation.
+  No check is launched automatically. These observations never grant
+  approval or establish current verification or completion.
+  Earlier records without `inputs` still inform usage statistics.
+  Checkpoints with the new fields require a compatible reader. See
+  [reply results](AGENT_RUNTIME_SESSION.md#交付之后怎样让结果影响下一次选择).
 - On eligible autonomous inspection turns with checkpoints, a standalone
   `task.notes` retain of a guide may include `reply`. Copy the current
   `lesson_candidate.retain` object and add the optional answer. It goes

@@ -1,0 +1,500 @@
+{
+  "baseline": "ce788be5e2a49e5a3d08e060e6ea5efe6688a406",
+  "runtime_and_contracts": "452857bf77c8c4ddb931964e47e72a05707fcef2",
+  "script_snapshot": {
+    "commit": "38f43c312239c69cc1355f75a7851fca9916e4db",
+    "file_count": 7369,
+    "manifest_sha256": "faad87df78df72c2bccd58fb049d65597b43866b88047595eab6cfe959f8fd43"
+  },
+  "script_sha256": "98d1a1323ec2f3aa11bbf8a377ba923766dca8f993651794b0a9c656643d04fb",
+  "helper_source_sha256": "5ad3e56f05a57ddfa7bae779b9a163fa2618937a13b907cb47d4384af19435e9",
+  "environment": {
+    "system": "Windows",
+    "rust": "1.97.1",
+    "python": "3.12.3",
+    "node": "22.22.1"
+  },
+  "kind": "scripted_local_responses_and_operator_inputs",
+  "supplier_calls": 0,
+  "native_python_suite_processes": 4,
+  "total_turns": 54,
+  "total_local_model_requests": 206,
+  "independent_child_calls": 2,
+  "parent_calls": 204,
+  "baseline_turns_in_upgrade_control": 2,
+  "controls": {
+    "binary": "8f26ee0283566b0016c17cfb472b4f0d2fe95ba4a0d8f06e3daa1fdf62477d4e",
+    "helper": "bc883aeb9a46e2c5832841683f9f694c67c683fb7fb9d79e5f15287c4f8eb182",
+    "cases": {
+      "adaptation": {
+        "count": 13,
+        "batches": [
+          3,
+          3,
+          2,
+          1
+        ],
+        "corrected": true,
+        "published_and_reread": true,
+        "reports_after_following": [
+          1,
+          0
+        ],
+        "review": "defer",
+        "withdrawn": true
+      },
+      "controls": {
+        "count": 7,
+        "amended": true,
+        "hidden": true,
+        "forgotten": true
+      },
+      "positive": {
+        "count": 6,
+        "independent": 2,
+        "self_reinforcement": false,
+        "stale": false
+      },
+      "windows": {
+        "count": 6,
+        "ambiguous": 4
+      },
+      "isolation": {
+        "count": 3,
+        "child_requests": 2,
+        "hidden_history": true,
+        "answer_fields": 3
+      },
+      "pass": {
+        "count": 5,
+        "exits": [
+          0
+        ],
+        "skipped": false,
+        "changed_input_suppressed": true
+      },
+      "fail": {
+        "count": 6,
+        "exits": [
+          1,
+          1
+        ],
+        "skipped": false,
+        "changed_input_suppressed": true
+      },
+      "skip": {
+        "count": 5,
+        "exits": [
+          0
+        ],
+        "skipped": true,
+        "changed_input_suppressed": true
+      },
+      "upgrade": {
+        "count": 3,
+        "unbound_legacy_refused": true,
+        "off": true,
+        "downgrade_refused": true
+      }
+    },
+    "base": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "count": 54
+  },
+  "receipt_totals": {
+    "adaptation": {
+      "turns": 13,
+      "parent_requests": 51,
+      "child_requests": 0,
+      "model_requests": 51,
+      "request_body_bytes": 996388,
+      "unknown": 0,
+      "synthetic_responses": true,
+      "trace_sha256": "e65a22ce9cac5253bab06b058b4d2cd6286f39a200b852e5e89a8f2b6d5ec2ff"
+    },
+    "controls": {
+      "turns": 7,
+      "parent_requests": 26,
+      "child_requests": 0,
+      "model_requests": 26,
+      "request_body_bytes": 505346,
+      "unknown": 0,
+      "synthetic_responses": true,
+      "trace_sha256": "4dbf800d213b5aec7d14683e51087b65268ab7763797d084cdf3239d5d510e8d"
+    },
+    "positive": {
+      "turns": 6,
+      "parent_requests": 21,
+      "child_requests": 0,
+      "model_requests": 21,
+      "request_body_bytes": 392242,
+      "unknown": 0,
+      "synthetic_responses": true,
+      "trace_sha256": "10a17283e1aac741baabae46806484c37997cfca3217135a25fd08a174c1753d"
+    },
+    "windows": {
+      "turns": 6,
+      "parent_requests": 27,
+      "child_requests": 0,
+      "model_requests": 27,
+      "request_body_bytes": 538733,
+      "unknown": 0,
+      "synthetic_responses": true,
+      "trace_sha256": "3e7e898843eef06fe421a1113cb90ac2a89444521475f07089f69015767c2d66"
+    },
+    "isolation": {
+      "turns": 3,
+      "parent_requests": 13,
+      "child_requests": 2,
+      "model_requests": 15,
+      "request_body_bytes": 269072,
+      "unknown": 0,
+      "synthetic_responses": true,
+      "trace_sha256": "6c2ddd024718da6e823f5a83b57a76aecc884103c85d283f971977f572db8092"
+    },
+    "pass": {
+      "turns": 5,
+      "parent_requests": 16,
+      "child_requests": 0,
+      "model_requests": 16,
+      "request_body_bytes": 303734,
+      "unknown": 0,
+      "synthetic_responses": true,
+      "trace_sha256": "f5ba68814f0084f700e85c18377c357c27a640720551994ec03dcbdb5e4782a3"
+    },
+    "fail": {
+      "turns": 6,
+      "parent_requests": 22,
+      "child_requests": 0,
+      "model_requests": 22,
+      "request_body_bytes": 446351,
+      "unknown": 0,
+      "synthetic_responses": true,
+      "trace_sha256": "3c8c264b7e0ccb2d86c9214cea42187e847da94a8e9e5e33fd1199934ec52176"
+    },
+    "skip": {
+      "turns": 5,
+      "parent_requests": 16,
+      "child_requests": 0,
+      "model_requests": 16,
+      "request_body_bytes": 306400,
+      "unknown": 0,
+      "synthetic_responses": true,
+      "trace_sha256": "315208b9fd94f80647486ded711c1881116389f8015fc00995c1bc48a704337f"
+    },
+    "upgrade": {
+      "turns": 3,
+      "parent_requests": 12,
+      "child_requests": 0,
+      "model_requests": 12,
+      "request_body_bytes": 229185,
+      "unknown": 0,
+      "synthetic_responses": true,
+      "trace_sha256": "ebb4ecadefb9560f35ec134914b1089219541decdc0449c069a1f2aba948a04e"
+    }
+  },
+  "adaptation": {
+    "first": {
+      "parent_requests": 5,
+      "delivered": true,
+      "tools": [
+        [
+          "project.memory",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ]
+      ],
+      "approvals": [],
+      "note_writes": 0,
+      "body_bytes": [
+        16008,
+        17020,
+        19180,
+        19838,
+        20054
+      ]
+    },
+    "second": {
+      "parent_requests": 5,
+      "delivered": true,
+      "tools": [
+        [
+          "project.memory",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ]
+      ],
+      "approvals": [],
+      "note_writes": 0,
+      "body_bytes": [
+        16458,
+        19863,
+        21829,
+        22489,
+        22705
+      ]
+    },
+    "combined": {
+      "parent_requests": 4,
+      "delivered": true,
+      "tools": [
+        [
+          "project.memory",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ]
+      ],
+      "approvals": [],
+      "note_writes": 0,
+      "body_bytes": [
+        16546,
+        20252,
+        21873,
+        21700
+      ]
+    },
+    "direct": {
+      "parent_requests": 3,
+      "delivered": true,
+      "tools": [
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ]
+      ],
+      "approvals": [],
+      "note_writes": 0,
+      "body_bytes": [
+        16580,
+        20130,
+        20346
+      ]
+    },
+    "review": {
+      "parent_requests": 5,
+      "delivered": true,
+      "tools": [
+        [
+          "project.memory",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "task.notes",
+          true
+        ]
+      ],
+      "approvals": [],
+      "note_writes": 0,
+      "body_bytes": [
+        16605,
+        19927,
+        21918,
+        22119,
+        22335
+      ]
+    },
+    "deferred": {
+      "parent_requests": 1,
+      "delivered": true,
+      "tools": [],
+      "approvals": [],
+      "note_writes": 0,
+      "body_bytes": [
+        18277
+      ]
+    },
+    "withdrawn": {
+      "parent_requests": 4,
+      "delivered": true,
+      "tools": [
+        [
+          "project.memory",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ]
+      ],
+      "approvals": [],
+      "note_writes": 0,
+      "body_bytes": [
+        16435,
+        20335,
+        21874,
+        21702
+      ]
+    },
+    "revise": {
+      "parent_requests": 5,
+      "delivered": true,
+      "tools": [
+        [
+          "project.memory",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "task.notes",
+          true
+        ]
+      ],
+      "approvals": [],
+      "note_writes": 1,
+      "body_bytes": [
+        16468,
+        20352,
+        23239,
+        25525,
+        25699
+      ]
+    },
+    "intact": {
+      "parent_requests": 3,
+      "delivered": true,
+      "tools": [
+        [
+          "project.memory",
+          true
+        ]
+      ],
+      "approvals": [],
+      "note_writes": 0,
+      "body_bytes": [
+        15969,
+        16996,
+        16386
+      ]
+    },
+    "approve": {
+      "parent_requests": 2,
+      "delivered": true,
+      "tools": [
+        [
+          "project.memory",
+          true
+        ]
+      ],
+      "approvals": [
+        [
+          "project.memory",
+          true
+        ]
+      ],
+      "note_writes": 0,
+      "body_bytes": [
+        17006,
+        17776
+      ]
+    },
+    "fresh-reader": {
+      "parent_requests": 4,
+      "delivered": true,
+      "tools": [
+        [
+          "project.memory",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ]
+      ],
+      "approvals": [],
+      "note_writes": 0,
+      "body_bytes": [
+        15949,
+        17048,
+        19317,
+        19134
+      ]
+    },
+    "new-bytes": {
+      "parent_requests": 5,
+      "delivered": true,
+      "tools": [
+        [
+          "project.memory",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ],
+        [
+          "fs.read",
+          true
+        ]
+      ],
+      "approvals": [],
+      "note_writes": 0,
+      "body_bytes": [
+        15949,
+        19295,
+        19023,
+        21045,
+        20444
+      ]
+    }
+  },
+  "summary_sha256": "bbfe210528000eb930321e29d582f1522b5743cbf221ab423d45e38c5b8ccd8e",
+  "runtime_input_file_count": 7367,
+  "runtime_input_manifest_sha256": "5ee94493d8911f3360c1434426d5c949e8ef86d96a0000d0d652d1dea553873b",
+  "source_commit_for_windows_path_fix": "468cbfe73cb6c455be389416db517cb31bd3a2e5",
+  "source_commit_for_wire_comparison": "991b06da53c2e4fa6ee284d9f8f0524f820b4020"
+}

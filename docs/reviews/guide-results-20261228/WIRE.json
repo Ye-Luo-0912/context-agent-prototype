@@ -1,0 +1,290 @@
+{
+  "method": "scripted_local_responder",
+  "provider_measurement": false,
+  "script_sha256": "1b8d00eb6d668f9c5856fda374daefd5e4b8eb5579ccf68d02759e33500896d2",
+  "runs": [
+    {
+      "order": [
+        "baseline",
+        "new",
+        "feedback"
+      ],
+      "summary_sha256": "a6d513ac567d35e011d85237e6d2c6d5d28034a7db337bc9625fc0bc97bcb2c8",
+      "calls": 48
+    },
+    {
+      "order": [
+        "feedback",
+        "new",
+        "baseline"
+      ],
+      "summary_sha256": "7272fde059436df77e4fc223849f3c479ef24e7a2a76c6830abbea2233cf2042",
+      "calls": 48
+    }
+  ],
+  "shared_results": {
+    "binary": "8f26ee0283566b0016c17cfb472b4f0d2fe95ba4a0d8f06e3daa1fdf62477d4e",
+    "helper": "bc883aeb9a46e2c5832841683f9f694c67c683fb7fb9d79e5f15287c4f8eb182",
+    "base": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "base_helper": "1c6c5cabf481a870964aff743177945936efb958f1c15bb2e74fd8168f9e2372",
+    "tests": {
+      "baseline": {
+        "calls": 16,
+        "rows": [
+          {
+            "lead_digest_except_memory_id": "a7676c00bd1b1d4e7164b1180ac3de008ebd26c615f0dabd66839293803a2094",
+            "advice": null,
+            "card_bytes": 586,
+            "message_index": 4,
+            "tools_digest": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+            "tools_bytes": 12266,
+            "system_digest": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+            "label": "before",
+            "index": 10,
+            "relay_input_bytes": 16410,
+            "wire_bytes": 16410
+          },
+          {
+            "lead_digest_except_memory_id": "a7676c00bd1b1d4e7164b1180ac3de008ebd26c615f0dabd66839293803a2094",
+            "advice": null,
+            "card_bytes": 586,
+            "message_index": 4,
+            "tools_digest": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+            "tools_bytes": 12266,
+            "system_digest": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+            "label": "reported",
+            "index": 12,
+            "relay_input_bytes": 16413,
+            "wire_bytes": 16413
+          },
+          {
+            "lead_digest_except_memory_id": "a7676c00bd1b1d4e7164b1180ac3de008ebd26c615f0dabd66839293803a2094",
+            "advice": null,
+            "card_bytes": 586,
+            "message_index": 4,
+            "tools_digest": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+            "tools_bytes": 12266,
+            "system_digest": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+            "label": "withdrawn",
+            "index": 14,
+            "relay_input_bytes": 16413,
+            "wire_bytes": 16413
+          }
+        ],
+        "comparisons": [
+          {
+            "equal_messages_before_difference": 2,
+            "first_change": [
+              "user",
+              "user"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 2,
+            "first_change": [
+              "user",
+              "user"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ]
+      },
+      "new": {
+        "calls": 16,
+        "rows": [
+          {
+            "lead_digest_except_memory_id": "a7676c00bd1b1d4e7164b1180ac3de008ebd26c615f0dabd66839293803a2094",
+            "advice": null,
+            "card_bytes": 586,
+            "message_index": 4,
+            "tools_digest": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+            "tools_bytes": 12266,
+            "system_digest": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+            "label": "before",
+            "index": 10,
+            "relay_input_bytes": 16410,
+            "wire_bytes": 16410
+          },
+          {
+            "lead_digest_except_memory_id": "a7676c00bd1b1d4e7164b1180ac3de008ebd26c615f0dabd66839293803a2094",
+            "advice": null,
+            "card_bytes": 586,
+            "message_index": 4,
+            "tools_digest": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+            "tools_bytes": 12266,
+            "system_digest": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+            "label": "reported",
+            "index": 12,
+            "relay_input_bytes": 16413,
+            "wire_bytes": 16413
+          },
+          {
+            "lead_digest_except_memory_id": "a7676c00bd1b1d4e7164b1180ac3de008ebd26c615f0dabd66839293803a2094",
+            "advice": null,
+            "card_bytes": 586,
+            "message_index": 4,
+            "tools_digest": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+            "tools_bytes": 12266,
+            "system_digest": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+            "label": "withdrawn",
+            "index": 14,
+            "relay_input_bytes": 16413,
+            "wire_bytes": 16413
+          }
+        ],
+        "comparisons": [
+          {
+            "equal_messages_before_difference": 2,
+            "first_change": [
+              "user",
+              "user"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 2,
+            "first_change": [
+              "user",
+              "user"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ]
+      },
+      "feedback": {
+        "calls": 16,
+        "rows": [
+          {
+            "lead_digest_except_memory_id": "a7676c00bd1b1d4e7164b1180ac3de008ebd26c615f0dabd66839293803a2094",
+            "advice": null,
+            "card_bytes": 586,
+            "message_index": 4,
+            "tools_digest": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+            "tools_bytes": 12266,
+            "system_digest": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+            "label": "before",
+            "index": 10,
+            "relay_input_bytes": 16410,
+            "wire_bytes": 16410
+          },
+          {
+            "lead_digest_except_memory_id": "cf736ec2f7ca328b4c98d4b9e7b538569c5ed6f9106f7b67b33f76d939b8cb00",
+            "advice": "recheck_guide",
+            "card_bytes": 707,
+            "message_index": 4,
+            "tools_digest": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+            "tools_bytes": 12266,
+            "system_digest": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+            "label": "reported",
+            "index": 12,
+            "relay_input_bytes": 16550,
+            "wire_bytes": 16550
+          },
+          {
+            "lead_digest_except_memory_id": "a7676c00bd1b1d4e7164b1180ac3de008ebd26c615f0dabd66839293803a2094",
+            "advice": null,
+            "card_bytes": 586,
+            "message_index": 4,
+            "tools_digest": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+            "tools_bytes": 12266,
+            "system_digest": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+            "label": "withdrawn",
+            "index": 14,
+            "relay_input_bytes": 16413,
+            "wire_bytes": 16413
+          }
+        ],
+        "comparisons": [
+          {
+            "equal_messages_before_difference": 2,
+            "first_change": [
+              "user",
+              "user"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 2,
+            "first_change": [
+              "user",
+              "user"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ]
+      }
+    },
+    "comparisons": {
+      "baseline": [
+        {
+          "equal_messages_before_difference": 4,
+          "first_change": [
+            "project_memory_lead",
+            "project_memory_lead"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        },
+        {
+          "equal_messages_before_difference": 4,
+          "first_change": [
+            "project_memory_lead",
+            "project_memory_lead"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        },
+        {
+          "equal_messages_before_difference": 4,
+          "first_change": [
+            "project_memory_lead",
+            "project_memory_lead"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        }
+      ],
+      "feedback": [
+        {
+          "equal_messages_before_difference": 4,
+          "first_change": [
+            "project_memory_lead",
+            "project_memory_lead"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        },
+        {
+          "equal_messages_before_difference": 4,
+          "first_change": [
+            "project_memory_lead",
+            "project_memory_lead"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        },
+        {
+          "equal_messages_before_difference": 4,
+          "first_change": [
+            "project_memory_lead",
+            "project_memory_lead"
+          ],
+          "same_tools": true,
+          "same_settings": true
+        }
+      ]
+    },
+    "feedback_delta": [
+      0,
+      137,
+      0
+    ]
+  }
+}
