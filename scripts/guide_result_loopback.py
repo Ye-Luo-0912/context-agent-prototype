@@ -10,8 +10,9 @@ import json
 from pathlib import Path
 
 from continuation_behavior_trial import check, digest, write_json
-from decision_paths_loopback import j, p, t
+from decision_paths_loopback import d, independent, j, p, t
 from guide_stewardship_loopback import LIST, LIMITS, card, check_change, command, focus, publish, released
+from independent_comparison_loopback import assert_blind, report as opinion
 from product_trial import clean_env
 
 
@@ -247,6 +248,34 @@ async def adaptation(exe, helper, folder):
                 reports_after_following=results["reported_after_following"], review="defer", withdrawn=True)
 
 
+async def isolation(exe, helper, folder):
+    """The parent can see feedback without priming an independent reader."""
+    lab = Cycle(exe, folder, helper)
+    with t.session.transport(folder, LIMITS) as ch:
+        await publish(lab, ch)
+        previous = await lab.ask(ch, "previous", [p.lookup, ("fs_read", FIRST), ("fs_read", EXTRA)],
+                                 additional={1: [SECOND]}, child=True, extra="PRIVATE_PREVIOUS_ONLY",
+                                 answer=json.dumps(dict(t.EXPECTED, timeout=5)))
+        await operator(lab, ch, [report(previous, 0, "needs_correction")], [True])
+        await lab.switch(ch)
+        row = await lab.ask(ch, "review", [independent()], child=True, child_reads=d.STEPS[:1],
+                            additional={1: d.STEPS[1:]}, child_reply=json.dumps(opinion()),
+                            extra="OPERATOR_ONLY", answer=lambda: p.verified_excerpt_answer(lab))
+        hint = p.lead(row)
+        check(hint["reported_results"]["strategy"] == "recheck_guide", "parent did not receive correction")
+        assert_blind(lab.packets)
+        forbidden = ["PRIVATE_PREVIOUS_ONLY", "reported_results", "guide_learning", "prior_check",
+                     "recheck_guide", "needs_correction", hint["lookup"]["query"], previous["turn"], previous["task"]]
+        children = [q for q in lab.packets if t.session.child_packet(q)]
+        for packet in children:
+            check(not any(marker in json.dumps(packet) for marker in forbidden), "private history reached child")
+        check(json.loads(row["answer"]) == t.EXPECTED and not row["approvals"] and not row["writes"],
+              "parent did not use the returned excerpts")
+        check(row["child_meter"] and all(m["requests"] == len(children) for m in row["child_meter"]),
+              "independent reader's requests were not accounted for")
+    return dict(count=len(lab.rows), child_requests=len(children), hidden_history=True, answer_fields=len(t.EXPECTED))
+
+
 async def controls(exe, helper, folder):
     lab = Cycle(exe, folder, helper)
     with t.session.transport(folder, LIMITS) as ch:
@@ -447,7 +476,7 @@ async def main(args):
     cases = {}
     summary = dict(binary=digest(args.binary), helper=digest(args.helper), cases=cases)
     for name, run in (("adaptation", adaptation), ("controls", controls), ("positive", positive),
-                      ("windows", window_controls)):
+                      ("windows", window_controls), ("isolation", isolation)):
         cases[name] = await run(args.binary, args.helper, args.output / name)
     for mode in ("pass", "fail", "skip"):
         cases[mode] = await verified(args.binary, args.helper, args.output / mode, mode)
