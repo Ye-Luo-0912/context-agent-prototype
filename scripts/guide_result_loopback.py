@@ -36,7 +36,7 @@ def report(row, revision, result):
 
 def latest(folder, action):
     snapshots = [json.loads(f.read_bytes().split(b"\n", 1)[1])
-                 for f in (folder / "state").glob("*/cycle/checkpoints/checkpoint-*.json")]
+                 for f in t.checkpoint_state(folder).glob("*/cycle/checkpoints/checkpoint-*.json")]
     tasks = max(snapshots, key=lambda x: x["snapshot_sequence"])["tasks"]["tasks"]
     (task,) = [t for t in tasks if t["id"] == action["task_id"]]
     (sample,) = [r for r in task["resume"]["task_notes"]["guide_outcomes"] if r["turn"] == action["turn_id"]]

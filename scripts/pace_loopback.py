@@ -183,7 +183,7 @@ async def before_after(binary, root):
 
 def checkpoint_rows(root, owner):
     groups = []
-    for path in (root / "state").rglob("checkpoint-*.json"):
+    for path in t.checkpoint_state(root).rglob("checkpoint-*.json"):
         body = path.read_bytes()
         if b'"guide_outcomes"' not in body:
             continue

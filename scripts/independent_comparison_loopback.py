@@ -39,7 +39,7 @@ def assert_blind(packets):
 
 def retained(folder, owner):
     found = []
-    for f in (folder / "state").rglob("checkpoint-*.json"):
+    for f in t.checkpoint_state(folder).rglob("checkpoint-*.json"):
         raw = f.read_bytes()
         if b'"research_handoff"' not in raw:
             continue

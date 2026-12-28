@@ -13,7 +13,7 @@ from verification_cycle_loopback import focus
 
 
 def outcomes(root, owner):
-    for path in sorted((root / "state").rglob("checkpoint-*.json"), reverse=True):
+    for path in sorted(t.checkpoint_state(root).rglob("checkpoint-*.json"), reverse=True):
         raw = path.read_bytes()
         if b'"guide_outcomes"' not in raw:
             continue

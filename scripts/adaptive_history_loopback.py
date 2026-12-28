@@ -19,7 +19,7 @@ def checkpoints(root, owner):
     # Multiple checkpoint generations may remain on disk. Bound the field
     # in each generation, without confusing eviction with storage deletion.
     lengths, sizes = [], []
-    for p in (root / "state").rglob("checkpoint-*.json"):
+    for p in t.checkpoint_state(root).rglob("checkpoint-*.json"):
         data = p.read_bytes()
         if b'"guide_history"' not in data:
             continue

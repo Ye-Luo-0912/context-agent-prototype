@@ -5,6 +5,7 @@ import asyncio
 import copy
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -81,6 +82,20 @@ CLAIMS = {
     ],
     "open": [],
 }
+
+
+def checkpoint_state(root):
+    """Enumerate and open the same files even beyond Windows MAX_PATH."""
+    state = root / "state"
+    if os.name != "nt":
+        return state
+    # Resolve relative segments before switching to the verbatim namespace.
+    full = str(state.resolve())
+    if full.startswith("\\\\?\\"):
+        return Path(full)
+    if full.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + full[2:])
+    return Path("\\\\?\\" + full)
 
 
 def seed(project):
