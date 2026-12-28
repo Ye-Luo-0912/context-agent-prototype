@@ -114,12 +114,12 @@ pub(super) async fn wait_checkpoint_progress(
 }
 
 impl RuntimeActor {
-    /// Settle an idle operator source edit through the ordinary checkpoint
+    /// Settle an idle operator edit through the ordinary checkpoint
     /// owner. No-store runtimes retain their existing in-memory semantics;
     /// they neither accrue this debt nor claim a durable acknowledgement.
-    pub(super) async fn finish_user_direction_edit_checkpoint(
+    pub(super) async fn finish_operator_edit_checkpoint(
         &mut self,
-        edit: super::maintenance::PendingUserDirectionEdit,
+        edit: super::maintenance::PendingOperatorEdit,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
         if self.checkpoint_store().is_none() {
@@ -129,13 +129,13 @@ impl RuntimeActor {
         if let Some(pending) = self.state.gc_work.as_mut() {
             // The boundary lane has one owner. Keep its operation and place
             // this management reply on its existing completion continuation.
-            debug_assert!(pending.user_direction_edit.is_none());
-            pending.user_direction_edit = Some(edit);
+            debug_assert!(pending.operator_edit.is_none());
+            pending.operator_edit = Some(edit);
             return;
         }
         if self.state.checkpoint_prepare.is_some() {
             self.relay_checkpoint_prepare(
-                super::maintenance::GcContinuation::UserDirectionEditCheckpoint(edit),
+                super::maintenance::GcContinuation::OperatorEditCheckpoint(edit),
                 op_tx,
             )
             .await;
@@ -147,7 +147,7 @@ impl RuntimeActor {
         }
         if self.state.checkpoint_write_failed {
             let _ = edit.reply.send(Err(AgentError::RecoveryRequired(
-                "user direction checkpoint failed; continuation remains fenced until a retry succeeds"
+                "operator edit checkpoint failed; continuation remains fenced until a retry succeeds"
                     .into(),
             )));
             return;
@@ -156,7 +156,7 @@ impl RuntimeActor {
             self.safe_point_resume_commit().await;
             if self.state.checkpoint_prepare.is_some() {
                 self.relay_checkpoint_prepare(
-                    super::maintenance::GcContinuation::UserDirectionEditCheckpoint(edit),
+                    super::maintenance::GcContinuation::OperatorEditCheckpoint(edit),
                     op_tx,
                 )
                 .await;

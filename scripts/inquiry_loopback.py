@@ -236,6 +236,7 @@ async def run(
     additional=None,
     no_grep=False,
     local_decision_limit=None,
+    registered_unit_check=False,
 ):
     folder.mkdir(parents=True)
     snapshot = project_snapshot(project)
@@ -314,6 +315,8 @@ async def run(
         return None
 
     def allow(tool, args):
+        if tool == "verify.run":
+            return registered_unit_check and args == {"recipe_id": "python.unittest"}
         if tool == "context.manage":
             return views and args.get("op") == "view"
         if tool == "search.grep":
@@ -355,6 +358,11 @@ async def run(
         )
         configure(profile, "choice" if child else "solo")
         cfg = read(profile)
+        if registered_unit_check:
+            check(delegate is None and not child and not interrupted, "unit check requires a local read-only fixture")
+            cfg["discover_project_recipes"] = True
+            cfg["disabled_tools"] = [t for t in cfg["disabled_tools"] if t != "verify.run"]
+            cfg["always_loaded_tools"].append("verify.run")
         if local_decision_limit is not None:
             check(delegate is None, "only a local fixture can set its initial decision limit")
             cfg["max_decisions"] = local_decision_limit

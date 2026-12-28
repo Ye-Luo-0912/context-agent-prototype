@@ -66,6 +66,99 @@ pub(in crate::actor::project_memory) struct Step {
 }
 
 impl Cursor {
+    pub(in crate::actor::project_memory) fn original_pages(
+        &self,
+        pages: &[FileBodyWindow],
+    ) -> bool {
+        !self.visit.dismissed
+            && self.targets.len() == usize::from(self.visit.missing)
+            && self.targets.len() == pages.len()
+            && self.targets.iter().all(|r| {
+                pages.iter().any(|w| {
+                    w.complete
+                        && !w.covers_file
+                        && w.path == r.path
+                        && w.revision.is_some()
+                        && w.start_line == Some(r.start_line)
+                        && w.end_line == Some(r.end_line)
+                })
+            })
+    }
+
+    /// The additional window must immediately follow an acknowledged
+    /// original set. A simultaneous batch, whole page or disjoint sample
+    /// cannot establish that the reader came back for a missing line.
+    pub(in crate::actor::project_memory) fn followup(
+        &self,
+        pages: &[FileBodyWindow],
+        tail: &[TurnFrameStep],
+    ) -> Option<ReadExtension> {
+        let [
+            TurnFrameStep::AssistantToolCalls { calls, .. },
+            TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                disposition: ToolResultDisposition::PersistObservation,
+                ..
+            },
+            rest @ ..,
+        ] = tail
+        else {
+            return None;
+        };
+        let [call] = calls.as_slice() else {
+            return None;
+        };
+        if call.name != "fs.read"
+            || call.id != output.call_id
+            || self.visit.dismissed
+            || self.visit.missing != self.visit.reached
+            || self.targets.len() != usize::from(self.visit.missing)
+            || pages.len() != self.targets.len() + 1
+            || !rest.iter().all(
+                |s| matches!(s,TurnFrameStep::AssistantToolCalls{calls,..} if calls.is_empty()),
+            )
+            || !call
+                .arguments
+                .as_object()?
+                .keys()
+                .all(|k| matches!(k.as_str(), "path" | "start_line" | "end_line"))
+        {
+            return None;
+        }
+        let w = admitted_file_window(output, facts)?;
+        let (lo, hi) = (w.start_line?, w.end_line?);
+        if w.covers_file
+            || !pages.contains(&w)
+            || call.arguments["path"] != w.path
+            || call.arguments["start_line"] != lo
+            || call.arguments["end_line"] != hi
+        {
+            return None;
+        }
+        let i = self.targets.iter().position(|r| r.path == w.path)?;
+        let r = &self.targets[i];
+        if hi.saturating_add(1) < r.start_line
+            || r.end_line.saturating_add(1) < lo
+            || !pages.iter().any(|p| {
+                p.path == r.path
+                    && p.revision == w.revision
+                    && p.start_line == Some(r.start_line)
+                    && p.end_line == Some(r.end_line)
+            })
+        {
+            return None;
+        }
+        let wider = ReadExtension {
+            index: i as u8,
+            before: r.start_line.saturating_sub(lo).try_into().ok()?,
+            after: hi.saturating_sub(r.end_line).try_into().ok()?,
+            prompted: self.suggested.is_some(),
+        };
+        wider.range(&self.targets)?;
+        Some(wider)
+    }
+
     /// A page deliberately wider than a single pointer, with all other
     /// pointers read exactly. Whole-file reads are too ambiguous to learn
     /// from. These counters only reach storage through committed outcomes.
@@ -330,7 +423,7 @@ impl RuntimeActor {
         tool: &ToolSpec,
         remaining: usize,
     ) -> Option<(ModelMessage, ReadExtension)> {
-        let (extension, support, samples) = History::extension(
+        let (extension, support, samples, followups) = History::extension(
             owner,
             guide.key,
             self.state
@@ -341,6 +434,16 @@ impl RuntimeActor {
                 .filter(|t| t.id != owner)
                 .map(|t| (t.id, t.resume.task_notes.shared_outcomes(guide.key))),
         )?;
+        let mine = self
+            .state
+            .turn
+            .as_ref()?
+            .execution
+            .task_notes
+            .outcomes_for(guide.key);
+        if mine.disputed(guide.key, extension) {
+            return None;
+        }
         let range = extension.range(&guide.ranges)?;
         let props = &tool.input_schema["properties"];
         if tool.risk != agent_contracts::ToolRisk::ReadOnly
@@ -355,6 +458,12 @@ impl RuntimeActor {
             "read":range, "matching_tasks":support, "eligible_tasks":samples,
             "optional":"Other tasks read these extra lines. Use this range or the original. Earlier choices do not verify the current answer."
         });
+        if followups > 0 {
+            body["separate_followups"] = json!(followups);
+            body["optional"] = json!(
+                "Other tasks returned for adjacent lines after reading the original ranges. Consider this combined read if relevant. Verify the current source."
+            );
+        }
         if let Some(previous) = History::choices(
             owner,
             guide.key,
@@ -372,15 +481,7 @@ impl RuntimeActor {
                 body.as_object_mut()?.remove("previous_choices");
             }
         }
-        if self
-            .state
-            .turn
-            .as_ref()?
-            .execution
-            .task_notes
-            .outcomes_for(guide.key)
-            .kept_original_twice(owner, guide.key, extension)
-        {
+        if mine.kept_original_twice(owner, guide.key, extension) {
             let mut local = body.clone();
             local["recent_original_choices"] = json!(2);
             local["optional"] = json!(
@@ -464,15 +565,18 @@ impl RuntimeActor {
                 .task_notes
                 .guide_preferences
                 .get(owner, guide.key);
-            let dismissed = if first && missing.files() > 0 && current.is_none() {
+            let review_reason = if turn.guide_correction_seen(owner, guide.key) {
+                Some(super::management::Reason::Correction)
+            } else if first && missing.files() > 0 && current.is_none() {
                 let local = turn.execution.task_notes.visits_for(guide.key).summary(
                     owner,
                     guide.key,
                     std::iter::empty(),
                 );
-                local.dismissed >= 2 && local.all_gaps_read == 0
+                (local.dismissed >= 2 && local.all_gaps_read == 0)
+                    .then_some(super::management::Reason::Dismissal)
             } else {
-                false
+                None
             };
             let token = super::management::present(
                 &guide,
@@ -486,7 +590,7 @@ impl RuntimeActor {
                 } else {
                     0
                 },
-                dismissed,
+                review_reason,
                 &mut advice.review,
             );
             if token.is_some() {

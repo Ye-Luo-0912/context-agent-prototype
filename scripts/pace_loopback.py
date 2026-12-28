@@ -196,7 +196,8 @@ def checkpoint_rows(root, owner):
             for r in rows:
                 check(
                     r["owner"] == owner
-                    and set(r) - {"closing", "extension", "suggestion"}
+                    and set(r) - {"closing", "extension", "suggestion", "inputs", "strategy", "feedback", "followup",
+                                  "check"}
                     == {
                         "owner",
                         "turn",
@@ -212,8 +213,9 @@ def checkpoint_rows(root, owner):
                     },
                     "checkpoint stored extra detail",
                 )
-                if "extension" in r:
-                    ext = r["extension"]
+                if "extension" in r or "followup" in r:
+                    check(not ("extension" in r and "followup" in r), "ambiguous expansion")
+                    ext = r.get("extension") or r["followup"]
                     check(r["route"] == "guide" and set(ext) == {"index", "before", "after", "prompted"}
                           and type(ext["prompted"]) is bool
                           and all(type(ext[k]) is int and ext[k] >= 0 for k in ("index", "before", "after"))

@@ -117,6 +117,34 @@ pub enum GuideVerdict {
     Reset,
 }
 
+/// A local operator's report about one delivered reply. A result says
+/// nothing about the correctness of a guide or a verification obligation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReplyResult {
+    Worked,
+    NeedsCorrection,
+    Withdrawn,
+}
+
+/// A bounded operator view. No earlier question, response, or file names
+/// are needed to locate a committed turn and review its result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideResultView {
+    pub turn_id: TurnId,
+    pub memory_id: crate::ContentDigest,
+    pub guide_revision: u64,
+    pub used_guide: bool,
+    pub read_followup: bool,
+    /// Observed recipe exit only. This is independent of the operator's report.
+    pub check_passed: Option<bool>,
+    /// Existing reports may be withdrawn while paused.
+    pub learning_paused: bool,
+    pub feedback_revision: u64,
+    pub result: Option<ReplyResult>,
+}
+
 /// Controls the contribution of this task to navigation statistics.
 /// Forget drops active samples, never a note, publication or audit record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

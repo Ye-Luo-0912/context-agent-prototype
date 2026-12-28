@@ -438,6 +438,15 @@ struct Request {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Command {
+    GuideResults {
+        task_id: TaskId,
+    },
+    ReportGuideResult {
+        task_id: TaskId,
+        turn_id: TurnId,
+        expected_revision: u64,
+        result: agent_contracts::ReplyResult,
+    },
     Inputs {
         task_id: TaskId,
     },
@@ -719,6 +728,25 @@ async fn dispatch(
                 Ok(json!({"status":"commit_in_progress","task_id":task_id,"turn_id":turn_id}))
             }
         },
+        Command::GuideResults { task_id } => {
+            let replies = runtime.handle().guide_results(task_id).await?;
+            Ok(json!({"task_id":task_id,"replies":replies}))
+        }
+        Command::ReportGuideResult {
+            task_id,
+            turn_id,
+            expected_revision,
+            result,
+        } => {
+            let revision = runtime
+                .handle()
+                .report_guide_result(task_id, turn_id, expected_revision, result)
+                .await?;
+            Ok(
+                json!({"task_id":task_id,"turn_id":turn_id,"feedback_revision":revision,"result":result,
+                "persistence":"checkpoint","publication_changed":false,"task_completed":false}),
+            )
+        }
         Command::Status {} => Ok(status_value(&runtime.handle().status_snapshot().await?)),
         Command::Approvals {} => {
             let (broker, _) =

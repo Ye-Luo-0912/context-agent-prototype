@@ -243,6 +243,13 @@ pub enum RuntimeEvent {
         revision: u64,
         attention: crate::TaskNoteAttention,
     },
+    /// Operator feedback is audit data, never an approval or a task close.
+    GuideReplyReported {
+        task_id: TaskId,
+        turn_id: TurnId,
+        feedback_revision: u64,
+        result: crate::ReplyResult,
+    },
     GuideAssessed {
         task_id: TaskId,
         memory_id: crate::ContentDigest,

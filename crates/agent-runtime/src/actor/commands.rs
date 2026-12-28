@@ -79,6 +79,7 @@ impl RuntimeActor {
                 | RuntimeCommand::UserMessage { .. }
                 | RuntimeCommand::ReplaceUserDirections { .. }
                 | RuntimeCommand::ForgetUserDirections { .. }
+                | RuntimeCommand::ReportGuideResult { .. }
                 | RuntimeCommand::SetFocus { .. }
                 | RuntimeCommand::StartWork { .. }
                 | RuntimeCommand::SteerActiveTask { .. }
@@ -97,6 +98,32 @@ impl RuntimeActor {
             self.state.recovery_required = true;
         }
         match command {
+            RuntimeCommand::GuideResults { task_id, reply } => {
+                let _ = reply.send(self.guide_results(task_id));
+            }
+            RuntimeCommand::ReportGuideResult {
+                task_id,
+                turn_id,
+                expected_revision,
+                result,
+                reply,
+            } => {
+                match self
+                    .report_guide_result(task_id, turn_id, expected_revision, result)
+                    .await
+                {
+                    Ok(revision) => {
+                        self.finish_operator_edit_checkpoint(
+                            maintenance::PendingOperatorEdit { revision, reply },
+                            op_tx,
+                        )
+                        .await
+                    }
+                    Err(error) => {
+                        let _ = reply.send(Err(error));
+                    }
+                }
+            }
             RuntimeCommand::TaskUserDirections { reply } => {
                 let _ = reply.send(Ok(self.user_direction_view()));
             }
@@ -124,8 +151,8 @@ impl RuntimeActor {
                     .await;
                 match result {
                     Ok(revision) => {
-                        self.finish_user_direction_edit_checkpoint(
-                            maintenance::PendingUserDirectionEdit { revision, reply },
+                        self.finish_operator_edit_checkpoint(
+                            maintenance::PendingOperatorEdit { revision, reply },
                             op_tx,
                         )
                         .await;

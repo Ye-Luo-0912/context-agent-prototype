@@ -45,6 +45,7 @@ impl RuntimeActor {
         }
         let mut rows = Vec::new();
         let mut offered = Vec::new();
+        let mut results = Vec::new();
         for sample in samples {
             let candidate = management::fresh_token();
             let key = sample.key;
@@ -52,6 +53,16 @@ impl RuntimeActor {
                 .state
                 .map(|s| json!(s))
                 .unwrap_or_else(|| json!("active"));
+            if sample.results != [0; 4] {
+                let [worked, correction, passed, failed] = sample.results;
+                results.push([
+                    rows.len(),
+                    worked as usize,
+                    correction as usize,
+                    passed as usize,
+                    failed as usize,
+                ]);
+            }
             rows.push(json!([
                 &key.memory_id.to_string()[..16],
                 key.revision,
@@ -65,12 +76,24 @@ impl RuntimeActor {
         }
         // Include every hold even after its samples age out. Tokens bind
         // full identities, never the abbreviated ID displayed for orientation.
-        let body = json!({
+        let mut listing = json!({
             "columns":["memory_prefix","revision","learning","visits","via_guide","direct","candidate"],
             "rows":rows, "tool":self.services.model_transport().model_tool_name("task.notes"),
             "op":"manage_learning",
             "optional":"Use one action and candidate alone now. Local limits these statistics to this task. Pause hides them and stops recording. Forget drops them and stays paused. Resume lets this session use retained and future samples. Notes, publications and audit history stay intact."
-        }).to_string();
+        });
+        // Do not lose a management action to make room for statistics.
+        if !results.is_empty() {
+            listing["local_results"] = json!({
+                "columns":["row_index","reported_worked","reported_needs_correction","prior_check_passed","prior_check_failed"],
+                "rows":results,
+                "optional":"Review these past replies before sharing their influence. A check exit does not grade a reply."
+            });
+            if listing.to_string().len() > 3072 {
+                listing.as_object_mut()?.remove("local_results");
+            }
+        }
+        let body = listing.to_string();
         if body.len() > 3072 {
             return None;
         }

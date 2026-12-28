@@ -77,13 +77,18 @@ pub(super) fn fresh_token() -> String {
     ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes()).to_string()[..32].into()
 }
 
+pub(super) enum Reason {
+    Dismissal,
+    Correction,
+}
+
 pub(super) fn present(
     guide: &ActiveGuide,
     notes_tool: String,
     current: Option<GuideVerdict>,
     visible: bool,
     different: usize,
-    dismissed: bool,
+    reason: Option<Reason>,
     message: &mut Option<ModelMessage>,
 ) -> Option<String> {
     let token = fresh_token();
@@ -109,7 +114,12 @@ pub(super) fn present(
             "An earlier guide pointed to different lines of the same file version. Compare the originals before selecting a shared range. Different locations can support the same conclusion."
         );
     }
-    if dismissed {
+    if let Some(Reason::Correction) = reason {
+        body["assessment"]["review_reason"] = json!("reported_correction");
+        body["assessment"]["optional"] = json!(
+            "An earlier reply using this guide needed correction. Compare current sources. Skip or call alone to defer or retire locally. Useful needs visible lines."
+        );
+    } else if let Some(Reason::Dismissal) = reason {
         body["assessment"]["review_reason"] = json!("repeated_dismissal");
         body["assessment"]["optional"] = json!(
             "You dismissed this guide repeatedly without filling the gaps. Check relevance. Skip, defer, or retire this version locally. Call alone."
@@ -419,6 +429,31 @@ pub(in crate::actor::project_memory) async fn guide_in_search(
 
 pub(in crate::actor) async fn confirm(services: &RuntimeServices, keys: &[Key]) -> AgentResult<()> {
     let until = Instant::now() + crate::actor::revalidation::REVALIDATION_TIMEOUT;
+    confirm_sources(services, keys, until).await.map(|_| ())
+}
+
+/// Optional guidance must not wait on a slow project index or oracle.
+pub(in crate::actor::project_memory) async fn confirmed_inputs(
+    services: &RuntimeServices,
+    key: Key,
+) -> Option<ContentDigest> {
+    let until = Instant::now() + std::time::Duration::from_millis(100);
+    let files = tokio::time::timeout_at(until, confirm_sources(services, &[key], until))
+        .await
+        .ok()?
+        .ok()?;
+    crate::execution::task_notes::guide_outcomes::results::inputs(
+        files
+            .iter()
+            .map(|(p, v)| (p.as_str(), v.as_deref().unwrap_or_default())),
+    )
+}
+
+async fn confirm_sources(
+    services: &RuntimeServices,
+    keys: &[Key],
+    until: Instant,
+) -> AgentResult<std::collections::BTreeMap<String, Option<String>>> {
     let mut expected = std::collections::BTreeMap::new();
     for key in keys {
         let current = head(services, key.memory_id, key.revision, until).await?;
@@ -446,7 +481,7 @@ pub(in crate::actor) async fn confirm(services: &RuntimeServices, keys: &[Key]) 
     {
         return Err(unavailable());
     }
-    Ok(())
+    Ok(expected)
 }
 
 /// Consider only the same source set. Both guides must add a location.

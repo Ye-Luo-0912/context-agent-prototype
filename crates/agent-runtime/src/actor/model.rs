@@ -1100,6 +1100,37 @@ impl FinalPackInputs {
         })
     }
 
+    /// The estimate for an enriched lead includes the final tool names and
+    /// the transport's byte overhead. If it misses either budget, try the
+    /// original navigation options with no claim of seeing a strategy.
+    fn append_discovery(
+        &mut self,
+        message: ModelMessage,
+        advice: Option<project_memory::RouteAdvice>,
+        limit: usize,
+        wire: &mut Option<RunInputRoom>,
+        measure: impl Fn(&ModelInput) -> Option<usize>,
+    ) -> (
+        bool,
+        Option<crate::execution::task_notes::guide_outcomes::results::Strategy>,
+    ) {
+        let lead = message.name.as_deref() == Some("project_memory_lead");
+        let priced = self.price_state_note(message, limit, wire.as_ref(), &measure);
+        if self.append_priced_state_note(priced, limit, wire.as_mut()) {
+            return (lead, advice.filter(|_| lead).map(|a| a.strategy));
+        }
+        let Some(info) = advice.filter(|a| lead && a.original.len() <= 768) else {
+            return (false, None);
+        };
+        let mut basic = ModelMessage::user(info.original);
+        basic.name = Some("project_memory_lead".into());
+        let priced = self.price_state_note(basic, limit, wire.as_ref(), measure);
+        (
+            self.append_priced_state_note(priced, limit, wire.as_mut()),
+            None,
+        )
+    }
+
     /// Give the selected questions priority over related results. A failed
     /// quote restores both the original exchange and the exact token charge.
     fn replace_draft_for_review(
@@ -3770,24 +3801,28 @@ impl RuntimeActor {
             }
         }
         let mut lead_shown = false;
-        if let Some(notice) = self
+        let mut strategy = None;
+        if let Some((notice, proposed)) = self
             .startup_hint(
                 &final_inputs.actual.input,
                 &final_inputs.actual.body_cache_stats.file_body_windows,
             )
+            .map(|m| (m, None))
             .or_else(|| {
                 self.project_memory_observation_notice(model_round, &final_inputs.actual.input)
             })
-            .or_else(|| self.symbol_search_hint(&final_inputs.actual.input))
+            .or_else(|| {
+                self.symbol_search_hint(&final_inputs.actual.input)
+                    .map(|m| (m, None))
+            })
         {
-            let lead = notice.name.as_deref() == Some("project_memory_lead");
-            let notice =
-                final_inputs.price_state_note(notice, extra_note_limit, wire.as_ref(), |input| {
-                    self.closeout_body_bytes(input)
-                });
-            lead_shown =
-                final_inputs.append_priced_state_note(notice, extra_note_limit, wire.as_mut())
-                    && lead;
+            (lead_shown, strategy) = final_inputs.append_discovery(
+                notice,
+                proposed,
+                extra_note_limit,
+                &mut wire,
+                |input| self.closeout_body_bytes(input),
+            );
         }
         if let Some(notice) = self.project_memory_continuation_notice(surface_plan.specs()) {
             let notice =
@@ -5055,7 +5090,14 @@ impl RuntimeActor {
         if self.services.deliberate_guides()
             && let Some(owner) = self.state.task_id
         {
-            turn.stage_route(owner, operation_id, &input, lead_shown);
+            turn.stage_route(
+                owner,
+                operation_id,
+                &input,
+                lead_shown,
+                strategy,
+                self.services.verification_recipe_probes(),
+            );
             turn.research.stage_excerpts(
                 operation_id,
                 turn.execution.directive_revision,
@@ -7484,6 +7526,66 @@ mod failure_class_tests {
             wire.unwrap().body_bytes,
             measure(&views.actual.input).unwrap()
         );
+    }
+
+    #[test]
+    fn guide_discovery_prices_the_actual_choice_and_can_fall_back_without_a_strategy() {
+        use crate::execution::task_notes::guide_outcomes::results::Strategy;
+        let input = ModelInput {
+            turn_frame: TurnFrame::new("keep this directive"),
+            ..Default::default()
+        };
+        let measure = |input: &ModelInput| {
+            serde_json::to_vec(&input.into_messages())
+                .ok()
+                .map(|v| v.len())
+        };
+        let mut basic = ModelMessage::user(r#"{"lookup":{"op":"search"}}"#);
+        basic.name = Some("project_memory_lead".into());
+        let mut rich = basic.clone();
+        rich.content = "advisory ".repeat(50);
+        let with = |m: &ModelMessage| {
+            let mut next = input.clone();
+            next.current_state_frame.push(m.clone());
+            measure(&next).unwrap()
+        };
+        let a = measure(&input).unwrap();
+        let b = with(&basic);
+        let c = with(&rich);
+        for (room, note, strategy) in [
+            (b - 1, None, None),
+            (b, Some(&basic), None),
+            (c - 1, Some(&basic), None),
+            (c, Some(&rich), Some(Strategy::RecheckGuide)),
+        ] {
+            let mut inputs = FinalPackInputs {
+                actual: FinalPackView::new(input.clone(), Default::default()),
+                counterfactual: Some(FinalPackView::new(input.clone(), Default::default())),
+            };
+            let mut wire = Some(RunInputRoom {
+                remaining: room + 9,
+                overhead: 9,
+                body_bytes: a,
+            });
+            let proposed = project_memory::RouteAdvice {
+                strategy: Strategy::RecheckGuide,
+                original: basic.content.clone(),
+            };
+            let outcome =
+                inputs.append_discovery(rich.clone(), Some(proposed), 10000, &mut wire, measure);
+            assert_eq!(outcome, (note.is_some(), strategy));
+            for view in inputs.views_mut() {
+                assert_eq!(
+                    view.input.current_state_frame,
+                    note.cloned().into_iter().collect::<Vec<_>>()
+                );
+                assert_eq!(view.total, view.cost());
+            }
+            assert_eq!(
+                wire.unwrap().body_bytes,
+                measure(&inputs.actual.input).unwrap()
+            );
+        }
     }
 
     #[test]

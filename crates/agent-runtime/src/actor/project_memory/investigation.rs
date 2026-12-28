@@ -346,7 +346,8 @@ impl RuntimeActor {
         &self,
         round: usize,
         input: &ModelInput,
-    ) -> Option<ModelMessage> {
+    ) -> Option<(ModelMessage, Option<RouteAdvice>)> {
+        let mut applied = None;
         let specs = &input.tool_schemas;
         let turn = self.state.turn.as_ref()?;
         let recall = &turn.project_recall;
@@ -466,6 +467,14 @@ impl RuntimeActor {
                 }
                 if self.services.deliberate_guides()
                     && basis == "directive"
+                    && turn.turn_frame.steps.len() == recall.lesson_start
+                    && let Some(offer) = recall.result_offer.as_ref()
+                {
+                    // When the quality warning does not fit, keep the original
+                    // actions. Do not replace it with a cheaper-route claim.
+                    applied = offer.present(owner, key, input, &mut detail);
+                } else if self.services.deliberate_guides()
+                    && basis == "directive"
                     && let Some(prior) = self.route_comparison(turn, owner, key)
                 {
                     // A long symbol or a narrow note budget must not turn
@@ -521,7 +530,7 @@ impl RuntimeActor {
                     detail["past_use"] = serde_json::json!({
                         "lookups":stats.lookups, "already_visible":stats.already_visible,
                         "all_gaps_read":stats.all_gaps_read, "broader_visits":stats.broader_visits,
-                        "dismissed":stats.dismissed, "sources_checked_now":false
+                        "dismissed":stats.dismissed, "sources_checked_now":applied.is_some()
                     });
                     if detail.to_string().len() > 768 {
                         detail.as_object_mut()?.remove("past_use");
@@ -535,7 +544,7 @@ impl RuntimeActor {
         }
         let mut m = ModelMessage::user(content);
         m.name = Some("project_memory_lead".into());
-        Some(m)
+        Some((m, applied))
     }
 }
 

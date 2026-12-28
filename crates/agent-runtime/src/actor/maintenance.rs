@@ -1074,7 +1074,7 @@ pub(super) struct PendingGc {
     pub(super) continuation: GcContinuation,
     /// An idle management edit waits behind this existing boundary owner.
     /// Its reply stays parked until its own checkpoint actually lands.
-    pub(super) user_direction_edit: Option<PendingUserDirectionEdit>,
+    pub(super) operator_edit: Option<PendingOperatorEdit>,
     task: JoinHandle<()>,
     rollback_basis: GcRollbackBasis,
     cleanup_only: bool,
@@ -1092,7 +1092,7 @@ struct QueuedTurnGc {
     work: GcEngineWork,
 }
 
-pub(super) struct PendingUserDirectionEdit {
+pub(super) struct PendingOperatorEdit {
     pub(super) revision: u64,
     pub(super) reply: Reply<AgentResult<u64>>,
 }
@@ -1126,7 +1126,7 @@ impl PendingGc {
         Self {
             operation_id,
             continuation,
-            user_direction_edit: None,
+            operator_edit: None,
             task,
             rollback_basis: None,
             cleanup_only: false,
@@ -1147,7 +1147,7 @@ pub(super) enum GcContinuation {
     },
     /// An explicit source retirement is applied; settle its durable
     /// checkpoint before acknowledging the edit or admitting continuation.
-    UserDirectionEditCheckpoint(PendingUserDirectionEdit),
+    OperatorEditCheckpoint(PendingOperatorEdit),
     /// New directive applied, but its checkpoint must be durable before
     /// admission acknowledgement and the first provider/model call.
     DirectiveAdmission { reply: Option<TurnStartReply> },
@@ -1190,7 +1190,7 @@ impl PendingGc {
                 self.checkpoint_resume,
                 Some(CheckpointResume::TerminalFreeze(_))
             )
-            && self.user_direction_edit.is_none()
+            && self.operator_edit.is_none()
             && matches!(
                 self.continuation,
                 GcContinuation::CompletionBoundary | GcContinuation::ExplicitCollect
@@ -1201,7 +1201,7 @@ impl PendingGc {
         // A failed projection may restore this snapshot. No independent
         // context mutation may interleave before its owner settles.
         (self.rollback_basis.is_some() && !self.projection_committed)
-            || self.user_direction_edit.is_some()
+            || self.operator_edit.is_some()
             || self.checkpoint_resume.is_some()
             || matches!(
                 self.continuation,
@@ -1210,7 +1210,7 @@ impl PendingGc {
                     | GcContinuation::SafepointCommit { .. }
                     | GcContinuation::SafepointFailure { .. }
                     | GcContinuation::DirectiveAdmission { .. }
-                    | GcContinuation::UserDirectionEditCheckpoint(_)
+                    | GcContinuation::OperatorEditCheckpoint(_)
             )
     }
 
@@ -1293,7 +1293,7 @@ impl RuntimeActor {
             self.state.gc_work = Some(PendingGc {
                 operation_id,
                 continuation,
-                user_direction_edit: None,
+                operator_edit: None,
                 task: tokio::spawn(async {}),
                 rollback_basis: basis,
                 cleanup_only: false,
@@ -1436,7 +1436,7 @@ impl RuntimeActor {
         self.state.gc_work = Some(PendingGc {
             operation_id,
             continuation,
-            user_direction_edit: None,
+            operator_edit: None,
             task,
             rollback_basis: basis,
             cleanup_only: false,
@@ -1671,7 +1671,7 @@ impl RuntimeActor {
         let PendingGc {
             operation_id: _,
             continuation,
-            user_direction_edit,
+            operator_edit,
             task,
             rollback_basis: _,
             cleanup_only: _,
@@ -1720,7 +1720,7 @@ impl RuntimeActor {
                     .await;
                 }
                 (
-                    GcContinuation::UserDirectionEditCheckpoint(edit),
+                    GcContinuation::OperatorEditCheckpoint(edit),
                     GcOutcome::SafepointPrepareSettled(report),
                 ) => {
                     if let Some(prepare) = self.state.checkpoint_prepare.take() {
@@ -1732,8 +1732,7 @@ impl RuntimeActor {
                         )
                         .await;
                     }
-                    self.finish_user_direction_edit_checkpoint(edit, op_tx)
-                        .await;
+                    self.finish_operator_edit_checkpoint(edit, op_tx).await;
                 }
                 (GcContinuation::TurnFinal { evidence }, GcOutcome::FullGc(report)) => {
                     if let Some(turn) = self.state.turn.as_mut() {
@@ -1853,9 +1852,8 @@ impl RuntimeActor {
         if let Some(resume) = checkpoint_resume {
             self.begin_checkpoint_maintain(resume).await;
         }
-        if let Some(edit) = user_direction_edit {
-            self.finish_user_direction_edit_checkpoint(edit, op_tx)
-                .await;
+        if let Some(edit) = operator_edit {
+            self.finish_operator_edit_checkpoint(edit, op_tx).await;
         }
         // A failed-turn tail may have arrived while this boundary owned the
         // lane. Retry it only after the owner has been removed, so it can use
@@ -2086,7 +2084,7 @@ impl RuntimeActor {
             }
             // The source edit was already applied. A shutdown deadline
             // cannot acknowledge persistence or silently drop its caller.
-            if let Some(edit) = pending.user_direction_edit.take() {
+            if let Some(edit) = pending.operator_edit.take() {
                 let _ = edit
                     .reply
                     .send(Err(AgentError::RecoveryRequired(message.clone())));
@@ -2102,7 +2100,7 @@ impl RuntimeActor {
                 &mut pending.continuation,
                 GcContinuation::CompletionBoundary,
             );
-            if let GcContinuation::UserDirectionEditCheckpoint(edit) = continuation {
+            if let GcContinuation::OperatorEditCheckpoint(edit) = continuation {
                 let _ = edit
                     .reply
                     .send(Err(AgentError::RecoveryRequired(message.clone())));

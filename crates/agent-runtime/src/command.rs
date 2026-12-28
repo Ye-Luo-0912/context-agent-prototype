@@ -33,6 +33,19 @@ pub struct WorkTaskDefaults {
 /// structural race where focus/pin/task commands interleaved with a turn.
 #[derive(Debug)]
 pub enum RuntimeCommand {
+    /// A local caller can assess a committed investigation. No model tool
+    /// or remote runtime command exposes either entry point.
+    GuideResults {
+        task_id: TaskId,
+        reply: Reply<AgentResult<Vec<agent_contracts::GuideResultView>>>,
+    },
+    ReportGuideResult {
+        task_id: TaskId,
+        turn_id: agent_contracts::TurnId,
+        expected_revision: u64,
+        result: agent_contracts::ReplyResult,
+        reply: Reply<AgentResult<u64>>,
+    },
     TaskUserDirections {
         reply: Reply<AgentResult<Option<crate::TaskUserDirections>>>,
     },
@@ -460,6 +473,34 @@ impl RuntimeHandle {
     pub async fn user_directions(&self) -> AgentResult<Option<crate::TaskUserDirections>> {
         self.call(|reply| RuntimeCommand::TaskUserDirections { reply })
             .await
+    }
+
+    /// Inspect the eligible reply identities retained for one open task.
+    pub async fn guide_results(
+        &self,
+        task_id: TaskId,
+    ) -> AgentResult<Vec<agent_contracts::GuideResultView>> {
+        self.call(|reply| RuntimeCommand::GuideResults { task_id, reply })
+            .await
+    }
+
+    /// Report an observed result for an exact past reply. This changes
+    /// only the owner task's learning sample and returns its new revision.
+    pub async fn report_guide_result(
+        &self,
+        task_id: TaskId,
+        turn_id: agent_contracts::TurnId,
+        expected_revision: u64,
+        result: agent_contracts::ReplyResult,
+    ) -> AgentResult<u64> {
+        self.call(|reply| RuntimeCommand::ReportGuideResult {
+            task_id,
+            turn_id,
+            expected_revision,
+            result,
+            reply,
+        })
+        .await
     }
     /// Explicit replacement, approved by Core before ordinary turn admission.
     pub async fn replace_user_directions(

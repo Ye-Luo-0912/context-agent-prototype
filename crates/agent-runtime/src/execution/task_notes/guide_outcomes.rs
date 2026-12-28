@@ -3,6 +3,9 @@
 //! of use and agreement between independent comparisons. No raw text.
 use super::observations::Key;
 use super::*;
+#[cfg(test)]
+mod result_tests;
+pub(crate) mod results;
 
 const RETAINED: usize = 8;
 const MAX_STEPS: u16 = 96;
@@ -89,6 +92,12 @@ pub(crate) struct Outcome {
     pub key: Key,
     pub question: ContentDigest,
     pub evidence: ContentDigest,
+    /// File identities and versions only, independent of the split into
+    /// pages. Older samples remain usable for the original cost controls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inputs: Option<ContentDigest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<results::Check>,
     pub route: Route,
     pub decisions: u16,
     pub batches: u16,
@@ -97,6 +106,14 @@ pub(crate) struct Outcome {
     pub after_assessment: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extension: Option<ReadExtension>,
+    /// A later read after the entire original selection was consumed.
+    /// It cannot also be a first-pass extension.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub followup: Option<ReadExtension>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feedback: Option<results::Feedback>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strategy: Option<results::Strategy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggestion: Option<Suggestion>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -120,6 +137,30 @@ impl Outcome {
                     && self.batches + self.tools + c.reviews <= MAX_STEPS
             })
             && self.searches < self.tools
+            && (self.strategy.is_none() || self.inputs.is_some())
+            && self
+                .feedback
+                .is_none_or(|f| self.inputs.is_some() && f.valid())
+            && self.check.is_none_or(|_| {
+                self.inputs.is_some()
+                    && self.batches >= 2
+                    && self.tools >= self.searches + 2 + u16::from(self.route == Route::Guide)
+                    && self.followup.is_none()
+                    && self.extension.is_none()
+                    && self.suggestion.is_none()
+            })
+            && self.followup.is_none_or(|extra| {
+                self.route == Route::Guide
+                    && extra.valid()
+                    && self.inputs.is_some()
+                    && self.extension.is_none()
+                    && self.batches >= 3
+                    && self.tools >= self.searches + 3
+                    && extra.prompted == self.suggestion.is_some()
+                    && self
+                        .suggestion
+                        .is_none_or(|s| s.choice == ReadChoice::Other)
+            })
             && self.suggestion.is_none_or(|s| {
                 let matched = Some(ReadExtension {
                     prompted: true,
@@ -244,20 +285,33 @@ impl History {
         owner: TaskId,
         key: Key,
         others: impl Iterator<Item = (TaskId, &'a History)>,
-    ) -> Option<(ReadExtension, usize, usize)> {
+    ) -> Option<(ReadExtension, usize, usize, usize)> {
         let mut tasks = HashSet::new();
         let mut questions = HashSet::new();
         let mut turns = HashSet::new();
         let mut counts = HashMap::new();
+        let mut disputed = HashSet::new();
         for (task, history) in others.take(OTHER_TASKS) {
             if task == owner || !tasks.insert(task) {
                 continue;
+            }
+            for old in history
+                .0
+                .iter()
+                .filter(|r| r.owner == task && r.key == key && r.needs_correction())
+            {
+                if let Some(e) = old.extension.or(old.followup) {
+                    disputed.insert(ReadExtension {
+                        prompted: false,
+                        ..e
+                    });
+                }
             }
             let Some(row) = history
                 .0
                 .iter()
                 .rev()
-                .find(|x| x.key == key && x.route == Route::Guide)
+                .find(|x| x.key == key && x.route == Route::Guide && x.check.is_none())
             else {
                 continue;
             };
@@ -275,14 +329,21 @@ impl History {
             {
                 continue;
             }
-            if let Some(x) = row.extension.filter(|x| !x.prompted) {
-                *counts.entry((x, row.evidence)).or_insert(0usize) += 1;
+            if !row.needs_correction()
+                && let Some(x) = row.extension.or(row.followup).filter(|x| !x.prompted)
+            {
+                let stats = counts.entry((x, row.evidence)).or_insert((0usize, 0usize));
+                stats.0 += 1;
+                stats.1 += usize::from(row.followup.is_some());
             }
         }
         let total = questions.len();
-        counts.into_iter().find_map(|((extension, _), n)| {
-            (n >= 2 && 2 * n > total).then_some((extension, n, total))
-        })
+        counts
+            .into_iter()
+            .find_map(|((extension, _), (n, followups))| {
+                (n >= 2 && 2 * n > total && !disputed.contains(&extension))
+                    .then_some((extension, n, total, followups))
+            })
     }
 
     /// Separate actual use of this precise proposal from the independent
@@ -303,7 +364,7 @@ impl History {
             let Some(row) =
                 h.0.iter()
                     .rev()
-                    .find(|x| x.key == key && x.route == Route::Guide)
+                    .find(|x| x.key == key && x.route == Route::Guide && x.check.is_none())
             else {
                 continue;
             };
@@ -335,7 +396,7 @@ impl History {
             .0
             .iter()
             .rev()
-            .filter(|r| r.key == key && r.route == Route::Guide);
+            .filter(|r| r.key == key && r.route == Route::Guide && r.check.is_none());
         let (Some(a), Some(b)) = (uses.next(), uses.next()) else {
             return false;
         };
@@ -377,7 +438,27 @@ impl History {
             return;
         }
         if self.0.len() == RETAINED {
-            self.0.pop_front();
+            // Routine traffic must not wash out a reported counterexample.
+            // A full set of counterexamples is released by explicit review
+            // or by the owner's existing learning controls.
+            // Prefer the oldest unrated row to an operator report or
+            // a test failure. If all remaining slots are such observations,
+            // let the oldest one go so they cannot prevent new learning.
+            let Some(slot) = self
+                .0
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| !r.needs_correction())
+                .min_by_key(|(_, r)| {
+                    r.check.is_some_and(|c| !c.passed)
+                        || r.feedback
+                            .is_some_and(|f| f.result == agent_contracts::ReplyResult::Worked)
+                })
+                .map(|(i, _)| i)
+            else {
+                return;
+            };
+            self.0.remove(slot);
         }
         self.0.push_back(row);
     }
@@ -396,12 +477,11 @@ impl History {
             if !tasks.insert(task) {
                 continue;
             }
-            for x in
-                h.0.iter()
-                    .filter(|v| v.owner == task && v.key == key && v.question == question)
-            {
-                if !turns.insert(x.turn) {
-                    continue;
+            for x in h.0.iter().filter(|v| {
+                v.owner == task && v.key == key && v.question == question && v.check.is_none()
+            }) {
+                if x.needs_correction() || !turns.insert(x.turn) {
+                    return None;
                 }
                 let (direct, guide) = groups.entry(x.evidence).or_default();
                 match x.route {
@@ -463,10 +543,11 @@ impl History {
             if task == owner || !tasks.insert(task) {
                 continue;
             }
-            for x in h.0.iter().filter(|v| v.key == key) {
+            for x in h.0.iter().filter(|v| v.key == key && v.check.is_none()) {
                 // Reject ambiguous evidence and duplicated restored samples.
                 // If this question has its own data, let only compare() speak.
-                if x.owner != task
+                if x.needs_correction()
+                    || x.owner != task
                     || x.question == question
                     || !turns.insert(x.turn)
                     || *evidence.get_or_insert(x.evidence) != x.evidence
@@ -517,11 +598,11 @@ impl History {
 mod tests {
     use super::*;
 
-    fn digest(s: &str) -> ContentDigest {
+    pub(super) fn digest(s: &str) -> ContentDigest {
         ContentDigest::sha256_bytes(s.as_bytes())
     }
 
-    fn case(owner: TaskId, route: Route, batches: u16, tools: u16) -> Outcome {
+    pub(super) fn case(owner: TaskId, route: Route, batches: u16, tools: u16) -> Outcome {
         Outcome {
             owner,
             turn: TurnId::new(),
@@ -532,12 +613,17 @@ mod tests {
             },
             question: digest("which?"),
             evidence: digest("same final pages"),
+            inputs: Some(digest("same files")),
+            check: None,
             route,
             decisions: batches + 1,
             tools,
             batches,
             searches: 0,
             after_assessment: true,
+            feedback: None,
+            strategy: None,
+            followup: None,
             extension: None,
             suggestion: None,
             closing: None,
@@ -625,11 +711,11 @@ mod tests {
         let all = || data.iter().map(|(id, history)| (*id, history));
         assert_eq!(
             History::extension(owner, a.key, all().take(3)),
-            Some((e, 2, 2))
+            Some((e, 2, 2, 0))
         );
         assert_eq!(
             History::extension(owner, a.key, all().take(4)),
-            Some((e, 2, 3))
+            Some((e, 2, 3, 0))
         );
         assert!(History::extension(owner, a.key, all()).is_none());
         assert_eq!(
@@ -673,7 +759,7 @@ mod tests {
         };
         assert!(ask(&[&a, &b]).is_none());
         b.question = digest("different");
-        assert_eq!(ask(&[&a, &b]), Some((extension, 2, 2)));
+        assert_eq!(ask(&[&a, &b]), Some((extension, 2, 2, 0)));
         for case in 0..6 {
             let mut invalid = b.clone();
             match case {
@@ -690,7 +776,7 @@ mod tests {
         small.question = digest("short");
         let mut other = case(TaskId::new(), Route::Guide, 2, 3);
         other.question = digest("short too");
-        assert_eq!(ask(&[&a, &b, &small]), Some((extension, 2, 3)));
+        assert_eq!(ask(&[&a, &b, &small]), Some((extension, 2, 3, 0)));
         assert!(ask(&[&a, &b, &small, &other]).is_none());
     }
 

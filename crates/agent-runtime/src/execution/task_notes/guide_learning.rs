@@ -48,6 +48,7 @@ pub(crate) struct Sample {
     pub visits: u8,
     pub guide: u8,
     pub direct: u8,
+    pub results: [u8; 4],
     pub state: Option<State>,
 }
 
@@ -183,6 +184,11 @@ impl TaskNotes {
                     .count() as u8,
                 guide: count(guide_outcomes::Route::Guide),
                 direct: count(guide_outcomes::Route::Direct),
+                results: if self.guide_learning.paused(key) {
+                    [0; 4]
+                } else {
+                    self.guide_outcomes.local_results(owner, key)
+                },
             });
         }
         rows
@@ -285,6 +291,11 @@ mod tests {
             extension: None,
             suggestion: None,
             closing: None,
+            feedback: None,
+            strategy: None,
+            inputs: None,
+            check: None,
+            followup: None,
         });
     }
 

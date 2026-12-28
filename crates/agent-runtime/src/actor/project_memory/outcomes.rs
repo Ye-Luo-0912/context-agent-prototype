@@ -21,6 +21,13 @@ pub(super) struct Trace {
     through: usize,
     review_steps: Vec<usize>,
     submitted: bool,
+    original_through: Option<usize>,
+    // Index of the matched tool result, before any ordinary draft review.
+    check: Option<(
+        usize,
+        crate::execution::task_notes::guide_outcomes::results::Check,
+    )>,
+    strategy: Option<crate::execution::task_notes::guide_outcomes::results::Strategy>,
 }
 
 fn question(turn: &ActiveTurn) -> ContentDigest {
@@ -70,6 +77,22 @@ impl RuntimeActor {
 }
 
 impl ActiveTurn {
+    pub(super) fn guide_correction_seen(&self, owner: TaskId, key: Key) -> bool {
+        use crate::execution::task_notes::guide_outcomes::results::Strategy;
+        self.project_recall.comparison.as_ref().is_some_and(|t| {
+            t.owner == owner
+                && t.key == key
+                && t.decisions > 0
+                && t.next.is_none()
+                && t.revision == self.execution.directive_revision
+                && t.question == question(self)
+                && matches!(
+                    t.strategy,
+                    Some(Strategy::RecheckGuide | Strategy::RecheckBoth)
+                )
+        })
+    }
+
     /// The first parent request carried a unique lead and was acknowledged.
     /// Neither a speculative assembly nor a later hint can create this fact.
     pub(super) fn initial_guide(&self, owner: TaskId) -> Option<Key> {
@@ -89,6 +112,8 @@ impl ActiveTurn {
         op: OperationId,
         input: &ModelInput,
         lead: bool,
+        strategy: Option<crate::execution::task_notes::guide_outcomes::results::Strategy>,
+        probes: Option<&[agent_contracts::VerificationProbe]>,
     ) {
         let recall = &mut self.project_recall;
         let current = self.execution.directive_revision;
@@ -135,9 +160,20 @@ impl ActiveTurn {
                 through: end,
                 review_steps: Vec::new(),
                 submitted: false,
+                original_through: None,
+                check: None,
+                strategy,
             }));
         }
-        let Some(trace) = recall.comparison.as_mut() else {
+        let check = recall
+            .comparison
+            .as_ref()
+            .filter(|t| t.next.is_none() && !t.pages.is_empty() && t.check.is_none())
+            .and_then(|t| Some((t.through, probes?)));
+        let checked = check.and_then(|(at, probes)| {
+            super::outcome_check::observed(self, input, owner, at, probes)
+        });
+        let Some(trace) = self.project_recall.comparison.as_mut() else {
             return;
         };
         if trace.owner != owner
@@ -145,13 +181,16 @@ impl ActiveTurn {
             || trace.next.is_some()
             || trace.submitted
         {
-            recall.comparison = None;
+            self.project_recall.comparison = None;
             return;
+        }
+        if let Some(check) = checked {
+            trace.check = Some((end - 1, check));
         }
         trace.next = Some(op);
         trace.through = end;
         trace.pages.clear();
-        for step in &self.turn_frame.steps[recall.lesson_start..] {
+        for step in &self.turn_frame.steps[self.project_recall.lesson_start..] {
             let TurnFrameStep::ToolResult {
                 output,
                 facts: Some(facts),
@@ -196,6 +235,15 @@ impl ActiveTurn {
         t.decisions = t.decisions.saturating_add(1);
         t.pages
             .retain(|w| self.view_usage.pressure.previous().contains(w));
+        if t.original_through.is_none()
+            && self
+                .project_recall
+                .guide_visit
+                .as_ref()
+                .is_some_and(|v| v.original_pages(&t.pages))
+        {
+            t.original_through = Some(t.through);
+        }
     }
 
     /// The Actor scheduled a review of a model draft. An arbitrary empty
@@ -261,6 +309,9 @@ impl ActiveTurn {
             || trace.pages.is_empty()
             || trace.revision != self.execution.directive_revision
             || trace.question != question(self)
+            || trace
+                .check
+                .is_some_and(|(at, c)| !super::outcome_check::still_current(self, at, c))
         {
             return;
         }
@@ -275,6 +326,7 @@ impl ActiveTurn {
         let mut calls = 0u16;
         let mut searches = 0u16;
         let mut lookups = 0;
+        let mut reads = 0usize;
         let mut seen = std::collections::BTreeSet::new();
         let mut pending = std::collections::BTreeMap::new();
         let mut reviews = 0u16;
@@ -290,7 +342,13 @@ impl ActiveTurn {
                     reviews += 1;
                 }
                 TurnFrameStep::AssistantToolCalls { calls: batch, .. } => {
-                    if batch.is_empty() || !pending.is_empty() || batch.len() > 96 {
+                    if batch.is_empty()
+                        || !pending.is_empty()
+                        || batch.len() > 96
+                        || trace
+                            .check
+                            .is_some_and(|(at, _)| self.project_recall.lesson_start + i > at)
+                    {
                         return;
                     }
                     batches += 1;
@@ -300,7 +358,12 @@ impl ActiveTurn {
                         }
                         pending.insert(c.id.as_str(), c.name.as_str());
                         match c.name.as_str() {
-                            "fs.read" => {}
+                            "verify.run"
+                                if batch.len() == 1
+                                    && trace.check.is_some_and(|(at, _)| {
+                                        at == self.project_recall.lesson_start + i + 1
+                                    }) => {}
+                            "fs.read" => reads += 1,
                             "fs.list" | "search.grep" => searches += 1,
                             PROJECT_MEMORY_TOOL if c.arguments["op"] == "search" => lookups += 1,
                             "capability.manage"
@@ -319,9 +382,18 @@ impl ActiveTurn {
                     disposition,
                     ..
                 } => {
+                    if pending.remove(output.call_id.as_str()) != Some(output.tool_name.as_str()) {
+                        return;
+                    }
+                    if output.tool_name == "verify.run" {
+                        if !trace.check.is_some_and(|(at, c)| {
+                            at == self.project_recall.lesson_start + i && c.passed == output.ok
+                        }) {
+                            return;
+                        }
+                        continue;
+                    }
                     if !output.ok
-                        || pending.remove(output.call_id.as_str())
-                            != Some(output.tool_name.as_str())
                         || facts.as_ref().is_some_and(|f| {
                             f.approval_refusal().is_some()
                                 || f.failure_diagnosis().is_some()
@@ -375,7 +447,7 @@ impl ActiveTurn {
         }
         scope.sort();
         let evidence = ContentDigest::sha256_bytes(serde_json::json!(scope).to_string().as_bytes());
-        let extension = if route == Route::Guide {
+        let extension = if route == Route::Guide && trace.check.is_none() {
             self.project_recall
                 .guide_visit
                 .as_ref()
@@ -387,12 +459,36 @@ impl ActiveTurn {
             .project_recall
             .guide_visit
             .as_ref()
-            .filter(|_| route == Route::Guide)
+            .filter(|_| route == Route::Guide && trace.check.is_none())
             .and_then(|v| v.choice(&trace.pages, extension));
         if self.execution.task_notes.guide_learning.paused(trace.key) {
             return;
         }
+        let followup = trace
+            .original_through
+            .filter(|_| {
+                route == Route::Guide
+                    && extension.is_none()
+                    && trace.check.is_none()
+                    && reads == trace.pages.len()
+            })
+            .and_then(|pos| {
+                self.project_recall
+                    .guide_visit
+                    .as_ref()?
+                    .followup(&trace.pages, self.turn_frame.steps.get(pos..trace.through)?)
+            });
+        let inputs = crate::execution::task_notes::guide_outcomes::results::inputs(
+            scope
+                .iter()
+                .map(|(path, digest, ..)| (path.as_str(), digest.as_str())),
+        );
         self.execution.task_notes.guide_outcomes.record(Outcome {
+            check: trace.check.map(|(_, v)| v),
+            feedback: None,
+            strategy: trace.strategy,
+            inputs,
+            followup,
             suggestion,
             extension,
             owner: trace.owner,

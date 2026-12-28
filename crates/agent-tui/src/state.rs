@@ -1065,6 +1065,7 @@ impl AppState {
             | RuntimeEvent::ModelAttempt { .. }
             | RuntimeEvent::TaskNoteRecorded { .. }
             | RuntimeEvent::GuideAssessed { .. }
+            | RuntimeEvent::GuideReplyReported { .. }
             | RuntimeEvent::GuideLearningChanged { .. }
             | RuntimeEvent::ResearchStopped { .. }
             | RuntimeEvent::TaskNoteAttentionChanged { .. } => {}

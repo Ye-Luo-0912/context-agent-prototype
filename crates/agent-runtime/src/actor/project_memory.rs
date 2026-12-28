@@ -18,9 +18,12 @@ mod calculation;
 pub(super) mod guide;
 mod investigation;
 pub(super) mod learning;
+mod outcome_check;
 mod outcomes;
 mod pace;
+mod results;
 pub(super) use pace::settled as settled_investigation_budget;
+pub(super) use results::Advice as RouteAdvice;
 mod refusals;
 pub(super) use refusals::project_tool_arguments;
 mod source_rule;
@@ -47,6 +50,7 @@ pub(super) struct ProjectRecall {
     available_until: usize,
     observation_offer: Option<(usize, ProjectMemoryMatch)>,
     directive_offer: Option<(usize, ProjectMemoryMatch)>,
+    result_offer: Option<Box<results::Offer>>,
     lesson_start: usize,
     pub(super) lesson_pending: Option<OperationId>,
     pub(super) lesson_seen: bool,
@@ -352,7 +356,13 @@ impl RuntimeActor {
         if from_directive.is_none() && from_observation.is_none() {
             return false;
         }
+        let result_offer = if let Some(entry) = from_directive.as_ref() {
+            Box::pin(self.result_offer(entry)).await
+        } else {
+            None
+        };
         if let Some(turn) = self.state.turn.as_mut() {
+            turn.project_recall.result_offer = result_offer;
             turn.project_recall.available_until = round.saturating_add(RECALL_DECISIONS - 1);
             if self.services.investigation_lessons() {
                 turn.project_recall.directive_offer = from_directive.map(|record| (round, record));
@@ -366,7 +376,7 @@ impl RuntimeActor {
         &self,
         round: usize,
         input: &ModelInput,
-    ) -> Option<ModelMessage> {
+    ) -> Option<(ModelMessage, Option<RouteAdvice>)> {
         let specs = &input.tool_schemas;
         if self.services.investigation_lessons() {
             return self.investigation_lead(round, input);
@@ -389,7 +399,7 @@ impl RuntimeActor {
             .to_string(),
         );
         message.name = Some("project_memory_observations".into());
-        Some(message)
+        Some((message, None))
     }
 
     /// Keep a stale first page from becoming a dead end. This is a typed
