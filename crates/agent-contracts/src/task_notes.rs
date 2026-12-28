@@ -154,6 +154,25 @@ pub enum GuideLearningAction {
     Pause,
     Resume,
     Forget,
+    /// Test a route on a repeat of the question or on other questions
+    /// about the same publication. The runtime supplies the benchmark.
+    TestDirectSame,
+    TestDirectRelated,
+    TestGuideSame,
+    TestGuideRelated,
+    WithdrawTrial,
+}
+
+/// An admitted local edit, linked to the committed reply it used.
+/// The edit identity distinguishes a new trial even after withdrawal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideTrialEdit {
+    pub id: crate::OperationId,
+    pub revision: u64,
+    pub basis_turn: TurnId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<crate::OperationId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

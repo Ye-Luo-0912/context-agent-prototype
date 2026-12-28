@@ -45,20 +45,42 @@ async fn main() -> anyhow::Result<()> {
             && was.tasks.len() == count
             && was.active_turn_id.is_none()
     );
-    let goal = if count == 1 {
-        "Audit the next rollout of the calculator".to_string()
+    // Return to the owner to inspect or retire its proposal through the
+    // regular task-note lane. Never inject state into the checkpoint.
+    let revisit = std::env::args().nth(4);
+    if let Some(named) = revisit.as_deref() {
+        let desired = named
+            .strip_prefix("--return-to=")
+            .ok_or_else(|| anyhow::anyhow!("expected return-to"))?;
+        let id = was
+            .tasks
+            .iter()
+            .find(|t| t.id.to_string() == desired)
+            .ok_or_else(|| anyhow::anyhow!("missing task"))?
+            .id;
+        anyhow::ensure!(was.focus_task_id != Some(id));
+        handle.activate_task(id).await?;
     } else {
-        format!("Inspect example project, independent task {}", count + 1)
-    };
-    handle.set_focus(goal).await?;
+        let goal = if count == 1 {
+            "Audit the next rollout of the calculator".to_string()
+        } else {
+            format!("Inspect example project, independent task {}", count + 1)
+        };
+        handle.set_focus(goal).await?;
+    }
     let snapshot = handle.status_snapshot().await?;
     let id = snapshot.focus_task_id.unwrap();
-    anyhow::ensure!(was.focus_task_id != Some(id) && snapshot.tasks.len() == count + 1);
-    let requirements =
-        agent_runtime::work::with_task_management_requirement(&[])?.unwrap_or_default();
-    handle
-        .replace_task_tool_requirements(id, 0, requirements)
-        .await?;
+    anyhow::ensure!(
+        was.focus_task_id != Some(id)
+            && snapshot.tasks.len() == count + usize::from(revisit.is_none())
+    );
+    if revisit.is_none() {
+        let requirements =
+            agent_runtime::work::with_task_management_requirement(&[])?.unwrap_or_default();
+        handle
+            .replace_task_tool_requirements(id, 0, requirements)
+            .await?;
+    }
     let ck = runtime.instance.checkpoint_for_persistence().await?;
     let store = CheckpointStore::new(runtime.workspace.state_dir().join("checkpoints"));
     store.write_runtime_checkpoint(&ck).await?;

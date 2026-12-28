@@ -6,6 +6,9 @@ use super::*;
 #[cfg(test)]
 mod result_tests;
 pub(crate) mod results;
+#[cfg(test)]
+mod trial_tests;
+pub(crate) mod trials;
 
 const RETAINED: usize = 8;
 const MAX_STEPS: u16 = 96;
@@ -114,6 +117,12 @@ pub(crate) struct Outcome {
     pub feedback: Option<results::Feedback>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub strategy: Option<results::Strategy>,
+    /// A model can attach one testable prediction to a retained reply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<Box<trials::Proposal>>,
+    /// Only IDs actually offered and consumed, never other tasks' text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trials: Vec<agent_contracts::OperationId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggestion: Option<Suggestion>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -137,6 +146,7 @@ impl Outcome {
                     && self.batches + self.tools + c.reviews <= MAX_STEPS
             })
             && self.searches < self.tools
+            && self.valid_trial_fields()
             && (self.strategy.is_none() || self.inputs.is_some())
             && self
                 .feedback
@@ -307,12 +317,9 @@ impl History {
                     });
                 }
             }
-            let Some(row) = history
-                .0
-                .iter()
-                .rev()
-                .find(|x| x.key == key && x.route == Route::Guide && x.check.is_none())
-            else {
+            let Some(row) = history.0.iter().rev().find(|x| {
+                x.key == key && x.route == Route::Guide && x.check.is_none() && !x.in_trial()
+            }) else {
                 continue;
             };
             if row.owner != task || !turns.insert(row.turn) || !row.valid() {
@@ -419,6 +426,7 @@ impl History {
     pub(super) fn validate(&self, owner: Option<TaskId>) -> Result<(), String> {
         let mut seen = HashSet::new();
         if self.0.len() > RETAINED
+            || !self.valid_trial_bindings()
             || self.0.iter().any(|v| {
                 !v.valid() || owner.is_some_and(|id| id != v.owner) || !seen.insert(v.turn)
             })
@@ -430,6 +438,7 @@ impl History {
 
     pub(crate) fn record(&mut self, row: Outcome) {
         if !row.valid()
+            || row.proposal.is_some()
             || self
                 .0
                 .iter()
@@ -438,9 +447,8 @@ impl History {
             return;
         }
         if self.0.len() == RETAINED {
-            // Routine traffic must not wash out a reported counterexample.
-            // A full set of counterexamples is released by explicit review
-            // or by the owner's existing learning controls.
+            // Keep reported counterexamples and active baselines until
+            // explicit review. Neither may silently lose its binding.
             // Prefer the oldest unrated row to an operator report or
             // a test failure. If all remaining slots are such observations,
             // let the oldest one go so they cannot prevent new learning.
@@ -448,9 +456,10 @@ impl History {
                 .0
                 .iter()
                 .enumerate()
-                .filter(|(_, r)| !r.needs_correction())
+                .filter(|(_, r)| !r.needs_correction() && r.proposal.is_none())
                 .min_by_key(|(_, r)| {
-                    r.check.is_some_and(|c| !c.passed)
+                    r.in_trial()
+                        || r.check.is_some_and(|c| !c.passed)
                         || r.feedback
                             .is_some_and(|f| f.result == agent_contracts::ReplyResult::Worked)
                 })
@@ -478,7 +487,11 @@ impl History {
                 continue;
             }
             for x in h.0.iter().filter(|v| {
-                v.owner == task && v.key == key && v.question == question && v.check.is_none()
+                v.owner == task
+                    && v.key == key
+                    && v.question == question
+                    && v.check.is_none()
+                    && !v.in_trial()
             }) {
                 if x.needs_correction() || !turns.insert(x.turn) {
                     return None;
@@ -543,7 +556,10 @@ impl History {
             if task == owner || !tasks.insert(task) {
                 continue;
             }
-            for x in h.0.iter().filter(|v| v.key == key && v.check.is_none()) {
+            for x in
+                h.0.iter()
+                    .filter(|v| v.key == key && v.check.is_none() && !v.in_trial())
+            {
                 // Reject ambiguous evidence and duplicated restored samples.
                 // If this question has its own data, let only compare() speak.
                 if x.needs_correction()
@@ -623,6 +639,8 @@ mod tests {
             after_assessment: true,
             feedback: None,
             strategy: None,
+            proposal: None,
+            trials: Vec::new(),
             followup: None,
             extension: None,
             suggestion: None,

@@ -114,6 +114,10 @@ impl ResearchConfig {
         self
     }
 
+    pub(crate) fn contains_path(&self, path: &str) -> bool {
+        self.paths.contains(path)
+    }
+
     pub(crate) fn mode(&self) -> ResearchMode {
         self.mode
     }

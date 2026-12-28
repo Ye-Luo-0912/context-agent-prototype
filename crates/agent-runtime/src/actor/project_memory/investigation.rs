@@ -472,7 +472,7 @@ impl RuntimeActor {
                 {
                     // When the quality warning does not fit, keep the original
                     // actions. Do not replace it with a cheaper-route claim.
-                    applied = offer.present(owner, key, input, &mut detail);
+                    applied = offer.present(owner, key, input, &mut detail, || self.trial_room());
                 } else if self.services.deliberate_guides()
                     && basis == "directive"
                     && let Some(prior) = self.route_comparison(turn, owner, key)
@@ -534,6 +534,29 @@ impl RuntimeActor {
                     });
                     if detail.to_string().len() > 768 {
                         detail.as_object_mut()?.remove("past_use");
+                    }
+                }
+                if basis == "directive"
+                    && turn.turn_frame.steps.len() == recall.lesson_start
+                    && detail.get("task_preference").is_none()
+                    && (applied.is_none()
+                        || detail["route_trial"]["state"] == "counterexample"
+                        || detail["route_trial"]["state"] == "conflict")
+                    && let Some(option) =
+                        self.trial_invitation(owner, key, input, applied.is_some())
+                {
+                    let mut hint = detail.clone();
+                    hint["review_route"] = option;
+                    if hint.to_string().len() > 768 && applied.is_some() {
+                        hint.as_object_mut()?.remove("past_use");
+                        hint.as_object_mut()?.remove("matched_terms");
+                    }
+                    if hint.to_string().len() <= 768 {
+                        applied.get_or_insert_with(|| RouteAdvice {
+                            strategy: None,
+                            original: detail.to_string(),
+                        });
+                        detail = hint;
                     }
                 }
             }

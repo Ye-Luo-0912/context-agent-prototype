@@ -61,6 +61,8 @@ impl Sample {
 pub(crate) struct Change {
     pub sample: Sample,
     pub action: GuideLearningAction,
+    pub trial: Option<agent_contracts::GuideTrialEdit>,
+    pub verify_inputs: Option<ContentDigest>,
     holds: Holds,
     history: guide_history::History,
     outcomes: guide_outcomes::History,
@@ -194,12 +196,48 @@ impl TaskNotes {
         rows
     }
 
+    pub(crate) fn prepare_trial(
+        &self,
+        sample: Sample,
+        action: GuideLearningAction,
+        menu: guide_outcomes::trials::Menu,
+        id: agent_contracts::OperationId,
+    ) -> Option<Change> {
+        if !self.samples(sample.owner).contains(&sample)
+            || self.guide_outcomes.trial_menu(
+                sample.owner,
+                sample.key,
+                self.guide_learning.paused(sample.key),
+            ) != menu
+        {
+            return None;
+        }
+        let mut outcomes = self.guide_outcomes.clone();
+        let trial = outcomes.edit_trial(sample.owner, sample.key, menu, action, id)?;
+        let verify_inputs = if action == GuideLearningAction::WithdrawTrial {
+            None
+        } else {
+            Some(menu.basis?.inputs)
+        };
+        Some(Change {
+            sample,
+            action,
+            trial: Some(trial),
+            verify_inputs,
+            holds: self.guide_learning.clone(),
+            history: self.guide_history.clone(),
+            outcomes,
+        })
+    }
+
     pub(crate) fn prepare_learning(
         &self,
         sample: Sample,
         action: GuideLearningAction,
     ) -> Option<Change> {
-        if !self.samples(sample.owner).contains(&sample) {
+        if !self.samples(sample.owner).contains(&sample)
+            || guide_outcomes::trials::ACTIONS.contains(&action)
+        {
             return None;
         }
         match action {
@@ -228,7 +266,7 @@ impl TaskNotes {
                     GuideLearningAction::Local => State::Local,
                     GuideLearningAction::Pause => State::Paused,
                     GuideLearningAction::Forget => State::Forgotten,
-                    GuideLearningAction::Resume => return None,
+                    _ => return None,
                 },
             });
         }
@@ -241,6 +279,8 @@ impl TaskNotes {
         Some(Change {
             sample,
             action,
+            trial: None,
+            verify_inputs: None,
             holds,
             history,
             outcomes,
@@ -293,6 +333,8 @@ mod tests {
             closing: None,
             feedback: None,
             strategy: None,
+            proposal: None,
+            trials: Vec::new(),
             inputs: None,
             check: None,
             followup: None,

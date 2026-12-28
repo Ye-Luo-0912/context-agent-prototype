@@ -6,6 +6,7 @@ use serde_json::json;
 
 mod after_search;
 mod coverage;
+mod effort;
 mod sources;
 pub(super) use coverage::RecalledLines;
 
@@ -43,6 +44,17 @@ fn room(local: usize, feedback: Option<agent_contracts::CumulativeBudgetFeedback
 }
 
 impl RuntimeActor {
+    pub(super) fn trial_room(&self) -> Option<(usize, &'static str)> {
+        if !self.inspection_context(true) {
+            return None;
+        }
+        let local = self
+            .decision_round_limit()
+            .saturating_sub(self.research_decisions_used());
+        let feedback = self.services.model_transport().cumulative_budget_feedback();
+        room(local, feedback).map(|r| (r.actions, r.basis))
+    }
+
     /// A lookup is useful only when a read and a reply can still follow it.
     pub(super) fn can_follow_lookup(&self) -> bool {
         room(
@@ -207,7 +219,8 @@ impl RuntimeActor {
             .and_then(|batch| coverage::terms(turn, batch));
         // With spare decisions, speak only on the very first complete
         // source batch and only for an explicit field question.
-        let first_named = terms.is_some()
+        let first_read = checked_batch.is_some()
+            && admitted_quotes.is_none()
             && turn
                 .turn_frame
                 .steps
@@ -222,7 +235,15 @@ impl RuntimeActor {
                         .count()
                         == 1
                 });
-        let batch = checked_batch.filter(|_| room.actions <= 3 || first_named);
+        let first_named = first_read && terms.is_some();
+        let effort = checked_batch.filter(|_| first_read).and_then(|reads| {
+            let unmatched = terms
+                .as_ref()
+                .and_then(|t| t["unmatched"].as_array())
+                .is_some_and(|a| !a.is_empty());
+            self.effort_choice(input, reads, room.actions, research, unmatched)
+        });
+        let batch = checked_batch.filter(|_| room.actions <= 3 || first_named || effort.is_some());
         let repeat = has_evidence
             && options.is_none()
             && gaps.is_empty()
@@ -365,6 +386,20 @@ impl RuntimeActor {
                 "These omitted lines were in your earlier whole read. Check their meaning with the visible files. Answer if supported. Only investigate a specific remaining gap."
             );
             return Some(base.augment(data, windows));
+        }
+        if let Some(choice) = effort {
+            let mut option = data.clone();
+            option["effort"] = json!({"reason":choice.reason,"choice":choice.action});
+            option["guidance"] = json!(choice.guidance);
+            if choice.action == "independent_if_needed" {
+                option["effort"]["review"] = json!({"intent":"independent"});
+            }
+            if let Some(terms) = terms.as_ref() {
+                option["quoted_names"] = terms.clone();
+            }
+            if option.to_string().len() <= 768 {
+                return Some(base.augment(option, Vec::new()));
+            }
         }
         if let Some(terms) = terms.filter(|_| batch.is_some()) {
             data["quoted_names"] = terms;

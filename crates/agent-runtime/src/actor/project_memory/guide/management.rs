@@ -174,7 +174,7 @@ pub(in crate::actor::project_memory) fn listing(
     reset_options(turn, owner)
 }
 
-pub(super) fn checked_list(turn: &ActiveTurn, input: &ModelInput) -> Option<()> {
+pub(super) fn bare_list(turn: &ActiveTurn) -> Option<&ToolOutput> {
     let [
         ..,
         TurnFrameStep::AssistantToolCalls {
@@ -205,12 +205,17 @@ pub(super) fn checked_list(turn: &ActiveTurn, input: &ModelInput) -> Option<()> 
                 revision: None
             })
         )
-        || !matches!(input.turn_frame.steps.last(),Some(TurnFrameStep::ToolResult{output:sent,..})
-            if sent.call_id==call.id && sent.model_content==output.model_content)
     {
         return None;
     }
-    Some(())
+    Some(output)
+}
+
+pub(super) fn checked_list(turn: &ActiveTurn, input: &ModelInput) -> Option<()> {
+    let output = bare_list(turn)?;
+    matches!(input.turn_frame.steps.last(),Some(TurnFrameStep::ToolResult{output:sent,..})
+        if sent.call_id==output.call_id && sent.tool_name==output.tool_name && sent.ok && sent.model_content==output.model_content)
+        .then_some(())
 }
 
 fn reset_options(turn: &ActiveTurn, owner: TaskId) -> Option<(ModelMessage, Vec<(String, Key)>)> {
@@ -433,7 +438,7 @@ pub(in crate::actor) async fn confirm(services: &RuntimeServices, keys: &[Key]) 
 }
 
 /// Optional guidance must not wait on a slow project index or oracle.
-pub(in crate::actor::project_memory) async fn confirmed_inputs(
+pub(in crate::actor) async fn confirmed_inputs(
     services: &RuntimeServices,
     key: Key,
 ) -> Option<ContentDigest> {

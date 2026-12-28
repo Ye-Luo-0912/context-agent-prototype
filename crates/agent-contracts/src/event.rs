@@ -264,6 +264,8 @@ pub enum RuntimeEvent {
         action: crate::GuideLearningAction,
         visits: u8,
         replies: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        trial: Option<crate::GuideTrialEdit>,
     },
     /// 用户输入入账。`input.lifecycle` 区分 Applied（已 ingest）与
     /// Rejected（忙/非法，未 ingest）。事件名保留兼容；不是“一律成功”。

@@ -197,7 +197,7 @@ def checkpoint_rows(root, owner):
                 check(
                     r["owner"] == owner
                     and set(r) - {"closing", "extension", "suggestion", "inputs", "strategy", "feedback", "followup",
-                                  "check"}
+                                  "check", "proposal", "trials"}
                     == {
                         "owner",
                         "turn",
@@ -213,6 +213,19 @@ def checkpoint_rows(root, owner):
                     },
                     "checkpoint stored extra detail",
                 )
+                if "proposal" in r:
+                    proposal = r["proposal"]
+                    edit = proposal["edit"]
+                    check(set(proposal) == {"action", "edit"} and edit["basis_turn"] == r["turn"]
+                          and set(edit) - {"replaces"} == {"id", "revision", "basis_turn"}
+                          and (edit["revision"] > 1) == ("replaces" in edit)
+                          and proposal["action"] in ("test_direct_same", "test_direct_related",
+                                                    "test_guide_same", "test_guide_related"),
+                          "unbound prediction")
+                if "trials" in r:
+                    ids = r["trials"]
+                    check(0 < len(ids) <= 8 and len(ids) == len(set(ids))
+                          and r["strategy"] in ("test_direct", "test_guide"), "unbound exposure")
                 if "extension" in r or "followup" in r:
                     check(not ("extension" in r and "followup" in r), "ambiguous expansion")
                     ext = r.get("extension") or r["followup"]

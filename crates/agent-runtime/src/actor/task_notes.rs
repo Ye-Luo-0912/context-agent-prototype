@@ -479,7 +479,8 @@ impl RuntimeActor {
             let owner = identity
                 .task_id
                 .ok_or_else(|| AgentError::InvalidRequest("missing task".into()))?;
-            let change = turn.prepare_learning_control(owner, candidate, *action)?;
+            let change =
+                turn.prepare_learning_control(owner, candidate, *action, identity.operation_id)?;
             return Ok(NoteChange::Learning(Box::new(change)));
         }
         if let TaskNoteRequest::AssessGuide { candidate, verdict } = &request {
@@ -672,7 +673,17 @@ impl RuntimeActor {
         tokio::spawn(async move {
             let verify = async {
                 let change = match &change {
-                    NoteChange::Learning(_) => return Ok(()),
+                    NoteChange::Learning(edit) => {
+                        if let Some(expected) = edit.verify_inputs
+                            && management::confirmed_inputs(&services, edit.sample.key).await
+                                != Some(expected)
+                        {
+                            return Err(AgentError::InvalidRequest(
+                                "The trial needs the same published guide and confirmed source versions. Recheck the originals.".into(),
+                            ));
+                        }
+                        return Ok(());
+                    }
                     NoteChange::Guide(choice)
                         if choice.assessment.verdict == agent_contracts::GuideVerdict::Reset =>
                     {
@@ -1056,6 +1067,7 @@ async fn persist_task_note(
                     action: change.action,
                     visits: sample.visits,
                     replies: sample.replies(),
+                    trial: change.trial,
                 })
                 .await;
         }
@@ -1112,6 +1124,22 @@ fn format_change_response(
                 "previous_visits":sample.visits, "previous_replies":sample.replies(),
                 "publication_changed":false, "notes_changed":false,"audit_history_preserved":true,
             });
+            if let Some(edit) = change.trial {
+                output.metadata["trial"] = serde_json::json!({
+                    "revision":edit.revision, "revised":edit.replaces.is_some(),
+                    "withdrawn":change.action==agent_contracts::GuideLearningAction::WithdrawTrial,
+                    "prediction_only":true
+                });
+                let paused = matches!(
+                    sample.state,
+                    Some(crate::execution::task_notes::guide_learning::State::Paused)
+                );
+                output.metadata["paused"] = serde_json::json!(paused);
+                output.metadata["session_eligible"] = serde_json::json!(
+                    sample.state.is_none()
+                        && change.action != agent_contracts::GuideLearningAction::WithdrawTrial
+                );
+            }
             output.model_content = output.metadata.to_string();
             return;
         }

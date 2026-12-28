@@ -1117,7 +1117,7 @@ impl FinalPackInputs {
         let lead = message.name.as_deref() == Some("project_memory_lead");
         let priced = self.price_state_note(message, limit, wire.as_ref(), &measure);
         if self.append_priced_state_note(priced, limit, wire.as_mut()) {
-            return (lead, advice.filter(|_| lead).map(|a| a.strategy));
+            return (lead, advice.filter(|_| lead).and_then(|a| a.strategy));
         }
         let Some(info) = advice.filter(|a| lead && a.original.len() <= 768) else {
             return (false, None);
@@ -2073,6 +2073,14 @@ impl RuntimeActor {
                         "type":"string","enum":["local","pause","resume","forget"],
                         "description":"manage_learning alone after list. Use a guide_learning candidate."
                     });
+                    if self.offer_trial_actions()
+                        && let Some(actions) = properties["action"]["enum"].as_array_mut()
+                    {
+                        actions.extend(
+                            crate::execution::task_notes::guide_outcomes::trials::ACTIONS
+                                .map(|a| serde_json::json!(a)),
+                        );
+                    }
                     properties["id"]["description"] = serde_json::json!(
                         "Stable note ID. List by ID to recheck sources or omit for summaries."
                     );
@@ -4092,7 +4100,7 @@ impl RuntimeActor {
                 }
                 learning = Some(advice);
             }
-            if let Some((message, offer)) = self.guide_controls(&final_inputs.actual.input) {
+            if let Some((message, mut offer)) = self.guide_controls(&final_inputs.actual.input) {
                 let priced = final_inputs.price_state_note(
                     message,
                     extra_note_limit,
@@ -4101,6 +4109,17 @@ impl RuntimeActor {
                 );
                 if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
                     controls = Some(offer);
+                } else if let Some(message) = offer.without_trials() {
+                    let basic = final_inputs.price_state_note(
+                        message,
+                        extra_note_limit,
+                        wire.as_ref(),
+                        |input| self.closeout_body_bytes(input),
+                    );
+                    if final_inputs.append_priced_state_note(basic, extra_note_limit, wire.as_mut())
+                    {
+                        controls = Some(offer);
+                    }
                 }
             }
             // Expose cost only in spare space after the actual handoff,
@@ -7568,7 +7587,7 @@ mod failure_class_tests {
                 body_bytes: a,
             });
             let proposed = project_memory::RouteAdvice {
-                strategy: Strategy::RecheckGuide,
+                strategy: Some(Strategy::RecheckGuide),
                 original: basic.content.clone(),
             };
             let outcome =

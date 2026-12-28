@@ -54,6 +54,9 @@ impl Feedback {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Strategy {
+    TestDirect,
+    TestGuide,
+    ReviewTrial,
     RecheckTest,
     InspectFailure,
     CompareChecks,
@@ -74,6 +77,15 @@ impl Strategy {
 
     pub(crate) fn guidance(self) -> &'static str {
         match self {
+            Self::TestDirect => {
+                "A model proposed direct inspection. Test it only if relevant. Keep the same evidence and check current sources."
+            }
+            Self::TestGuide => {
+                "A model proposed a guide lookup. Test it only if relevant. Verify the original sources."
+            }
+            Self::ReviewTrial => {
+                "Choose independently using the current evidence. An earlier proposal needs review."
+            }
             Self::RecheckTest => {
                 "A prior check on matching inputs failed. Inspect the failure or verify independently if authorized. Never infer a current pass from a memory."
             }

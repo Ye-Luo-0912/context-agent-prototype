@@ -28,6 +28,9 @@ pub(super) struct Trace {
         crate::execution::task_notes::guide_outcomes::results::Check,
     )>,
     strategy: Option<crate::execution::task_notes::guide_outcomes::results::Strategy>,
+    trials: Vec<OperationId>,
+    observed: Option<ContentDigest>,
+    trial_state: Option<crate::execution::task_notes::guide_outcomes::trials::State>,
 }
 
 fn question(turn: &ActiveTurn) -> ContentDigest {
@@ -77,6 +80,29 @@ impl RuntimeActor {
 }
 
 impl ActiveTurn {
+    /// Only the acknowledged lead on this directive may influence a
+    /// later decision. A speculative quote carries no history.
+    pub(super) fn received_strategy(
+        &self,
+        owner: TaskId,
+    ) -> Option<(
+        crate::execution::task_notes::guide_outcomes::results::Strategy,
+        ContentDigest,
+        Option<crate::execution::task_notes::guide_outcomes::trials::State>,
+    )> {
+        let t = self.project_recall.comparison.as_ref()?;
+        if t.owner != owner
+            || t.next.is_some()
+            || t.decisions == 0
+            || t.submitted
+            || t.revision != self.execution.directive_revision
+            || t.question != question(self)
+        {
+            return None;
+        }
+        Some((t.strategy?, t.observed?, t.trial_state))
+    }
+
     pub(super) fn guide_correction_seen(&self, owner: TaskId, key: Key) -> bool {
         use crate::execution::task_notes::guide_outcomes::results::Strategy;
         self.project_recall.comparison.as_ref().is_some_and(|t| {
@@ -162,6 +188,17 @@ impl ActiveTurn {
                 submitted: false,
                 original_through: None,
                 check: None,
+                observed: recall.result_offer.as_ref().map(|o| o.inputs),
+                trial_state: recall
+                    .result_offer
+                    .as_ref()
+                    .and_then(|o| o.trial.as_ref())
+                    .map(|trial| trial.state),
+                trials: recall
+                    .result_offer
+                    .as_ref()
+                    .map(|o| o.trial_ids(owner, key, strategy))
+                    .unwrap_or_default(),
                 strategy,
             }));
         }
@@ -487,6 +524,8 @@ impl ActiveTurn {
             check: trace.check.map(|(_, v)| v),
             feedback: None,
             strategy: trace.strategy,
+            proposal: None,
+            trials: trace.trials,
             inputs,
             followup,
             suggestion,

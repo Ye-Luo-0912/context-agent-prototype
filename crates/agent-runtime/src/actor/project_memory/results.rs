@@ -5,6 +5,7 @@ use super::*;
 use crate::execution::task_notes::{
     TaskNotes,
     guide_outcomes::results::{Check, Results, Strategy},
+    guide_outcomes::trials::{Review, State, Study},
     observations::Key,
 };
 use agent_contracts::{GuideResultView, ReplyResult};
@@ -14,27 +15,109 @@ pub(super) struct Offer {
     owner: TaskId,
     key: Key,
     results: Results,
+    pub(super) trial: Option<Review>,
+    pub(super) inputs: ContentDigest,
     recipe: Option<String>,
 }
 
 pub(in crate::actor) struct Advice {
-    pub strategy: Strategy,
+    pub strategy: Option<Strategy>,
     pub original: String,
 }
 
 impl Offer {
+    pub(super) fn trial_ids(
+        &self,
+        owner: TaskId,
+        key: Key,
+        strategy: Option<Strategy>,
+    ) -> Vec<OperationId> {
+        self.trial
+            .as_ref()
+            .filter(|r| {
+                owner == self.owner
+                    && key == self.key
+                    && strategy == Some(r.strategy())
+                    && matches!(strategy, Some(Strategy::TestGuide | Strategy::TestDirect))
+            })
+            .map(|r| r.ids.clone())
+            .unwrap_or_default()
+    }
+
+    fn trial_hint(
+        &self,
+        input: &ModelInput,
+        body: &mut Value,
+        room: Option<(usize, &'static str)>,
+    ) -> Option<Advice> {
+        let trial = self.trial.as_ref()?;
+        let (room, basis) = room?;
+        if room == 0
+            || !input
+                .tool_schemas
+                .iter()
+                .any(|s| s.name == "fs.read" && s.risk == agent_contracts::ToolRisk::ReadOnly)
+            || body.get("lookup").is_none()
+        {
+            return None;
+        }
+        let mut hint = body.clone();
+        let mut detail = json!({"state":trial.state,"proposals":trial.proposals,"tool_rounds_at_most":room,"budget_basis":basis});
+        let mut strategy = trial.strategy();
+        if let Some((target, scope)) = trial.target {
+            detail["on"] = json!(scope);
+            detail["tested_route"] = json!(target);
+            detail["observations"] = json!(trial.stats);
+            if strategy != Strategy::ReviewTrial {
+                if strategy == Strategy::TestGuide && room < 2 {
+                    strategy = Strategy::ReviewTrial;
+                    detail["insufficient_rounds"] = json!(true);
+                } else {
+                    detail["try"] = json!(target);
+                    detail["below_batches"] = json!(trial.cost[0]);
+                    detail["below_decisions"] = json!(trial.cost[1]);
+                    detail["at_most_tools"] = json!(trial.cost[2]);
+                }
+            }
+        }
+        hint["optional"] = json!(match trial.state {
+            State::Conflict =>
+                "The proposals disagree or cannot be combined. Inspect the current originals independently. Do not pick by popularity.",
+            State::Counterexample | State::BasisCorrected =>
+                "A prior route prediction has contrary evidence. Decide from current sources. Review the originating task before revising it.",
+            _ if strategy == Strategy::ReviewTrial =>
+                "Too little room for lookup and another read. Preserve the reply. Use known sources if needed.",
+            _ => strategy.guidance(),
+        });
+        detail["cost_only"] = json!(true);
+        hint["route_trial"] = detail;
+        if hint.to_string().len() > 768 {
+            hint.as_object_mut()?.remove("matched_terms");
+        }
+        if hint.to_string().len() > 768 {
+            return None;
+        }
+        Some(Advice {
+            strategy: Some(strategy),
+            original: std::mem::replace(body, hint).to_string(),
+        })
+    }
+
     pub(super) fn present(
         &self,
         owner: TaskId,
         key: Key,
         input: &ModelInput,
         body: &mut Value,
+        trial_room: impl FnOnce() -> Option<(usize, &'static str)>,
     ) -> Option<Advice> {
         if owner != self.owner || key != self.key || body["task_preference"] == "defer" {
             return None;
         }
         let r = &self.results;
-        let strategy = r.strategy?;
+        let Some(strategy) = r.strategy else {
+            return self.trial_hint(input, body, trial_room());
+        };
         let mut hint = body.clone();
         let mut summary = json!({
             "columns":["worked","needs_correction"],
@@ -89,7 +172,10 @@ impl Offer {
             return None;
         }
         let original = std::mem::replace(body, hint).to_string();
-        Some(Advice { strategy, original })
+        Some(Advice {
+            strategy: Some(strategy),
+            original,
+        })
     }
 }
 
@@ -191,7 +277,7 @@ impl RuntimeActor {
             .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key)));
         if !std::iter::once(current)
             .chain(previous.clone().map(|(_, h)| h))
-            .any(|h| h.has_results(key))
+            .any(|h| h.has_results(key) || h.has_trial(key))
         {
             return None;
         }
@@ -234,11 +320,21 @@ impl RuntimeActor {
             recipe = Some(p.recipe_id.clone());
             verifier = Some((identity, digest));
         }
-        let results = current.results(owner, key, observed, verifier, previous)?;
+        // A reported problem or a matching native failure always has
+        // priority over a prediction about cost.
+        let results = current.results(owner, key, observed, verifier, previous.clone());
+        let trial = if results.is_none() {
+            let study = Study::new(owner, key, current, previous);
+            Some(study.for_question(ContentDigest::sha256_bytes(text.as_bytes()), observed)?)
+        } else {
+            None
+        };
         Some(Box::new(Offer {
             owner,
             key,
-            results,
+            trial,
+            inputs: observed,
+            results: results.unwrap_or_default(),
             recipe,
         }))
     }
