@@ -1,0 +1,158 @@
+{
+  "commit": "33f2d327069b8a95196a07d913a579fe5b47b93e",
+  "base": "417114e36f644243cac0f1a781c16dbfc8854c42",
+  "method_body_comparison": [
+    {
+      "order": [
+        "baseline",
+        "new",
+        "feedback"
+      ],
+      "request_count": 48,
+      "bytes_for_matched_openings": {
+        "baseline": [
+          16410,
+          16413,
+          16413
+        ],
+        "new": [
+          16410,
+          16413,
+          16413
+        ],
+        "feedback": [
+          16410,
+          16550,
+          16413
+        ]
+      },
+      "same_tool_schema": true,
+      "same_settings": true,
+      "identical_messages_before_first_difference": 4,
+      "delta": [
+        0,
+        137,
+        0
+      ],
+      "summary_sha256": "e6ec5f877fa04083a89147c004ca36973fc3206d16b82d481a943e5ebddf2d8c"
+    },
+    {
+      "order": [
+        "feedback",
+        "new",
+        "baseline"
+      ],
+      "request_count": 48,
+      "bytes_for_matched_openings": {
+        "feedback": [
+          16410,
+          16550,
+          16413
+        ],
+        "new": [
+          16410,
+          16413,
+          16413
+        ],
+        "baseline": [
+          16410,
+          16413,
+          16413
+        ]
+      },
+      "same_tool_schema": true,
+      "same_settings": true,
+      "identical_messages_before_first_difference": 4,
+      "delta": [
+        0,
+        137,
+        0
+      ],
+      "summary_sha256": "82e09cf622995aadf0216589ee4d1e47387044ce35fb3ea90a706f9a10659420"
+    }
+  ],
+  "native_scenarios_only": true,
+  "external_attempts": 0,
+  "previous_24h_pinned_free_route_at_preflight": {
+    "statuses": {
+      "429": 3,
+      "200": 1
+    },
+    "metered_short_request_input": 650,
+    "failed_rows_with_response_id": 0,
+    "can_confirm_sustained_tool_usage": false
+  },
+  "repeated_controls": {
+    "initial_candidate": {
+      "state": "unused",
+      "check": null,
+      "reason": null,
+      "unused": 2
+    },
+    "final": {
+      "state": "compare_only",
+      "check": "trace_uses",
+      "reason": "unpaired_repeat",
+      "unused": 2
+    }
+  },
+  "late_search": {
+    "initial_candidate": {
+      "decisions": 3,
+      "tools": [
+        13898,
+        15336,
+        15336
+      ],
+      "packets": [
+        19439,
+        23004,
+        22522
+      ]
+    },
+    "final": {
+      "decisions": 3,
+      "tools": [
+        13898,
+        16239,
+        15336
+      ],
+      "packets": [
+        19439,
+        23890,
+        22522
+      ]
+    },
+    "initial_available": false,
+    "final_available_once": true
+  },
+  "note": "Local wire bytes with a scripted model. No token, debit or cache benefit inferred. No previous unknown attempt was resumed.",
+  "existing_method_cost_baseline": "417114e36f644243cac0f1a781c16dbfc8854c42",
+  "existing_method_changed_packets": {
+    "report": [],
+    "fixed": [
+      {
+        "turn": "method",
+        "request": 2,
+        "delta": 746
+      },
+      {
+        "turn": "review",
+        "request": 2,
+        "delta": 768
+      }
+    ],
+    "adapt": [
+      {
+        "turn": "method",
+        "request": 2,
+        "delta": 746
+      },
+      {
+        "turn": "review",
+        "request": 2,
+        "delta": 768
+      }
+    ]
+  }
+}

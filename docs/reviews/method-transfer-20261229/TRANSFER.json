@@ -1,0 +1,124 @@
+{
+  "turns": 91,
+  "requests": 320,
+  "child_requests": 2,
+  "simulated": true,
+  "external_requests": 0,
+  "cases": {
+    "transfer": {
+      "turns": 14,
+      "levels": [
+        "candidate",
+        "candidate",
+        "supported",
+        "supported"
+      ],
+      "observations": {
+        "corrected": 1,
+        "fewer_decisions": 3,
+        "other": 0,
+        "pairs": 2,
+        "read": 4,
+        "searched": 0,
+        "searched_worked": 0,
+        "worked": 3
+      },
+      "original_method_corrections": 0,
+      "exact_still_distinct": true,
+      "scripted_fields": [
+        3,
+        3,
+        3,
+        2,
+        3
+      ]
+    },
+    "withdrawal": {
+      "turns": 13,
+      "reversed": true,
+      "withdrawn": true,
+      "regraded_without_credit": true,
+      "extra_field_abstained": true,
+      "gap_first": true,
+      "stale_abstained": true
+    },
+    "search": {
+      "turns": 11,
+      "search_retained": true,
+      "observations": {
+        "corrected": 0,
+        "fewer_decisions": 0,
+        "other": 0,
+        "pairs": 2,
+        "read": 0,
+        "searched": 2,
+        "searched_worked": 2,
+        "worked": 0
+      }
+    },
+    "without": {
+      "turns": 9,
+      "related": false,
+      "exact": true
+    },
+    "budget": {
+      "turns": 24,
+      "cases": {
+        "tight": {
+          "calls": 2,
+          "child": 0,
+          "choice": null
+        },
+        "one": {
+          "calls": 3,
+          "child": 0,
+          "choice": "last_check"
+        },
+        "open": {
+          "calls": 3,
+          "child": 0,
+          "choice": "weigh_transfer"
+        }
+      }
+    },
+    "override": {
+      "turns": 11,
+      "override_observed": true,
+      "stats": {
+        "corrected": 0,
+        "fewer_decisions": 2,
+        "other": 0,
+        "pairs": 2,
+        "read": 2,
+        "searched": 1,
+        "searched_worked": 1,
+        "worked": 2
+      }
+    },
+    "child": {
+      "turns": 9,
+      "wrong_opinion_rejected": true,
+      "child_calls": 2,
+      "no_savings_credit": true
+    }
+  },
+  "binary": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+  "helper": "5c8f4a2a538f9163e95f51c5a82e18f94778e8fc50fdd7da56b22c7c987d5b67",
+  "source": "33f2d327069b8a95196a07d913a579fe5b47b93e",
+  "raw_summary_sha256": "2f8a5fe7e86338c3669b22d23e5a077dbc7e6d16efc66035b754d61fc8abb334",
+  "repeat_identical": true,
+  "message_sizes": {
+    "messages": {
+      "working_method": 69,
+      "method_review": 13
+    },
+    "serialized_totals": {
+      "working_method": 33189,
+      "method_review": 11387
+    },
+    "largest": {
+      "working_method": 569,
+      "method_review": 1679
+    }
+  }
+}

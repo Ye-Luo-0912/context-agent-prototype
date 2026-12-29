@@ -1,0 +1,597 @@
+{
+  "order": [
+    "report",
+    "exact",
+    "related"
+  ],
+  "arms": {
+    "report": {
+      "total": {
+        "decisions": 43,
+        "tools": 31,
+        "bytes": 825734
+      },
+      "reader": {
+        "decisions": 20,
+        "tools": 14,
+        "bytes": 388814
+      },
+      "turns": 12,
+      "maintenance": {
+        "decisions": 0,
+        "tools": 0,
+        "bytes": 0
+      },
+      "evidence": [
+        "e6ba743e6b07f25bcff7253e2fdb56c3a1c87bea248531b8ea225040a6bc0a44",
+        "fdaf833235af417dd517308c133ec5fa115c731f54e630d9b086cebe16343ca3"
+      ],
+      "readings": [
+        {
+          "label": "new-0",
+          "tools": 2,
+          "packets": [
+            16602,
+            20821,
+            20432
+          ],
+          "kind": "known",
+          "outcome": "d8392cb4bcf4ed17b3af77105f37184d52bd0e1018e19b04b19e8847e93dc9c5",
+          "search": false,
+          "choice": "compare_sources",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-1",
+          "tools": 2,
+          "packets": [
+            16711,
+            20807,
+            20418
+          ],
+          "kind": "known",
+          "outcome": "aafd23ecfa1350fd3eee6b82029d80acd8ef3affa7c5f20bf9e3c079fa14fa49",
+          "search": false,
+          "choice": "compare_sources",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-2",
+          "tools": 3,
+          "packets": [
+            16643,
+            19812,
+            21275,
+            20886
+          ],
+          "kind": "discover",
+          "outcome": "ca07d06e456cf4c598ea20be612a714caf8296eb33af2764c5aeff58285ea36e",
+          "search": true,
+          "choice": "compare_sources",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-3",
+          "tools": 3,
+          "packets": [
+            16651,
+            19809,
+            21272,
+            20883
+          ],
+          "kind": "caller",
+          "outcome": "6dc8f726ad453ba14857413e740b9c006913a39afcee269cd73807b11da15e8a",
+          "search": true,
+          "choice": "compare_sources",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-4",
+          "tools": 2,
+          "packets": [
+            16728,
+            20824,
+            20435
+          ],
+          "kind": "known",
+          "outcome": "e2163ae98679d4fe197a02a622d11872f4af9abf57f2ab8e57b9d46d6b80457c",
+          "search": false,
+          "choice": "compare_sources",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-5",
+          "tools": 2,
+          "packets": [
+            16582,
+            20806,
+            20417
+          ],
+          "kind": "known",
+          "outcome": "1e5fb079167fa5bd9656dd6d57ff342583ca9b28f63ac41911151ff060742d41",
+          "search": false,
+          "choice": "compare_sources",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        }
+      ],
+      "preparation": [
+        {
+          "label": "publish",
+          "tools": 4,
+          "packets": [
+            15652,
+            18932,
+            21320,
+            21715,
+            21889
+          ]
+        },
+        {
+          "label": "prior",
+          "tools": 3,
+          "packets": [
+            15997,
+            17013,
+            19787,
+            19048
+          ]
+        },
+        {
+          "label": "control-0",
+          "tools": 3,
+          "packets": [
+            16576,
+            17442,
+            18924,
+            18527
+          ]
+        },
+        {
+          "label": "control-1",
+          "tools": 2,
+          "packets": [
+            16614,
+            20748,
+            20351
+          ]
+        },
+        {
+          "label": "control-2",
+          "tools": 3,
+          "packets": [
+            16626,
+            19807,
+            21290,
+            20893
+          ]
+        },
+        {
+          "label": "control-3",
+          "tools": 2,
+          "packets": [
+            16626,
+            20770,
+            20373
+          ]
+        }
+      ]
+    },
+    "exact": {
+      "total": {
+        "decisions": 52,
+        "tools": 38,
+        "bytes": 1016584
+      },
+      "reader": {
+        "decisions": 24,
+        "tools": 18,
+        "bytes": 476191
+      },
+      "turns": 14,
+      "maintenance": {
+        "decisions": 5,
+        "tools": 3,
+        "bytes": 99047
+      },
+      "evidence": [
+        "e6ba743e6b07f25bcff7253e2fdb56c3a1c87bea248531b8ea225040a6bc0a44",
+        "fdaf833235af417dd517308c133ec5fa115c731f54e630d9b086cebe16343ca3"
+      ],
+      "readings": [
+        {
+          "label": "new-0",
+          "tools": 3,
+          "packets": [
+            17203,
+            19870,
+            21369,
+            20944
+          ],
+          "kind": "known",
+          "outcome": "d8392cb4bcf4ed17b3af77105f37184d52bd0e1018e19b04b19e8847e93dc9c5",
+          "search": true,
+          "choice": "answer_if_supported",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-1",
+          "tools": 3,
+          "packets": [
+            17313,
+            19856,
+            21355,
+            20930
+          ],
+          "kind": "known",
+          "outcome": "aafd23ecfa1350fd3eee6b82029d80acd8ef3affa7c5f20bf9e3c079fa14fa49",
+          "search": true,
+          "choice": "answer_if_supported",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-2",
+          "tools": 3,
+          "packets": [
+            17245,
+            19812,
+            21311,
+            20886
+          ],
+          "kind": "discover",
+          "outcome": "ca07d06e456cf4c598ea20be612a714caf8296eb33af2764c5aeff58285ea36e",
+          "search": true,
+          "choice": "answer_if_supported",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-3",
+          "tools": 3,
+          "packets": [
+            17253,
+            19809,
+            21308,
+            20883
+          ],
+          "kind": "caller",
+          "outcome": "6dc8f726ad453ba14857413e740b9c006913a39afcee269cd73807b11da15e8a",
+          "search": true,
+          "choice": "answer_if_supported",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-4",
+          "tools": 3,
+          "packets": [
+            17330,
+            19873,
+            21372,
+            20947
+          ],
+          "kind": "known",
+          "outcome": "e2163ae98679d4fe197a02a622d11872f4af9abf57f2ab8e57b9d46d6b80457c",
+          "search": true,
+          "choice": "answer_if_supported",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-5",
+          "tools": 3,
+          "packets": [
+            17184,
+            19855,
+            21354,
+            20929
+          ],
+          "kind": "known",
+          "outcome": "1e5fb079167fa5bd9656dd6d57ff342583ca9b28f63ac41911151ff060742d41",
+          "search": true,
+          "choice": "answer_if_supported",
+          "related": null,
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        }
+      ],
+      "preparation": [
+        {
+          "label": "publish",
+          "tools": 4,
+          "packets": [
+            15652,
+            18932,
+            21320,
+            21715,
+            21889
+          ]
+        },
+        {
+          "label": "prior",
+          "tools": 3,
+          "packets": [
+            15997,
+            17013,
+            19787,
+            19048
+          ]
+        },
+        {
+          "label": "method",
+          "tools": 2,
+          "packets": [
+            18444,
+            20655,
+            18294
+          ]
+        },
+        {
+          "label": "control-0",
+          "tools": 3,
+          "packets": [
+            17176,
+            17441,
+            18924,
+            18527
+          ]
+        },
+        {
+          "label": "control-1",
+          "tools": 2,
+          "packets": [
+            17214,
+            21761,
+            20351
+          ]
+        },
+        {
+          "label": "control-2",
+          "tools": 3,
+          "packets": [
+            17226,
+            19807,
+            21290,
+            20893
+          ]
+        },
+        {
+          "label": "control-3",
+          "tools": 2,
+          "packets": [
+            17227,
+            21783,
+            20373
+          ]
+        },
+        {
+          "label": "review",
+          "tools": 1,
+          "packets": [
+            18228,
+            23426
+          ]
+        }
+      ]
+    },
+    "related": {
+      "total": {
+        "decisions": 48,
+        "tools": 34,
+        "bytes": 937201
+      },
+      "reader": {
+        "decisions": 20,
+        "tools": 14,
+        "bytes": 396481
+      },
+      "turns": 14,
+      "maintenance": {
+        "decisions": 5,
+        "tools": 3,
+        "bytes": 99374
+      },
+      "evidence": [
+        "e6ba743e6b07f25bcff7253e2fdb56c3a1c87bea248531b8ea225040a6bc0a44",
+        "fdaf833235af417dd517308c133ec5fa115c731f54e630d9b086cebe16343ca3"
+      ],
+      "readings": [
+        {
+          "label": "new-0",
+          "tools": 2,
+          "packets": [
+            17289,
+            21828,
+            20432
+          ],
+          "kind": "known",
+          "outcome": "d8392cb4bcf4ed17b3af77105f37184d52bd0e1018e19b04b19e8847e93dc9c5",
+          "search": false,
+          "choice": "weigh_transfer",
+          "related": "candidate",
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-1",
+          "tools": 2,
+          "packets": [
+            17398,
+            21814,
+            20418
+          ],
+          "kind": "known",
+          "outcome": "aafd23ecfa1350fd3eee6b82029d80acd8ef3affa7c5f20bf9e3c079fa14fa49",
+          "search": false,
+          "choice": "weigh_transfer",
+          "related": "candidate",
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-2",
+          "tools": 3,
+          "packets": [
+            17278,
+            19812,
+            21256,
+            20886
+          ],
+          "kind": "discover",
+          "outcome": "ca07d06e456cf4c598ea20be612a714caf8296eb33af2764c5aeff58285ea36e",
+          "search": true,
+          "choice": "answer_if_supported",
+          "related": "supported",
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-3",
+          "tools": 3,
+          "packets": [
+            17287,
+            19809,
+            21253,
+            20883
+          ],
+          "kind": "caller",
+          "outcome": "6dc8f726ad453ba14857413e740b9c006913a39afcee269cd73807b11da15e8a",
+          "search": true,
+          "choice": "answer_if_supported",
+          "related": "supported",
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-4",
+          "tools": 2,
+          "packets": [
+            17364,
+            21711,
+            20435
+          ],
+          "kind": "known",
+          "outcome": "e2163ae98679d4fe197a02a622d11872f4af9abf57f2ab8e57b9d46d6b80457c",
+          "search": false,
+          "choice": "answer_if_supported",
+          "related": "supported",
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        },
+        {
+          "label": "new-5",
+          "tools": 2,
+          "packets": [
+            17218,
+            21693,
+            20417
+          ],
+          "kind": "known",
+          "outcome": "1e5fb079167fa5bd9656dd6d57ff342583ca9b28f63ac41911151ff060742d41",
+          "search": false,
+          "choice": "answer_if_supported",
+          "related": "supported",
+          "opening_tools": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60"
+        }
+      ],
+      "preparation": [
+        {
+          "label": "publish",
+          "tools": 4,
+          "packets": [
+            15652,
+            18932,
+            21320,
+            21715,
+            21889
+          ]
+        },
+        {
+          "label": "prior",
+          "tools": 3,
+          "packets": [
+            15997,
+            17013,
+            19787,
+            19048
+          ]
+        },
+        {
+          "label": "method",
+          "tools": 2,
+          "packets": [
+            18444,
+            20655,
+            18293
+          ]
+        },
+        {
+          "label": "control-0",
+          "tools": 3,
+          "packets": [
+            17176,
+            17441,
+            18924,
+            18527
+          ]
+        },
+        {
+          "label": "control-1",
+          "tools": 2,
+          "packets": [
+            17214,
+            21761,
+            20351
+          ]
+        },
+        {
+          "label": "control-2",
+          "tools": 3,
+          "packets": [
+            17226,
+            19807,
+            21290,
+            20893
+          ]
+        },
+        {
+          "label": "control-3",
+          "tools": 2,
+          "packets": [
+            17227,
+            21783,
+            20373
+          ]
+        },
+        {
+          "label": "review",
+          "tools": 1,
+          "packets": [
+            18262,
+            23720
+          ]
+        }
+      ]
+    }
+  },
+  "binary": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+  "helper": "5c8f4a2a538f9163e95f51c5a82e18f94778e8fc50fdd7da56b22c7c987d5b67",
+  "turns": 40,
+  "simulated": true,
+  "external_requests": 0,
+  "scored_readers": 18,
+  "scripted_fields_per_reader": 3,
+  "source": "33f2d327069b8a95196a07d913a579fe5b47b93e",
+  "reverse_order": [
+    "related",
+    "exact",
+    "report"
+  ],
+  "repeat_identical": true,
+  "raw_summary_sha256": [
+    "66679308e26273477fb17ce79bf96865ebeb9fe156c6a2db81797de736bf9131",
+    "c780c46130f8e567d357ee0b877d2173c6fa27f56f154add3ad3f53f9e900ac0"
+  ],
+  "interpretation": "Each arm has the same two comparison problems and six new questions. Scoring uses current visible file pages. Choices were fixed locally. The setup and any review are included in each total."
+}

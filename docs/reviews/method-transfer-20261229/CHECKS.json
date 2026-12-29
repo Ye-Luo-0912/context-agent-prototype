@@ -1,0 +1,158 @@
+{
+  "source": "33f2d327069b8a95196a07d913a579fe5b47b93e",
+  "implementation": "3c646363caa7e7bac6ec82269fea41e22fb2bd8b",
+  "base": "417114e36f644243cac0f1a781c16dbfc8854c42",
+  "binary": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+  "helper": "5c8f4a2a538f9163e95f51c5a82e18f94778e8fc50fdd7da56b22c7c987d5b67",
+  "source_inputs": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "rustfmt.toml",
+    "crates",
+    "scripts",
+    ".github/workflows/ci.yml",
+    "docs/TOOL_INVENTORY.json",
+    "docs/experiments/terminal-bench-pilot/selection.lock.json",
+    "docs/reviews/core-verification-audit-20261125/zero-ack.ndjson"
+  ],
+  "file_count": 7393,
+  "sha256_manifest": "fef6c29526d644c7c09f8a08d9fd1531c6f35af5bf2b04591e244602e2d6e95d",
+  "native_summary_sha256": {
+    "wire": "e6ec5f877fa04083a89147c004ca36973fc3206d16b82d481a943e5ebddf2d8c",
+    "wire-reverse": "82e09cf622995aadf0216589ee4d1e47387044ce35fb3ea90a706f9a10659420",
+    "guide_result": "29e028b8fd39679e81fb7670b7b66db6239a3945ea351a9bf067668147bf0165",
+    "guide_stewardship": "6a18c69dadbff1c2f7ba451f3a6e57bc0e9ec6ad81785dd12f2208c1217e3057",
+    "guide_learning": "e4b7017bacbe8c2297360d148b3646af7622c7a39879de1fda66c07f71e53467",
+    "selection_outcomes": "5f0928febdc82e0bb4e532615e72924564d1d416d6453e2e6512190203523283",
+    "decision_paths": "da3e85f6fb916b070456190194b7bc0514c2cc9bdd2d05e22869cfd7e85743da",
+    "source_reflection": "670333169beee9e617693a92a23995e0fc2cec9d8cb69169cca91ffdd5a16c2d",
+    "visible_line_choices": "890682e4c538eeffbb67800da86eabc7654723d8e4672b69af5d0fc61c610a83",
+    "memory_choices": "ce804df95678541e6b6e3b3ddb586a8418db07cab82c8431be6496571ea7180a",
+    "selection_transfer": "8fe173fb022c82377f76b49eb68c80c5523363934f9a6e9553f85d3cd52d6d89",
+    "evidence_choices": "dbb6b92c23e7cdecb905d081e0501a258ec3c0dc7c5870b89ee476affb7f9c66",
+    "final_opportunity": "7e5a66bf160ea37aea37dfb1f13fc0e6b01587d3f6dc7941f05aa996d22ad393",
+    "child_selection": "e22dfe5287db22d69c0fd079e2ce598844b4c55b1106fe1fa22b2a96b881c30e",
+    "independent_comparison": "f82f413254797e097f39f0398bdb8159c3ecd13fd263ff74e671095ef8764123",
+    "guide_discovery": "78ae135d36a5486f0fc831307842e1b999f2188a7a13b6fb665d99f0035b6c4c",
+    "context_choices": "2a79e1328e74e5c5369fad54f7f21c67438c9d35634ae4143bf2061b91dd6024",
+    "save_reply": "d3849ef4ef7ad72e826717987d4d1b52e1f5b499fca1f4ab853af1c0e7b04d5b",
+    "agency": "83f1e7f03e2fc4bb986373e47b27432d2b430da29c11f151d702708fa8ce88ac",
+    "adaptive_history": "571f2e1e5bfeca49953564c04f3ca1d45eb67d0420ff7a677e0cef1a37e4b917",
+    "adaptive": "8e345794d9deed3c993381cf5b6fea5f89cce91180afbdea66851ae9be0409c1",
+    "pace": "4624102f6512253e43406ffb5b7b90897354074a5ba7b23040c7f4cbaa89bb3d",
+    "judgment": "fd39feb902316a5fa7f06a96bcdace270466cc03dc30ab100c81f38f35503853",
+    "deliberate": "e04e291bb36824e1109eb2995336e8c60bdc06ad1c75086bb3f9ff6e2d38d595",
+    "transfer": "b41bcb0ce86ba8f7b3cf6850ede93eaf42e878e759fc4e23fb9b3b7b83984b34",
+    "route_trial": "9ae351d9aaaef566ecdbefe9a6baf329b21f215ff7ce7f90718f91a9f4406317",
+    "route_capacity": "48833398058e280eaf96fafe347dca95b19d6f0976019ded4d735dcd7a195a8a"
+  },
+  "earlier_cases": {
+    "earlier-method": {
+      "sha256": "ea7b0a76c7e1d13da4e89dacd6be81fa15aca77d208ebf5423ff39c9fc23d6ba",
+      "turns": 128,
+      "requests": 430
+    },
+    "earlier-value": {
+      "sha256": "3146263601f480c06d7a14f5954654ef69a0488bb6fcc05c9e2176010e8dffde",
+      "turns": 54,
+      "requests": 165
+    },
+    "earlier-cost": {
+      "sha256": "1c600d3ac09838d8e6213e9eea6099716d71f464dbf1c8051596e73d9b94005a",
+      "turns": 40,
+      "requests": 138
+    },
+    "choice_rehearsal": {
+      "plan": "8aa779942215bbd6bd97442d778074393dc2412b9f70333591b7bcd3331a6983",
+      "groups": 6,
+      "external_requests": 0,
+      "requests": 90
+    }
+  },
+  "rust_workspace": {
+    "harnesses": 167,
+    "passed": 4877,
+    "ignored": 35,
+    "failed": 0,
+    "filtered_harnesses_excluded": 9
+  },
+  "python": {
+    "scripts/tests": {
+      "total": 692,
+      "skipped": 22,
+      "passed": 670
+    },
+    "scripts/package_endurance_v3/tests": {
+      "total": 40,
+      "skipped": 0,
+      "passed": 40
+    },
+    "scripts/package_endurance_v4/tests": {
+      "total": 31,
+      "skipped": 0,
+      "passed": 31
+    },
+    "scripts/billing_endurance": {
+      "total": 29,
+      "skipped": 0,
+      "passed": 29
+    }
+  },
+  "skipped": {
+    "native command drain regression uses Linux shell": 1,
+    "native active-writer regression uses Linux shell": 1,
+    "symlink creation unavailable on this host": 1,
+    "bounded native drain uses Linux shell": 1,
+    "real SDK lifecycle requires Linux Harbor": 1,
+    "owned process group uses Linux signals": 2,
+    "real Harbor EnvVar serialization requires Linux runtime": 1,
+    "Harbor SDK is installed in the Linux test runtime": 1,
+    "real Harbor SDK required": 3,
+    "real Harbor constructor requires Linux runtime": 2,
+    "real Harbor start requires Linux runtime": 1,
+    "cgroup proof runs on Linux": 1,
+    "systemd host runs on Linux": 1,
+    "contained child directory is a Linux fixture": 1,
+    "SIGINT watchdog needs a POSIX child": 1,
+    "dangling symlink without Windows privilege": 2,
+    "opt-in real Windows/WSL service-manager boundary": 1
+  },
+  "focused": {
+    "contracts": 11,
+    "runtime": 60
+  },
+  "cargo_fmt": true,
+  "clippy_workspace_all_targets": true,
+  "workspace_build": true,
+  "host_check_all_targets": true,
+  "shared_tree_check": true,
+  "ci_shard_consistency": true,
+  "legacy_binaries": {
+    "initial": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+    "working_methods": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "value": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+    "guide_result": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "visible_line_choices": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c"
+  },
+  "note": "Local evidence only. Per-suite counts overlap. Receipt digests checked with original session artifacts. Filtered subprocess summaries are excluded.",
+  "first_workspace": {
+    "harnesses": 167,
+    "passed": 4876,
+    "failed": 1,
+    "ignored": 35,
+    "target": "agent-process --test windows_tree_cleanup",
+    "test": "concurrent_recovery_keeps_the_existing_helper_deadline",
+    "result": "Unconfirmed",
+    "os_error": 5,
+    "same_executable_runs": 24,
+    "tests_per_run": 4,
+    "successful_runs": 24,
+    "elapsed_ms": [
+      56,
+      99
+    ],
+    "separate_cargo_target": "4 passed, 0 failed",
+    "original_binary_sha256": "06086ddbdf9269bb1246dc437139425a740bb28cc060a5c037375ecdbcaa1966",
+    "note": "Cause unconfirmed. The full command was repeated without changing code, test assertions, timeouts or test thread count."
+  }
+}

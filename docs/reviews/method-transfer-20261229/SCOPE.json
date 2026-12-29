@@ -1,0 +1,55 @@
+{
+  "turns": 47,
+  "requests": 152,
+  "child_requests": 0,
+  "simulated": true,
+  "external_requests": 0,
+  "cases": {
+    "split": {
+      "turns": 12,
+      "order_independent": true,
+      "same_name_abstained": true,
+      "untouched_case_retained_counterexample": true,
+      "new_scope_unrated": true
+    },
+    "parking": {
+      "turns": 15,
+      "stale_refusals": 4,
+      "feedback_unchanged": true,
+      "withdrawn_stays_inactive": true
+    },
+    "merge": {
+      "turns": 14,
+      "duplicate_parked": true,
+      "peer_preserved": true,
+      "removal_did_not_reactivate": true,
+      "parked_reference_forgotten": true
+    },
+    "upgrade": {
+      "turns": 6,
+      "old_read": true,
+      "incompatible_reader_refused": true,
+      "no_backfill": true
+    }
+  },
+  "binary": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+  "helper": "5c8f4a2a538f9163e95f51c5a82e18f94778e8fc50fdd7da56b22c7c987d5b67",
+  "base": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+  "source": "33f2d327069b8a95196a07d913a579fe5b47b93e",
+  "raw_summary_sha256": "bb3f1c35e44cb957958db71438fd977dab129ecd1395521af7ce843e87d7abea",
+  "repeat_identical": true,
+  "message_sizes": {
+    "messages": {
+      "working_method": 22,
+      "method_review": 25
+    },
+    "serialized_totals": {
+      "working_method": 9933,
+      "method_review": 29471
+    },
+    "largest": {
+      "working_method": 534,
+      "method_review": 1679
+    }
+  }
+}

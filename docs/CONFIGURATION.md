@@ -613,6 +613,18 @@ mode extends `adaptive` and is off by default.
   Later corrections or a withdrawn report can stop it. Checkpoints
   containing `method_decision`, `when_quoted` or `method_use.read_first`
   require a compatible reader. See [deciding what to retain](AGENT_RUNTIME_SESSION.md#判断一条经验是否值得保留).
+- In the same profile, corrected inspections can partition one method
+  with `cases` instead of `when_quoted`. Each case matches the focus
+  plus an exact set of quoted, source-grounded fields. Only a
+  `trace_uses` case with `try_related=true` can offer a cross-question
+  comparison. This requires independent reports on two comparable
+  pairs. A successful transfer never creates a new control pair.
+  The owner can use `pause_method`, `merge_method` and `recheck_method`
+  after a consumed list. A merge parks a duplicate locally, preserving
+  its source and the other owner's records. Rechecking requires current
+  inputs and never runs a verification command. New case, control and
+  transfer records need a compatible reader. See
+  [scoped method management](AGENT_RUNTIME_SESSION.md#按问题范围整理方法并尝试跨题复用).
 - On eligible inspections, `evidence_pace.effort` can offer a targeted
   check, a conditional independent review or an ordinary reply based on
   current originals, the remaining decision ceiling and the actual
