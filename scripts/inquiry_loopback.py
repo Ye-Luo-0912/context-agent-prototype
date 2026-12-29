@@ -115,6 +115,7 @@ CARDS = {
     "guide_learning",
     "method_review",
     "method_attention",
+    "investigation_status",
     "working_method",
     "source_recheck",
     "guide_alternative",
@@ -237,6 +238,7 @@ async def run(
     withdraw=False,
     views=False,
     context_choices=False,
+    committed_replies=False,
     additional=None,
     no_grep=False,
     local_decision_limit=None,
@@ -381,6 +383,8 @@ async def run(
             cfg["environment"].update(FOCUS_AGENT_CONTEXT_BLOCKS="1", FOCUS_AGENT_READ_VIEW="1")
         if context_choices:
             cfg["environment"].update(FOCUS_AGENT_CONTEXT_BLOCKS="1", FOCUS_AGENT_CONTEXT_CHOICES="1")
+        if committed_replies:
+            cfg["environment"]["FOCUS_AGENT_DIRECTION_HISTORY"] = "replies"
         if no_grep:
             cfg["disabled_tools"].append("search.grep")
         if not feedback:

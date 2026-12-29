@@ -242,7 +242,13 @@ def checkpoint_rows(root, owner):
                               and len(use["ids"]) == 1, "unbound opt-in")
                     if "related" in use:
                         rel = use["related"]
-                        check(set(rel) == {"question", "evidence", "basis", "stage"}
+                        if "generalized" in rel:
+                            group = rel["generalized"]
+                            check(set(group) == {"id", "unless"} and "purpose" in use
+                                  and group["id"] not in use["ids"] and group["unless"] in
+                                  {"caller_override", "different_conditions", "verification_required"},
+                                  "invalid synthesized strategy")
+                        check(set(rel) - {"generalized"} == {"question", "evidence", "basis", "stage"}
                               and rel["question"] == r["question"] and "policy_since" in use and "read_first" not in use
                               and rel["stage"] in ("candidate", "supported") and len(use["ids"]) == 1
                               and use["check"] == "trace_uses"
@@ -260,8 +266,20 @@ def checkpoint_rows(root, owner):
                               and use["check"] == "trace_uses" and r["searches"] == 1 and r["batches"] == 2
                               and any(k["traced"] and k["digest"] == use["focus"] for k in r["grounding"]["terms"]),
                               "unconfirmed change after read")
+                    if "expanded" in use:
+                        extra = use["expanded"]
+                        check(set(extra) == {"inputs", "evidence", "exception"}
+                              and extra["exception"] in ("trace_callers", "check_exception")
+                              and "fit" not in use and "after_read" not in use and "purpose" in use
+                              and len(use["ids"]) == 1 and r["searches"] == 1 and r["batches"] == 3
+                              and not r["grounding"]["together"] and r["grounding"]["files"] in (3, 4)
+                              and r["tools"] == r["grounding"]["files"] + 1
+                              and all(len(extra[k]) == 64 and extra[k] != r[k] for k in ("inputs", "evidence"))
+                              and any(x["traced"] and x["digest"] == use["focus"]
+                                      and x["occurrences_in_files"] >= 3 for x in r["grounding"]["terms"]),
+                              "unconfirmed source expansion")
                     check(set(use) - {"after", "when_quoted", "read_first", "scope", "related", "policy_since",
-                                      "purpose", "fit", "after_read"} == {"ids", "focus", "check"}
+                                      "purpose", "fit", "after_read", "expanded"} == {"ids", "focus", "check"}
                           and len(use["focus"]) == 64
                           and ("when_quoted" not in use or len(use["when_quoted"]) == 64)
                           and ("after" not in use or len(use["after"]) == 64)
@@ -283,20 +301,46 @@ def checkpoint_rows(root, owner):
                                       for b in entry["bindings"]), "invalid bindings")
                     if "reviewed" in entry:
                         ack = entry["reviewed"]
-                        check(set(ack) - {"replaces"} == {"id", "method_id", "revision", "basis"}
+                        check(set(ack) - {"replaces", "review_after"} == {"id", "method_id", "revision", "basis"}
                               and ack["method_id"] == entry["stamp"]["edit"]["id"]
                               and ack["id"] != ack["method_id"] and len(ack["basis"]) == 64
                               and ack["revision"] >= 1 and ("replaces" in ack) == (ack["revision"] > 1),
                               "bad method review")
-                    check(set(entry) - {"bindings", "control", "reviewed"} == {"claim", "stamp"} and "grounding" in r
+                    if "watched" in entry or "review_after" in entry.get("reviewed", {}):
+                        boundary = entry["watched"]
+                        check(entry["reviewed"]["review_after"] in (2, 4) and 0 < len(boundary) <= 32
+                              and sorted(set(boundary)) == boundary and all(len(x) == 64 for x in boundary),
+                              "unbound review window")
+                    if "prior_actions" in entry:
+                        check(type(entry["prior_actions"]) is int and entry["prior_actions"] > 0,
+                              "invalid earlier maintenance count")
+                    if "strategy" in entry:
+                        plan = entry["strategy"]
+                        ref = plan["edit"]
+                        check(set(plan) - {"claim"} == {"edit"}
+                              and set(ref) - {"replaces", "unless"} == {"id", "method_id", "revision", "basis"}
+                              and ref["method_id"] == entry["stamp"]["edit"]["id"]
+                              and ref["revision"] > 0 and ("replaces" in ref) == (ref["revision"] > 1)
+                              and ("claim" in plan) == ("unless" in ref) == (ref["revision"] % 2 == 1)
+                              and ref["id"] != ref["method_id"] and len(ref["basis"]) == 64, "invalid strategy edit")
+                        if "claim" in plan:
+                            claim = plan["claim"]
+                            check(set(claim) == {"principle", "counterexample", "unless"}
+                                  and claim["unless"] == ref["unless"]
+                                  and all(0 < len(claim[k].encode()) <= 256 for k in ("principle", "counterexample")),
+                                  "unbound strategy")
+                    check(set(entry) - {"bindings", "control", "reviewed", "watched", "prior_actions", "strategy"}
+                          == {"claim", "stamp"} and "grounding" in r
                           and set(entry["claim"]) - {"when_quoted", "cases"} == {"focus", "check", "principle", "counterexample"}
                           and ("when_quoted" in entry["claim"]) == ("when_quoted" in entry["stamp"])
                           and ("when_quoted" not in entry["stamp"] or len(entry["stamp"]["when_quoted"]) == 64)
                           and entry["stamp"]["edit"]["basis_turn"] == r["turn"]
                           and entry["stamp"]["check"] == entry["claim"]["check"], "unbound private method")
-                    # The only new free text is the explicitly saved owner's claim.
-                    # Keep checking all other fields, including its typed stamp.
-                    r = dict(r, method={k: v for k, v in entry.items() if k != "claim"})
+                    # Only the two explicit, private claims may contain text.
+                    redacted = {k: v for k, v in entry.items() if k != "claim"}
+                    if "strategy" in redacted:
+                        redacted["strategy"] = {"edit": redacted["strategy"]["edit"]}
+                    r = dict(r, method=redacted)
                 if "proposal" in r:
                     proposal = r["proposal"]
                     edit = proposal["edit"]
