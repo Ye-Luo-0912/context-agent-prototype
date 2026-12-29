@@ -64,6 +64,7 @@ pub(crate) struct Change {
     pub trial: Option<agent_contracts::GuideTrialEdit>,
     pub method: Option<agent_contracts::GuideMethodEdit>,
     pub method_decision: Option<agent_contracts::GuideMethodDecision>,
+    pub method_control: Option<agent_contracts::GuideMethodControl>,
     pub verify_check: Option<guide_outcomes::results::Check>,
     pub verify_inputs: Option<ContentDigest>,
     holds: Holds,
@@ -219,10 +220,48 @@ impl TaskNotes {
             sample,
             action: GuideLearningAction::SkipMethod,
             method_decision: Some(decision),
+            method_control: None,
             method: None,
             trial: None,
             verify_inputs: Some(inputs),
             verify_check: check,
+            holds: self.guide_learning.clone(),
+            history: self.guide_history.clone(),
+            outcomes,
+        })
+    }
+
+    pub(crate) fn prepare_method_control(
+        &self,
+        sample: Sample,
+        menu: guide_outcomes::methods::Menu,
+        id: agent_contracts::OperationId,
+        state: agent_contracts::GuideMethodState,
+    ) -> Option<Change> {
+        use agent_contracts::GuideMethodState as Status;
+        if !self.samples(sample.owner).contains(&sample)
+            || self.guide_learning.paused(sample.key)
+            || matches!(state, Status::Merged { .. }) && sample.state.is_some()
+        {
+            return None;
+        }
+        let action = match state {
+            Status::Paused => GuideLearningAction::PauseMethod,
+            Status::Merged { .. } => GuideLearningAction::MergeMethod,
+            Status::Active => GuideLearningAction::RecheckMethod,
+        };
+        let mut outcomes = self.guide_outcomes.clone();
+        let (control, verify_inputs, verify_check) =
+            outcomes.control_method(sample.owner, sample.key, menu, id, state)?;
+        Some(Change {
+            sample,
+            action,
+            trial: None,
+            method: None,
+            method_decision: None,
+            method_control: Some(control),
+            verify_inputs,
+            verify_check,
             holds: self.guide_learning.clone(),
             history: self.guide_history.clone(),
             outcomes,
@@ -252,6 +291,7 @@ impl TaskNotes {
             sample,
             action,
             method: Some(edit.stamp),
+            method_control: None,
             method_decision: None,
             verify_inputs: edit.inputs,
             verify_check: edit.check,
@@ -289,6 +329,7 @@ impl TaskNotes {
             sample,
             action,
             trial: Some(trial),
+            method_control: None,
             method_decision: None,
             method: None,
             verify_check: None,
@@ -356,6 +397,7 @@ impl TaskNotes {
             holds,
             history,
             outcomes,
+            method_control: None,
         })
     }
 }

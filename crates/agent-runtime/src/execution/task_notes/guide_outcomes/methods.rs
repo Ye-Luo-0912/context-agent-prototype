@@ -15,6 +15,9 @@ use agent_contracts::{
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
+mod organization;
+use agent_contracts::{GuideMethodControl as Control, GuideMethodState as Status};
+pub(crate) use organization::signature;
 const MAX_METHODS: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +82,10 @@ impl Grounding {
 pub(crate) struct Method {
     pub stamp: Edit,
     pub claim: GuideMethod,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    bindings: Vec<organization::Binding>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    control: Option<Box<Control>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,6 +103,12 @@ pub(crate) struct Use {
     /// A subsequent successful reply is still a separate observation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_first: Option<Box<super::value::Pair>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<ContentDigest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_since: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub related: Option<Box<super::related::Offer>>,
     pub focus: ContentDigest,
     pub check: Kind,
 }
@@ -159,6 +172,12 @@ impl Outcome {
             })
             && self.method_use.as_deref().is_none_or(|m| {
                 m.when_quoted != Some(m.focus)
+                    && (m.scope.is_none()
+                        || (m.when_quoted.is_none() && m.check != Kind::RecheckSuite))
+                    && m.policy_since.is_none_or(|v| {
+                        v > 0 && m.check == Kind::TraceUses && m.scope.is_some() && m.ids.len() == 1
+                    })
+                    && m.related.as_deref().is_none_or(|a| a.valid_for(self, m))
                     && m.read_first
                         .as_deref()
                         .is_none_or(|pair| pair.valid_for(self, m))
@@ -179,6 +198,7 @@ impl Outcome {
                     && (e.revision > 1) == e.replaces.is_some()
                     && e.replaces.is_none_or(|id| !id.0.is_nil() && id != e.id)
                     && m.claim.validate().is_ok()
+                    && m.valid_structure(self)
                     && m.stamp.focus == token(&m.claim.focus)
                     && m.stamp.check == m.claim.check
                     && m.stamp.when_quoted == m.claim.when_quoted.as_deref().map(token)
@@ -196,6 +216,7 @@ pub(crate) struct Menu {
     pub source: Option<(TurnId, Basis)>,
     pub existing: Option<Edit>,
     pub decision: Option<Decision>,
+    pub control: Option<Control>,
 }
 
 impl Menu {
@@ -224,6 +245,22 @@ impl History {
                 if keys.contains(&row.key) || !ids.insert(m.stamp.edit.id) {
                     return false;
                 }
+                if let Some(c) = &m.control
+                    && !ids.insert(c.id)
+                {
+                    return false;
+                }
+                for prior in m
+                    .bindings
+                    .iter()
+                    .map(|b| b.born)
+                    .filter(|v| *v != m.stamp.edit.id)
+                    .collect::<HashSet<_>>()
+                {
+                    if !ids.insert(prior) {
+                        return false;
+                    }
+                }
                 keys.push(row.key);
             }
             if let Some(d) = &row.method_decision
@@ -240,6 +277,7 @@ impl History {
             source: None,
             existing: None,
             decision: None,
+            control: None,
         };
         for r in self
             .0
@@ -249,6 +287,7 @@ impl History {
         {
             if let Some(method) = &r.method {
                 m.existing = Some(method.stamp);
+                m.control = method.control.as_deref().copied();
             }
             if !paused
                 && m.source.is_none()
@@ -261,6 +300,10 @@ impl History {
                     .copied()
                     .filter(|d| d.basis == basis);
             }
+        }
+        if m.parked() {
+            m.source = None;
+            m.decision = None;
         }
         (m.source.is_some() || m.existing.is_some()).then_some(m)
     }
@@ -332,6 +375,7 @@ impl History {
                 let r = self.row(owner, key, turn)?;
                 let focus = token(&rule.focus);
                 let when_quoted = rule.when_quoted.as_deref().map(token);
+                let case_plan = organization::plan(rule);
                 if !r.permits(focus, rule.check)
                     || when_quoted
                         .is_some_and(|d| !r.grounding.as_ref().is_some_and(|g| g.contains(d)))
@@ -340,7 +384,8 @@ impl History {
                         old.edit.basis_turn == turn
                             && old.focus == focus
                             && old.when_quoted == when_quoted
-                            && old.check == rule.check
+                            && old.case_plan == case_plan
+                            && (case_plan.is_some() || old.check == rule.check)
                             && old.basis == basis
                     })
                 {
@@ -350,13 +395,11 @@ impl History {
                     edit: edit_id(turn)?,
                     basis,
                     when_quoted,
+                    case_plan,
                     focus,
                     check: rule.check,
                 };
-                update = Some(Method {
-                    claim: rule.clone(),
-                    stamp,
-                });
+                update = Some(Method::create(stamp, rule, r.method.as_deref()));
                 Mutation {
                     stamp,
                     inputs: Some(r.inputs?),
@@ -414,6 +457,7 @@ pub(crate) enum State {
     Proposed,
     Observed,
     Supported,
+    CompareOnly,
     Unused,
     Counterexample,
     DifferentPriorities,
@@ -439,6 +483,9 @@ pub(crate) struct Review {
     pub contributors: usize,
     pub outcomes: Outcomes,
     pub value: super::value::Value,
+    scope: Option<ContentDigest>,
+    pub(crate) kind: Kind,
+    policy_since: Option<u64>,
     ids: Vec<OperationId>,
     after: Option<ContentDigest>,
 }
@@ -447,15 +494,18 @@ impl Review {
     pub(crate) fn exposure(&self) -> Option<Use> {
         matches!(
             self.state,
-            State::Proposed | State::Observed | State::Supported
+            State::Proposed | State::Observed | State::Supported | State::CompareOnly
         )
         .then(|| Use {
             ids: self.ids.clone(),
             after: self.after,
             when_quoted: self.stamp.when_quoted,
             read_first: self.value.read_first.map(Box::new),
+            scope: self.scope,
+            policy_since: self.policy_since,
+            related: self.value.related.offer.map(Box::new),
             focus: self.stamp.focus,
-            check: self.stamp.check,
+            check: self.kind,
         })
     }
 }
@@ -467,24 +517,42 @@ struct Source {
     inputs: ContentDigest,
     check: Option<Check>,
     active: bool,
+    basis_active: bool,
+    scope: Option<ContentDigest>,
+    kind: Kind,
+    born: OperationId,
+    policy_since: Option<u64>,
 }
 
 impl Source {
     fn from(r: &Outcome) -> Option<Self> {
         let stamp = r.method.as_ref()?.stamp;
+        let basis_active = r.method_basis() == Some(stamp.basis);
         Some(Self {
             stamp,
             owner: r.owner,
             inputs: r.inputs?,
             check: r.check,
-            active: r.method_basis() == Some(stamp.basis),
+            basis_active,
+            active: basis_active
+                && r.method
+                    .as_ref()?
+                    .control
+                    .as_deref()
+                    .is_none_or(|c| c.state == Status::Active),
+            scope: None,
+            kind: stamp.check,
+            born: stamp.edit.id,
+            policy_since: None,
         })
     }
 
     fn compatible(self, other: Self) -> bool {
         self.stamp.focus == other.stamp.focus
             && self.stamp.when_quoted == other.stamp.when_quoted
-            && self.stamp.check == other.stamp.check
+            && self.kind == other.kind
+            && self.scope == other.scope
+            && self.policy_since.is_some() == other.policy_since.is_some()
             && self.check == other.check
             && self.inputs == other.inputs
     }
@@ -493,16 +561,21 @@ impl Source {
         let seen = row.method_use.as_ref()?;
         if row.owner == self.owner
             || row.inputs != Some(self.inputs)
-            || self.stamp.check != seen.check
+            || self.kind != seen.check
+            || self.scope != seen.scope
             || self.stamp.focus != seen.focus
             || self.stamp.when_quoted != seen.when_quoted
-            || !seen.ids.contains(&self.stamp.edit.id)
+            || !seen.ids.contains(&self.born)
         {
             return None;
         }
         let pages = row.grounding.as_ref()?;
         let term = pages.terms.iter().find(|s| s.digest == seen.focus)?;
-        if seen.when_quoted.is_some_and(|d| !pages.contains(d)) {
+        if seen.when_quoted.is_some_and(|d| !pages.contains(d))
+            || self
+                .scope
+                .is_some_and(|d| signature(pages.terms.iter().map(|t| t.digest)) != d)
+        {
             return None;
         }
         let result = match (self.check, row.check) {
@@ -546,6 +619,7 @@ enum Response {
 }
 
 pub(crate) struct Study<'a> {
+    reader: TaskId,
     rows: Vec<&'a Outcome>,
     sources: Vec<Source>,
 }
@@ -566,20 +640,46 @@ impl<'a> Study<'a> {
             if !tasks.insert(task) {
                 return None;
             }
+            let mut found = false;
             for r in h.0.iter().filter(|r| r.key == key) {
                 if task != r.owner || !turns.insert(r.turn) || !r.valid() {
                     return None;
                 }
                 if let Some(s) = Source::from(r) {
-                    if !ids.insert(s.stamp.edit.id) {
+                    if found || !ids.insert(s.stamp.edit.id) {
                         return None;
                     }
-                    sources.push(s);
+                    found = true;
+                    let method = r.method.as_deref()?;
+                    if method.bindings.is_empty() {
+                        sources.push(s);
+                    } else {
+                        let mut previous = HashSet::new();
+                        for (case, b) in method.claim.cases.iter().zip(&method.bindings) {
+                            if b.born != s.stamp.edit.id
+                                && previous.insert(b.born)
+                                && !ids.insert(b.born)
+                            {
+                                return None;
+                            }
+                            sources.push(Source {
+                                scope: Some(b.scope),
+                                kind: case.check,
+                                born: b.born,
+                                policy_since: b.policy_since,
+                                ..s
+                            });
+                        }
+                    }
                 }
                 rows.push(r);
             }
         }
-        Some(Self { rows, sources })
+        Some(Self {
+            reader: owner,
+            rows,
+            sources,
+        })
     }
 
     /// Only count other tasks that read the same complete evidence for
@@ -665,6 +765,7 @@ impl<'a> Study<'a> {
         verifier: Option<(ContentDigest, ContentDigest)>,
         question: ContentDigest,
     ) -> Option<Review> {
+        let requested = signature(names.iter().copied());
         let sources = self
             .sources
             .iter()
@@ -673,27 +774,59 @@ impl<'a> Study<'a> {
                 s.active
                     && s.inputs == inputs
                     && names.contains(&s.stamp.focus)
+                    && s.scope.is_none_or(|d| d == requested)
                     && s.stamp.when_quoted.is_none_or(|d| names.contains(&d))
                     && s.check
                         .is_none_or(|c| verifier == Some((c.recipe, c.source)))
             })
             .collect::<Vec<_>>();
-        self.review(&sources, Some(question))
-    }
-
-    pub(crate) fn owner(&self, owner: TaskId) -> Option<(Review, [usize; 2])> {
-        let mine = self.sources.iter().find(|s| s.owner == owner)?;
-        let mut overlaps = [0, 0];
-        for s in self.sources.iter().filter(|s| {
-            s.active
-                && s.owner != owner
-                && s.inputs == mine.inputs
-                && s.stamp.focus == mine.stamp.focus
-                && s.stamp.when_quoted == mine.stamp.when_quoted
-        }) {
-            overlaps[usize::from(!mine.compatible(*s))] += 1;
+        let mut review = self.review(&sources, Some(question))?;
+        // A repeated control can arrive in either order. If both direct
+        // arms ran first, a dormant case still has one chance to compare
+        // this particular question. Do not revive it for unrelated tasks.
+        if review.state == State::Unused
+            && !review.value.related.has_correction()
+            && let [source] = sources.as_slice()
+            && source.owner != self.reader
+            && source.policy_since.is_some()
+        {
+            let mut prior = self
+                .rows
+                .iter()
+                .copied()
+                .filter(|r| r.question == question && r.inputs == Some(inputs));
+            if let Some(row) = prior.next()
+                && prior.next().is_none()
+                && row.owner != self.reader
+                && source.response(row) == Some(Response::Unused)
+                && row
+                    .feedback
+                    .is_some_and(|f| f.result == ReplyResult::Worked)
+                && row.method_use.as_ref().is_some_and(|m| {
+                    m.policy_since == source.policy_since
+                        && m.read_first.is_none()
+                        && m.related.is_none()
+                })
+                && super::value::route(row) == Some(super::value::Path::Originals)
+            {
+                review.state = State::CompareOnly;
+            }
         }
-        Some((self.review(std::slice::from_ref(mine), None)?, overlaps))
+        // An already reported question (including the original failure)
+        // cannot count as a new question for a cross-question trial.
+        if review.value.related.offer.is_some()
+            && self.rows.iter().any(|r| {
+                r.question == question
+                    && r.inputs == Some(inputs)
+                    && r.method_use.as_ref().is_none_or(|m| m.related.is_none())
+                    && (r.check.is_some()
+                        || r.feedback
+                            .is_some_and(|f| f.result != ReplyResult::Withdrawn))
+            })
+        {
+            review.value.related.offer = None;
+        }
+        Some(review)
     }
 
     fn review(&self, sources: &[Source], question: Option<ContentDigest>) -> Option<Review> {
@@ -704,10 +837,13 @@ impl<'a> Study<'a> {
             contributors: sources.len(),
             outcomes: Outcomes::default(),
             value: Default::default(),
+            kind: base.kind,
+            policy_since: base.policy_since.filter(|_| sources.len() == 1),
+            scope: base.scope,
             ids: vec![],
             after: None,
         };
-        if !base.active {
+        if !base.basis_active {
             review.state = State::SourceWithdrawn;
             return Some(review);
         }
@@ -715,14 +851,17 @@ impl<'a> Study<'a> {
             review.state = State::DifferentPriorities;
             return Some(review);
         }
-        review.ids = sources.iter().map(|s| s.stamp.edit.id).collect();
-        if sources.len() == 1 && base.check.is_none() && base.stamp.check == Kind::TraceUses {
+        review.ids = sources.iter().map(|s| s.born).collect();
+        let mut compared = HashSet::new();
+        if sources.len() == 1 && base.check.is_none() && base.kind == Kind::TraceUses {
             review.value = super::value::Value::compare(
                 self.rows
                     .iter()
                     .copied()
                     .filter(|r| base.response(r).is_some()),
                 question,
+                base.policy_since,
+                &mut compared,
             );
         }
         let mut selected = std::collections::HashMap::new();
@@ -740,7 +879,7 @@ impl<'a> Study<'a> {
             if vote == Response::Unused
                 && r.method_use
                     .as_ref()
-                    .is_some_and(|m| m.read_first.is_some())
+                    .is_some_and(|m| m.read_first.is_some() || m.related.is_some())
             {
                 continue;
             }
@@ -763,6 +902,9 @@ impl<'a> Study<'a> {
         for (_, (v, r)) in selected {
             if v == Response::Unused {
                 o.unused += 1;
+                if compared.contains(&r.turn) {
+                    continue;
+                }
                 if r.method_use
                     .as_ref()
                     .is_some_and(|m| m.after == review.after)

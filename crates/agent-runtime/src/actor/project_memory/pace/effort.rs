@@ -95,7 +95,7 @@ fn adapt(
             ordinary.reason = "different_methods";
             return ordinary;
         }
-        Practice::Unused => {
+        Practice::Unused | Practice::CompareOnly => {
             ordinary.reason = "unused_method";
             if ordinary.action == "independent_if_needed" {
                 ordinary.action = "compare_sources";
@@ -143,6 +143,8 @@ impl ActiveTurn {
     /// Recover a literal only from this task's own current question.
     pub(super) fn method_search_name(&self, owner: TaskId) -> Option<&str> {
         let usage = self.received_method(owner)?.exposure.as_ref()?;
+        // Even a supported transfer is about a different question.
+        // Keep one way to challenge it after reading the originals.
         if usage.check != agent_contracts::GuideMethodCheck::TraceUses || usage.read_first.is_some()
         {
             return None;
@@ -257,6 +259,57 @@ impl RuntimeActor {
             };
             if usage.when_quoted.is_some_and(|d| !g.contains(d)) {
                 return Some(ordinary);
+            }
+            if let Some(scope) = usage.scope {
+                use crate::execution::task_notes::guide_outcomes::{
+                    methods::signature, related::Stage,
+                };
+                if uncovered || signature(g.terms.iter().map(|t| t.digest)) != scope {
+                    return Some(ordinary);
+                }
+                if let Some(test) = usage.related.as_deref() {
+                    if !g.together
+                        || term.occurrences_in_files < 2
+                        || super::super::outcomes::evidence_digest(&windows) != Some(test.evidence)
+                    {
+                        return Some(ordinary);
+                    }
+                    if term.traced || test.stage == Stage::Supported {
+                        return Some(Choice {
+                            action: "answer_if_supported",
+                            reason: if term.traced {
+                                "uses_checked"
+                            } else {
+                                "related_reports"
+                            },
+                            guidance: "Verify the current purpose and exceptions. Answer if supported. Trace actual callers if a difference matters.",
+                        });
+                    }
+                    if actions >= 2
+                        && input.tool_schemas.iter().any(|t| {
+                            t.name == "search.grep"
+                                && t.risk == ToolRisk::ReadOnly
+                                && t.input_schema["properties"].get("literal").is_some()
+                        })
+                    {
+                        return Some(Choice {
+                            action: "weigh_transfer",
+                            reason: "related_question",
+                            guidance: "Do the same facts answer this different question? If yes, answer from the originals. If the purpose or override differs, inspect actual callers.",
+                        });
+                    }
+                    return Some(ordinary);
+                }
+                if signal.related_problem
+                    && ordinary.action == "independent_if_needed"
+                    && !term.traced
+                {
+                    return Some(Choice {
+                        action: "independent_if_needed",
+                        reason: "related_corrected",
+                        guidance: "An earlier reply without search needed correction. Inspect the exception, or seek an independent review if the disagreement still matters.",
+                    });
+                }
             }
             if let Some(pair) = usage.read_first.as_deref() {
                 if !uncovered

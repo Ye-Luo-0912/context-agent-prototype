@@ -57,17 +57,19 @@ pub(crate) struct Value {
     pub read_first: Option<Pair>,
     #[serde(skip)]
     pub current_read_corrected: bool,
+    #[serde(skip)]
+    pub related: super::related::Transfer,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Path {
+pub(super) enum Path {
     Search,
     Originals,
 }
 
 /// Isolate a single literal search. No trial, guide lookup, additional
 /// tools, partial pages or failed verification can explain the difference.
-fn route(row: &Outcome) -> Option<Path> {
+pub(super) fn route(row: &Outcome) -> Option<Path> {
     let use_ = row.method_use.as_deref()?;
     if use_.check != GuideMethodCheck::TraceUses
         || use_.ids.len() != 1
@@ -108,13 +110,22 @@ impl Value {
     pub(super) fn compare<'a>(
         rows: impl Iterator<Item = &'a Outcome>,
         current: Option<ContentDigest>,
+        policy_since: Option<u64>,
+        compared: &mut HashSet<agent_contracts::TurnId>,
     ) -> Self {
+        let mut related = super::related::Study::default();
         let mut cases: HashMap<ContentDigest, Cases<'a>> = HashMap::new();
         let mut owners: HashMap<TaskId, usize> = HashMap::new();
         for row in rows {
             let Some(method) = row.method_use.as_ref() else {
                 continue;
             };
+            if policy_since.is_some() {
+                related.observe(row);
+            }
+            if method.related.is_some() {
+                continue;
+            }
             let cases = cases.entry(row.question).or_default();
             let path = route(row);
             if method.read_first.is_some() {
@@ -172,6 +183,9 @@ impl Value {
             {
                 continue;
             }
+            // A paired, rated direct path is evidence about the search.
+            // Leave single, mismatched and unreported omissions alone.
+            compared.insert(without.turn);
             match (with.needs_correction(), without.needs_correction()) {
                 (false, false) => value.both_worked += 1,
                 (true, false) => {
@@ -223,9 +237,20 @@ impl Value {
                     }
                 }
             }
+            if !blocked
+                && policy_since.is_some()
+                && [with, without]
+                    .iter()
+                    .all(|r| r.method_use.as_ref().and_then(|m| m.policy_since) == policy_since)
+            {
+                related.control(pair, with, without);
+            }
             if !blocked && Some(question) == current {
                 value.read_first = Some(pair);
             }
+        }
+        if let Some(version) = policy_since {
+            value.related = related.resolve(current, version);
         }
         value
     }

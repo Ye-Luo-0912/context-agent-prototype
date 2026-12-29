@@ -491,12 +491,17 @@ impl ActiveTurn {
             GuideLearningAction::RememberMethod
                 | GuideLearningAction::RetireMethod
                 | GuideLearningAction::SkipMethod
+                | GuideLearningAction::PauseMethod
+                | GuideLearningAction::MergeMethod
+                | GuideLearningAction::RecheckMethod
         ) {
-            let (_, menu, allow_save) = offer
+            let allowed = offer
                 .methods
                 .as_ref()
-                .and_then(|s| s.menus.iter().find(|(i, _, _)| *i == index))
+                .and_then(|s| s.menus.iter().find(|entry| entry.index == index))
                 .ok_or_else(missing)?;
+            let menu = &allowed.menu;
+            let allow_save = allowed.save;
             if !self
                 .tool_surface
                 .as_ref()
@@ -504,8 +509,24 @@ impl ActiveTurn {
             {
                 return Err(missing());
             }
+            if matches!(
+                action,
+                GuideLearningAction::PauseMethod
+                    | GuideLearningAction::MergeMethod
+                    | GuideLearningAction::RecheckMethod
+            ) {
+                let state = allowed.control(action).ok_or_else(missing)?;
+                if method.is_some() || skip_reason.is_some() {
+                    return Err(missing());
+                }
+                return self
+                    .execution
+                    .task_notes
+                    .prepare_method_control(*sample, *menu, operation_id, state)
+                    .ok_or_else(missing);
+            }
             if action == GuideLearningAction::SkipMethod {
-                if !*allow_save || !menu.can_skip() || method.is_some() {
+                if !allow_save || !menu.can_skip() || method.is_some() {
                     return Err(missing());
                 }
                 return self
@@ -519,7 +540,7 @@ impl ActiveTurn {
                     )
                     .ok_or_else(missing);
             }
-            if action == GuideLearningAction::RememberMethod && !*allow_save {
+            if action == GuideLearningAction::RememberMethod && !allow_save {
                 return Err(missing());
             }
             return self.execution.task_notes.prepare_method(*sample,action,*menu,operation_id,method)

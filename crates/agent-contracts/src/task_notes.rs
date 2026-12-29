@@ -163,6 +163,9 @@ pub enum GuideLearningAction {
     WithdrawTrial,
     RememberMethod,
     RetireMethod,
+    PauseMethod,
+    MergeMethod,
+    RecheckMethod,
     /// Decline to generalize this particular correction. Never grades
     /// the answer or withdraws a working method.
     SkipMethod,
@@ -204,6 +207,40 @@ pub struct GuideMethodDecision {
     pub disposition: GuideMethodDisposition,
 }
 
+/// A model-authored partition of the questions about one focus. All
+/// fields must be distinct, quoted and grounded. Unlisted sets abstain.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideMethodCase {
+    pub fields: Vec<String>,
+    pub check: GuideMethodCheck,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub try_related: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideMethodState {
+    Paused,
+    /// A local reference to one equivalent active revision. No text,
+    /// evidence or ownership is copied from the other task.
+    Merged {
+        peer: ContentDigest,
+    },
+    Active,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideMethodControl {
+    pub id: crate::OperationId,
+    pub method_id: crate::OperationId,
+    pub revision: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<crate::OperationId>,
+    pub state: GuideMethodState,
+}
+
 /// Private, model-authored claims. Cross-task projections carry the
 /// typed check and match the focus against the new directive.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,9 +251,27 @@ pub struct GuideMethod {
     /// a subsequent question. Does not grant access to any source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when_quoted: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "method_cases"
+    )]
+    pub cases: Vec<GuideMethodCase>,
     pub check: GuideMethodCheck,
     pub principle: String,
     pub counterexample: String,
+}
+
+// Omission keeps the legacy method. A supplied empty partition could
+// otherwise accidentally turn a narrowly intended edit into a broad one.
+fn method_cases<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<GuideMethodCase>, D::Error> {
+    let cases = Vec::<GuideMethodCase>::deserialize(d)?;
+    if !(1..=3).contains(&cases.len()) {
+        return Err(serde::de::Error::custom(
+            "Use one to three cases or omit cases.",
+        ));
+    }
+    Ok(cases)
 }
 
 impl GuideMethod {
@@ -241,6 +296,36 @@ impl GuideMethod {
         {
             return Err("Use a quoted identifier, an optional different quoted condition, and two distinct nonempty lines of at most 256 bytes each.".into());
         }
+        if !self.cases.is_empty() {
+            if self.cases.len() > 3
+                || self.when_quoted.is_some()
+                || !self.cases.iter().any(|c| c.check == self.check)
+            {
+                return Err(
+                    "Use one to three cases including the main check, without when_quoted.".into(),
+                );
+            }
+            let mut sets = std::collections::BTreeSet::new();
+            let mut bytes = 0;
+            for case in &self.cases {
+                if !(1..=7).contains(&case.fields.len())
+                    || case.check == GuideMethodCheck::RecheckSuite
+                    || (case.try_related && case.check != GuideMethodCheck::TraceUses)
+                {
+                    return Err("Each case needs one to seven fields and a read or search check. Only trace_uses can try related questions.".into());
+                }
+                let mut unique = std::collections::BTreeSet::new();
+                for field in &case.fields {
+                    if !identifier(field) || field == &self.focus || !unique.insert(field) {
+                        return Err("Use distinct quoted identifiers other than the focus.".into());
+                    }
+                    bytes += field.len();
+                }
+                if bytes > 256 || !sets.insert(unique) {
+                    return Err("Use different field sets with at most 256 UTF-8 bytes of field names in total.".into());
+                }
+            }
+        }
         Ok(())
     }
 }
@@ -260,6 +345,8 @@ pub struct GuideMethodEdit {
     pub focus: ContentDigest,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when_quoted: Option<ContentDigest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub case_plan: Option<ContentDigest>,
     pub check: GuideMethodCheck,
 }
 
@@ -909,6 +996,43 @@ pub struct TaskNoteView {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn guide_method_cases_are_exclusive_and_controls_are_not_replacements() {
+        let read = TaskNoteRequest::from_tool_arguments;
+        let mut args = json!({"op":"manage_learning","action":"remember_method","candidate":"a".repeat(32),
+            "method":{"focus":"Dispatch","check":"trace_uses","principle":"Compare callers.","counterexample":"Definitions only.",
+            "cases":[{"fields":["a","b"],"check":"trace_uses","try_related":true},{"fields":["b"],"check":"read_together"}]}});
+        assert_eq!(serde_json::to_value(read(&args).unwrap()).unwrap(), args);
+        for case in [
+            json!({"fields":["b","a"],"check":"trace_uses"}),
+            json!({"fields":["Dispatch"],"check":"read_together"}),
+            json!({"fields":["b","b"],"check":"trace_uses"}),
+            json!({"fields":[],"check":"trace_uses"}),
+            json!({"fields":["a"],"check":"read_together","try_related":true}),
+            json!({"fields":["other"],"check":"recheck_suite"}),
+            json!({"fields":["q"],"check":"trace_uses","extra":true}),
+            json!({"fields":["a/b"],"check":"trace_uses"}),
+        ] {
+            let mut bad = args.clone();
+            bad["method"]["cases"][1] = case;
+            assert!(read(&bad).is_err());
+        }
+        let mut empty = args.clone();
+        empty["method"]["cases"] = json!([]);
+        assert!(read(&empty).is_err());
+        args["method"]["when_quoted"] = json!("a");
+        assert!(read(&args).is_err());
+        for action in ["pause_method", "merge_method", "recheck_method"] {
+            args["action"] = json!(action);
+            assert!(read(&args).is_err());
+            let mut clean = args.clone();
+            clean.as_object_mut().unwrap().remove("method");
+            assert!(read(&clean).is_ok());
+            clean["skip_reason"] = json!("costly");
+            assert!(read(&clean).is_err());
+        }
+    }
 
     #[test]
     fn guide_method_skip_is_explicit_and_has_no_free_text_or_other_action() {

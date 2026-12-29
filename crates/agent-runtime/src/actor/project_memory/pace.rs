@@ -394,7 +394,7 @@ impl RuntimeActor {
             option["guidance"] = json!(choice.guidance);
             if choice.action == "independent_if_needed" {
                 option["effort"]["review"] = json!({"intent":"independent"});
-            } else if choice.action == "inspect_uses"
+            } else if matches!(choice.action, "inspect_uses" | "weigh_transfer")
                 && let Some(name) = self
                     .state
                     .task_id

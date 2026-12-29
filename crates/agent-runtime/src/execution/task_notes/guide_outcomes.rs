@@ -6,6 +6,7 @@ use super::*;
 #[cfg(test)]
 mod method_tests;
 pub(crate) mod methods;
+pub(crate) mod related;
 #[cfg(test)]
 mod result_tests;
 pub(crate) mod results;

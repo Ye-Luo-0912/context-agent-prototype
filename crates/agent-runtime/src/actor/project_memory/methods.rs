@@ -90,6 +90,7 @@ impl RuntimeActor {
                 && !matches!(strategy, Strategy::RecheckDirect | Strategy::RecheckGuide)
             {
                 usage.read_first = None;
+                usage.related = None;
             }
             let mut hint = match review.state {
                 State::DifferentPriorities => {
@@ -128,6 +129,9 @@ impl RuntimeActor {
                         body["when_quoted"] = json!(names.iter().copied().find(|s| token(s) == d)?);
                     }
                     body["check"] = json!(usage.check);
+                    if usage.scope.is_some() {
+                        body["matched_fields"] = json!(names.len() - 1);
+                    }
                     let transport = self.services.model_transport();
                     match usage.check {
                         Kind::TraceUses => {
@@ -138,13 +142,35 @@ impl RuntimeActor {
                             }) {
                                 return None;
                             }
-                            if usage.read_first.is_some() {
+                            if let Some(related) = usage.related.as_deref() {
+                                use crate::execution::task_notes::guide_outcomes::related::Stage;
+                                let stats = review.value.related.stats()?;
+                                body["related"] = json!({"stage":related.stage,"prior_pairs":stats.pairs,
+                                    "worked":stats.worked,"searched":stats.searched});
+                                if related.stage == Stage::Supported {
+                                    body["start_with"] = json!("originals");
+                                    hint = "Other questions about these fields favored direct reading. Check how this one differs. Trace callers if an override or new requirement matters.";
+                                } else {
+                                    body["tool"] = json!(transport.model_tool_name("search.grep"));
+                                    body["arguments"] = json!({"literal":true,"pattern":focus});
+                                    hint = "Same named fields, different question. Compare purpose and exceptions. Try known pages first only if relevant. Trace callers if needed.";
+                                }
+                            } else if usage.read_first.is_some() {
                                 body["start_with"] = json!("originals");
                                 hint = "Two replies to this question were rated useful on the same pages. One took fewer calls without search. Read known originals together first if still relevant. Check any decisive gap.";
                             } else {
                                 body["tool"] = json!(transport.model_tool_name("search.grep"));
                                 body["arguments"] = json!({"literal":true,"pattern":focus});
-                                if review.value.current_read_corrected {
+                                if review.state == State::CompareOnly {
+                                    body["reason"] = json!("unpaired_repeat");
+                                    hint = "The method is idle. A direct reply to this question was rated useful. Compare a search only if callers might matter. Otherwise just answer.";
+                                } else if review.value.related.has_correction() {
+                                    body["reason"] = json!("related_corrected");
+                                    hint = "An answer without search on this field set needed correction. Recheck actual uses if relevant.";
+                                } else if review.value.related.prefer_search {
+                                    body["reason"] = json!("search_retained");
+                                    hint = "Independent readers continued to search this field set and received favorable reports. Check whether a caller matters here.";
+                                } else if review.value.current_read_corrected {
                                     body["reason"] = json!("corrected_without_search");
                                     hint = "A reply to this question without the search needed correction. If a caller could affect this answer, trace the actual uses. Decide from current evidence.";
                                 } else {
@@ -201,6 +227,10 @@ impl RuntimeActor {
         let signal = active.map(|(exposure, state)| {
             Box::new(MethodSignal {
                 exposure,
+                related_problem: offer
+                    .method
+                    .as_ref()
+                    .is_some_and(|r| r.value.related.has_correction()),
                 state,
                 digest: ContentDigest::sha256_bytes(content.as_bytes()),
                 recipe: offer.recipe.clone(),

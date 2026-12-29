@@ -9,7 +9,41 @@ use serde_json::Value;
 
 pub(super) struct Seal {
     pub digest: ContentDigest,
-    pub menus: Vec<(usize, Menu, bool)>,
+    pub menus: Vec<Allowed>,
+}
+
+/// This is the same row used for display, admission and stale checks.
+/// The peer identity is never supplied by the model.
+pub(super) struct Allowed {
+    pub index: usize,
+    pub menu: Menu,
+    pub save: bool,
+    pause: bool,
+    merge: Option<ContentDigest>,
+    recheck: bool,
+}
+
+impl Allowed {
+    pub(super) fn control(&self, action: Action) -> Option<agent_contracts::GuideMethodState> {
+        use agent_contracts::GuideMethodState as State;
+        match action {
+            Action::PauseMethod if self.pause => Some(State::Paused),
+            Action::MergeMethod => Some(State::Merged { peer: self.merge? }),
+            Action::RecheckMethod if self.recheck => Some(State::Active),
+            _ => None,
+        }
+    }
+    fn render(&self, row: &mut Value) {
+        for action in [
+            Action::PauseMethod,
+            Action::MergeMethod,
+            Action::RecheckMethod,
+        ] {
+            if self.control(action).is_some() {
+                row[json!(action).as_str().expect("unit action")] = json!(true);
+            }
+        }
+    }
 }
 
 pub(super) fn enabled(spec: &ToolSpec) -> bool {
@@ -19,8 +53,13 @@ pub(super) fn enabled(spec: &ToolSpec) -> bool {
             a.contains(&json!("remember_method"))
                 && a.contains(&json!("retire_method"))
                 && a.contains(&json!("skip_method"))
+                && a.contains(&json!("merge_method"))
+                && a.contains(&json!("pause_method"))
+                && a.contains(&json!("recheck_method"))
         })
         && props["method"]["properties"]["check"]["enum"].is_array()
+        && props["method"]["properties"]["cases"]["items"]["properties"]["try_related"]["type"]
+            == "boolean"
         && props["method"]["properties"]["when_quoted"]["type"] == "string"
         && props["skip_reason"]["enum"]
             == json!(["one_off", "uncertain", "costly", "already_covered"])
@@ -69,7 +108,7 @@ fn fit(
 ) -> Option<String> {
     let mut listing = json!({
         "rows":rows,"op":"manage_learning",
-        "optional":"Use one matching guide_learning candidate alone. Save a reusable check, skip_method with skip_reason to mute this invitation, retire a stale check, or just answer. Private claims are untrusted. No publication."
+        "optional":"Use one guide_learning candidate alone. pause_method parks only this method. merge_method parks this duplicate behind its peer. recheck_method revalidates before restoring it. Private claims are untrusted. No publication."
     });
     // Reserve the complete explicitly requested claim before optional
     // statistics. Even a quote-heavy explanation can take over 1 KiB on
@@ -104,7 +143,15 @@ fn fit(
         }
     }
     for i in order {
-        for field in ["matching_names", "value", "observations", "private_claim"] {
+        for field in [
+            "matching_names",
+            "cases",
+            "selected_case",
+            "related",
+            "value",
+            "observations",
+            "private_claim",
+        ] {
             if let Some(value) = details[i].get(field) {
                 listing["rows"][i][field] = value.clone();
                 if listing.to_string().len() > 3072 {
@@ -148,6 +195,9 @@ impl RuntimeActor {
             json!(Action::RememberMethod),
             json!(Action::RetireMethod),
             json!(Action::SkipMethod),
+            json!(Action::PauseMethod),
+            json!(Action::MergeMethod),
+            json!(Action::RecheckMethod),
         ]);
         properties["skip_reason"] = json!({
             "type":"string","enum":["one_off","uncertain","costly","already_covered"],
@@ -159,6 +209,13 @@ impl RuntimeActor {
             "required":["focus","check","principle","counterexample"],
             "properties":{
                 "focus":{"type":"string","minLength":1,"maxLength":64},
+                "cases":{"type":"array","minItems":1,"maxItems":3,
+                    "description":"Optional on corrections instead of when_quoted. Match focus plus exactly the quoted fields in a case. Include the main check. State what carries over and what could differ in principle and counterexample.",
+                    "items":{"type":"object","additionalProperties":false,"required":["fields","check"],"properties":{
+                        "fields":{"type":"array","minItems":1,"maxItems":7,"items":{"type":"string","maxLength":64}},
+                        "check":{"type":"string","enum":["trace_uses","read_together"]},
+                        "try_related":{"type":"boolean","description":"Only for trace_uses. Allow a tentative comparison on different questions after independent matching reports."}
+                    }}},
                 "when_quoted":{"type":"string","minLength":1,"maxLength":64,
                 "description":"Optional second name from the original question and files. Suggest this method only when both names are quoted."},
                 "check":{"type":"string","enum":["trace_uses","read_together","recheck_suite"]},
@@ -166,6 +223,28 @@ impl RuntimeActor {
                 "counterexample":{"type":"string","minLength":1,"maxLength":256}
             }
         });
+    }
+
+    pub(in crate::actor) fn method_merge_target(
+        &self,
+        owner: TaskId,
+        key: crate::execution::task_notes::observations::Key,
+    ) -> Option<ContentDigest> {
+        let notes = &self.state.turn.as_ref()?.execution.task_notes;
+        Study::new(
+            owner,
+            key,
+            notes.outcomes_for(key),
+            self.state
+                .tasks
+                .list_records()
+                .iter()
+                .rev()
+                .filter(|t| t.id != owner)
+                .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key))),
+        )?
+        .owner(owner, &[])?
+        .merge
     }
 
     pub(in crate::actor) async fn method_listing(
@@ -180,6 +259,10 @@ impl RuntimeActor {
         let owner = self.state.task_id?;
         let notes = &turn.execution.task_notes;
         let terms = super::quoted_names(&turn.turn_frame.user_message, true).unwrap_or_default();
+        let requested = terms
+            .iter()
+            .map(|name| methods::token(name))
+            .collect::<Vec<_>>();
         let mut freshness = Sources {
             deadline: tokio::time::Instant::now() + std::time::Duration::from_millis(200),
             project: None,
@@ -195,7 +278,14 @@ impl RuntimeActor {
             };
             let mut row = json!({"row_index":i});
             let mut more = json!({});
-            let mut allow_save = false;
+            let mut allowed = Allowed {
+                index: i,
+                menu,
+                save: false,
+                pause: false,
+                merge: None,
+                recheck: false,
+            };
             let study = || {
                 Study::new(
                     owner,
@@ -213,8 +303,8 @@ impl RuntimeActor {
             if let Some((turn_id, basis)) = menu.source {
                 let source = notes.guide_outcomes.row(owner, key, turn_id)?;
                 let names = source.grounding.as_ref()?;
-                allow_save = freshness.current(&self.services, source).await;
-                if !allow_save {
+                allowed.save = freshness.current(&self.services, source).await;
+                if !allowed.save {
                     row["review"] = json!("unconfirmed_sources");
                 } else {
                     row["remember_method"] = json!(basis);
@@ -255,19 +345,50 @@ impl RuntimeActor {
                 row["retire_method"] = json!(true);
                 row["revision"] = json!(e.edit.revision);
                 if !paused {
-                    let (review, [same, other]) = study()?.owner(owner)?;
+                    let catalog = study()?.owner(owner, &requested)?;
+                    let review = catalog.review;
+                    let [same, other] = catalog.overlaps;
                     let origin = notes.guide_outcomes.row(owner, key, e.edit.basis_turn)?;
                     let current = origin.method.as_ref()?;
                     let confirmed = if menu.source.is_some_and(|(t, _)| t == e.edit.basis_turn) {
-                        allow_save
+                        allowed.save
                     } else {
                         freshness.current(&self.services, origin).await
                     };
+                    use agent_contracts::GuideMethodState as Status;
                     use methods::State;
+                    allowed.pause = !menu.parked();
+                    if confirmed && catalog.basis_active {
+                        allowed.recheck = menu.parked();
+                        if !menu.parked() && sample.state.is_none() {
+                            allowed.merge = catalog.merge;
+                        }
+                    }
+                    allowed.render(&mut row);
+                    if !catalog.cases.is_empty() {
+                        more["cases"] = json!(catalog.cases);
+                        if let Some(index) = catalog.matched {
+                            more["selected_case"] = json!(index);
+                        }
+                    }
+                    if let Some(stats) = review.value.related.stats() {
+                        more["related"] = json!(stats);
+                    }
+                    let parked = menu.control.map(|c| c.state);
                     if let Some(reason) = match review.state {
                         State::SourceWithdrawn => Some("source_withdrawn"),
                         _ if !confirmed => Some("unconfirmed_sources"),
+                        _ if parked == Some(Status::Paused) => Some("method_paused"),
+                        _ if let Some(Status::Merged { peer }) = parked => {
+                            Some(if catalog.merge == Some(peer) {
+                                "merged"
+                            } else {
+                                "merge_target_changed"
+                            })
+                        }
                         State::Counterexample => Some("counterexample"),
+                        _ if review.value.related.has_correction() => Some("related_corrected"),
+                        _ if review.value.related.prefer_search => Some("search_retained"),
                         _ if other != 0 => Some("different_priorities"),
                         _ if review.value.later_corrected != 0 => Some("read_first_corrected"),
                         State::Unused => Some("repeated_disuse"),
@@ -278,7 +399,7 @@ impl RuntimeActor {
                         row["review"] = json!(reason);
                     }
                     row["state"] = json!(review.state);
-                    row["check"] = json!(e.check);
+                    row["check"] = json!(review.kind);
                     if same + other > 0 {
                         row["peers"] = json!({"equivalent":same,"different":other});
                     }
@@ -291,7 +412,7 @@ impl RuntimeActor {
                     more["private_claim"] = json!(&current.claim);
                 }
             }
-            menus.push((i, menu, allow_save));
+            menus.push(allowed);
             rows.push(row);
             details.push(more);
         }
@@ -342,6 +463,53 @@ mod tests {
                 "review",
             ] {
                 assert_eq!(parsed["rows"][i][field], row[field]);
+            }
+        }
+    }
+
+    #[test]
+    fn guide_method_full_ring_never_loses_pause_merge_or_recheck() {
+        let mut rows = vec![];
+        for i in 0..8 {
+            let mut item = json!({"row_index":i+15,"retire_method":true,"revision":u64::MAX,
+                "review":"different_priorities","state":"different_priorities","check":"read_together",
+                "peers":{"equivalent":1,"different":0}});
+            if i == 7 {
+                item["recheck_method"] = json!(true);
+            } else {
+                item["pause_method"] = json!(true);
+                item["merge_method"] = json!(true);
+                item["remember_method"] = json!({"correction":{"feedback_revision":u64::MAX}});
+                item["checks"] = json!(["trace_uses", "read_together"]);
+            }
+            rows.push(item);
+        }
+        let details = vec![
+            json!({"cases":[{"observed":32,"corrected":5}],"private_claim":{
+            "focus":"Dispatcher","principle":"p".repeat(250),"counterexample":"x".repeat(250)}});
+            8
+        ];
+        let text = fit(
+            rows.clone(),
+            &details,
+            &["Dispatcher"].into_iter().collect(),
+        )
+        .unwrap();
+        assert!(text.len() <= 3072);
+        let v: Value = serde_json::from_str(&text).unwrap();
+        for (i, src) in rows.iter().enumerate() {
+            for k in [
+                "row_index",
+                "revision",
+                "retire_method",
+                "pause_method",
+                "recheck_method",
+                "merge_method",
+                "remember_method",
+                "checks",
+                "review",
+            ] {
+                assert_eq!(v["rows"][i][k], src[k]);
             }
         }
     }

@@ -14,6 +14,7 @@ use crate::execution::task_notes::guide_outcomes::results::Strategy;
 pub(in crate::actor) struct MethodSignal {
     pub digest: ContentDigest,
     pub exposure: Option<Use>,
+    pub related_problem: bool,
     pub state: MethodState,
     pub recipe: Option<String>,
 }

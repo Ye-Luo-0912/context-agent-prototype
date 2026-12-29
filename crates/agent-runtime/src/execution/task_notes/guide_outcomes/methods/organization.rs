@@ -1,0 +1,307 @@
+//! Partitions are model-authored but must be wholly grounded. Only a
+//! digest of the exact set of requested identifiers travels to a reader.
+//! Pausing or merging parks one owner's contribution without erasing it.
+use super::*;
+use agent_contracts::{GuideMethodCase, GuideMethodControl as Control, GuideMethodState as Status};
+
+pub(crate) fn signature(names: impl IntoIterator<Item = ContentDigest>) -> ContentDigest {
+    let mut names = names.into_iter().collect::<Vec<_>>();
+    names.sort_unstable();
+    names.dedup();
+    let bytes = names
+        .into_iter()
+        .flat_map(|d| *d.as_bytes())
+        .collect::<Vec<_>>();
+    ContentDigest::sha256_bytes(&bytes)
+}
+
+fn scope(focus: ContentDigest, case: &GuideMethodCase) -> ContentDigest {
+    signature(std::iter::once(focus).chain(case.fields.iter().map(|s| token(s))))
+}
+
+pub(super) fn plan(claim: &GuideMethod) -> Option<ContentDigest> {
+    if claim.cases.is_empty() {
+        return None;
+    }
+    let mut entries: Vec<_> = claim
+        .cases
+        .iter()
+        .map(|c| (scope(token(&claim.focus), c), c.check, c.try_related))
+        .collect();
+    entries.sort_by_key(|e| e.0);
+    Some(ContentDigest::sha256_bytes(
+        serde_json::json!(entries).to_string().as_bytes(),
+    ))
+}
+
+/// Separately identify uninterrupted cases across edits of sibling cases.
+/// Two cases born in one operation still have distinct scope signatures.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Binding {
+    pub(super) scope: ContentDigest,
+    pub(super) born: OperationId,
+    pub(super) revision: u64,
+    // Changing the transfer policy does not change the underlying check.
+    // Earlier contrasts cannot authorize a newly enabled transfer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) policy_since: Option<u64>,
+}
+
+impl Method {
+    pub(super) fn create(stamp: Edit, claim: &GuideMethod, previous: Option<&Method>) -> Self {
+        let previous = previous.filter(|m| {
+            m.stamp.focus == stamp.focus
+                && m.stamp.basis == stamp.basis
+                && m.stamp.edit.basis_turn == stamp.edit.basis_turn
+        });
+        let bindings = claim
+            .cases
+            .iter()
+            .map(|case| {
+                let key = scope(stamp.focus, case);
+                let mut binding = previous
+                    .and_then(|old| {
+                        old.claim
+                            .cases
+                            .iter()
+                            .zip(&old.bindings)
+                            .find(|(c, b)| b.scope == key && c.check == case.check)
+                            .map(|(_, b)| b.clone())
+                    })
+                    .unwrap_or(Binding {
+                        scope: key,
+                        born: stamp.edit.id,
+                        revision: stamp.edit.revision,
+                        policy_since: None,
+                    });
+                binding.policy_since = case
+                    .try_related
+                    .then_some(binding.policy_since.unwrap_or(stamp.edit.revision));
+                binding
+            })
+            .collect();
+        Self {
+            stamp,
+            claim: claim.clone(),
+            bindings,
+            control: None,
+        }
+    }
+
+    pub(super) fn valid_structure(&self, row: &Outcome) -> bool {
+        let id = self.stamp.edit;
+        if self.stamp.case_plan != plan(&self.claim)
+            || self.claim.cases.len() != self.bindings.len()
+            || (!self.bindings.is_empty() && row.check.is_some())
+        {
+            return false;
+        }
+        if let Some(c) = self.control.as_deref()
+            && (c.id.0.is_nil()
+                || c.method_id != id.id
+                || c.id == id.id
+                || c.revision == 0
+                || (c.revision > 1) != c.replaces.is_some()
+                || c.replaces
+                    .is_some_and(|p| p.0.is_nil() || p == c.id || p == id.id)
+                || (c.state == Status::Active) != (c.revision.is_multiple_of(2)))
+        {
+            return false;
+        }
+        let mut seen = HashSet::new();
+        self.claim
+            .cases
+            .iter()
+            .zip(&self.bindings)
+            .all(|(case, b)| {
+                !b.born.0.is_nil()
+                    && b.policy_since.is_some() == case.try_related
+                    && b.policy_since
+                        .is_none_or(|v| (b.revision..=id.revision).contains(&v))
+                    && (1..=id.revision).contains(&b.revision)
+                    && (b.revision == id.revision) == (b.born == id.id)
+                    && (b.revision.checked_add(1) == Some(id.revision))
+                        == (Some(b.born) == id.replaces)
+                    && b.scope == scope(self.stamp.focus, case)
+                    && seen.insert(b.scope)
+                    && row.permits(self.stamp.focus, case.check)
+                    && row
+                        .grounding
+                        .as_ref()
+                        .is_some_and(|g| case.fields.iter().all(|s| g.contains(token(s))))
+            })
+    }
+}
+
+impl Menu {
+    pub(crate) fn parked(self) -> bool {
+        self.control.is_some_and(|c| c.state != Status::Active)
+    }
+}
+
+impl History {
+    pub(in crate::execution::task_notes) fn control_method(
+        &mut self,
+        owner: TaskId,
+        key: Key,
+        menu: Menu,
+        id: OperationId,
+        state: Status,
+    ) -> Option<(Control, Option<ContentDigest>, Option<Check>)> {
+        if self.menu(owner, key, false)? != menu || menu.parked() != (state == Status::Active) {
+            return None;
+        }
+        let e = menu.existing?;
+        let r = self
+            .0
+            .iter_mut()
+            .find(|r| r.owner == owner && r.key == key && r.turn == e.edit.basis_turn)?;
+        // Pausing must remain possible when source verification is unavailable.
+        let (inputs, check) = if state == Status::Paused {
+            (None, None)
+        } else {
+            if r.method_basis() != Some(e.basis) {
+                return None;
+            }
+            (Some(r.inputs?), r.check)
+        };
+        let c = Control {
+            id,
+            method_id: e.edit.id,
+            state,
+            revision: menu.control.map_or(0, |v| v.revision).checked_add(1)?,
+            replaces: menu.control.map(|v| v.id),
+        };
+        r.method.as_mut()?.control = Some(Box::new(c));
+        self.validate(Some(owner)).ok()?;
+        Some((c, inputs, check))
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct CaseSummary {
+    index: usize,
+    state: State,
+    observed: usize,
+    corrected: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    related: Option<super::super::related::Stats>,
+}
+
+pub(crate) struct OwnerReview {
+    pub review: Review,
+    pub overlaps: [usize; 2],
+    pub cases: Vec<CaseSummary>,
+    pub merge: Option<ContentDigest>,
+    pub matched: Option<usize>,
+    pub basis_active: bool,
+}
+
+impl Source {
+    fn same_plan(&self, peer: &Self) -> bool {
+        self.stamp.focus == peer.stamp.focus
+            && self.stamp.when_quoted == peer.stamp.when_quoted
+            && self.stamp.check == peer.stamp.check
+            && self.stamp.case_plan == peer.stamp.case_plan
+            && self.check == peer.check
+            && self.inputs == peer.inputs
+    }
+    fn overlaps(&self, other: &Self) -> bool {
+        if self.stamp.focus != other.stamp.focus || self.inputs != other.inputs {
+            return false;
+        }
+        match (self.scope, other.scope) {
+            (Some(a), Some(b)) => a == b,
+            (None, None) => {
+                self.stamp.when_quoted == other.stamp.when_quoted
+                    || self.stamp.when_quoted.is_none()
+                    || other.stamp.when_quoted.is_none()
+            }
+            _ => true,
+        }
+    }
+}
+
+impl Study<'_> {
+    /// A merge only parks this duplicate. Never choose between peers
+    /// by order, combine their grades, or silently restore a lost peer.
+    pub(crate) fn owner(&self, owner: TaskId, requested: &[ContentDigest]) -> Option<OwnerReview> {
+        let mine = self
+            .sources
+            .iter()
+            .filter(|s| s.owner == owner)
+            .collect::<Vec<_>>();
+        let first = **mine.first()?;
+        let target = signature(requested.iter().copied());
+        let matched = mine.iter().position(|s| s.scope == Some(target));
+        let mut reviews = Vec::new();
+        let mut cases = Vec::new();
+        for (index, &s) in mine.iter().enumerate() {
+            let view = self.review(std::slice::from_ref(s), None)?;
+            if s.scope.is_some() {
+                cases.push(CaseSummary {
+                    index,
+                    state: view.state,
+                    observed: view.outcomes.observed,
+                    corrected: view.outcomes.corrected,
+                    related: view.value.related.stats(),
+                });
+            }
+            reviews.push(view);
+        }
+        let mut same = HashSet::new();
+        let mut others = HashSet::new();
+        let mut peer = None;
+        for s in self
+            .sources
+            .iter()
+            .filter(|s| s.active && s.owner != owner && mine.iter().any(|m| m.overlaps(s)))
+        {
+            if first.same_plan(s) {
+                same.insert(s.owner);
+                peer = Some(token(&s.stamp.edit.id.to_string()));
+            } else {
+                others.insert(s.owner);
+            }
+        }
+        let contrary = |r: &Review| {
+            r.state == State::Counterexample
+                || r.value.related.has_correction()
+                || r.value.later_corrected > 0
+        };
+        let mut safe = !reviews.iter().any(contrary);
+        if same.len() == 1 && others.is_empty() && safe {
+            for s in self
+                .sources
+                .iter()
+                .filter(|s| s.active && same.contains(&s.owner))
+            {
+                if contrary(&self.review(std::slice::from_ref(s), None)?) {
+                    safe = false;
+                    break;
+                }
+            }
+        }
+        let merge = if same.len() == 1 && others.is_empty() && first.basis_active && safe {
+            peer
+        } else {
+            None
+        };
+        let select = matched
+            .or_else(|| {
+                reviews.iter().position(|r| {
+                    r.state == State::Counterexample || r.value.related.has_correction()
+                })
+            })
+            .unwrap_or(0);
+        Some(OwnerReview {
+            review: reviews.swap_remove(select),
+            overlaps: [same.len(), others.len()],
+            cases,
+            merge,
+            matched,
+            basis_active: first.basis_active,
+        })
+    }
+}

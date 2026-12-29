@@ -493,6 +493,14 @@ impl RuntimeActor {
                 *skip_reason,
                 identity.operation_id,
             )?;
+            if let Some(control) = change.method_control
+                && let agent_contracts::GuideMethodState::Merged { peer } = control.state
+                && self.method_merge_target(owner, change.sample.key) != Some(peer)
+            {
+                return Err(AgentError::InvalidRequest(
+                    "The equivalent method changed. List again.".into(),
+                ));
+            }
             return Ok(NoteChange::Learning(Box::new(change)));
         }
         if let TaskNoteRequest::AssessGuide { candidate, verdict } = &request {
@@ -1087,6 +1095,7 @@ async fn persist_task_note(
                     trial: change.trial,
                     method: change.method,
                     method_decision: change.method_decision,
+                    method_control: change.method_control.map(Box::new),
                 })
                 .await;
         }
@@ -1143,6 +1152,16 @@ fn format_change_response(
                 "previous_visits":sample.visits, "previous_replies":sample.replies(),
                 "publication_changed":false, "notes_changed":false,"audit_history_preserved":true,
             });
+            if let Some(control) = change.method_control {
+                use agent_contracts::GuideMethodState as State;
+                let active = control.state == State::Active;
+                output.metadata["method_control"] = serde_json::json!({
+                    "revision":control.revision, "active":active, "merged":matches!(control.state,State::Merged{..}),
+                    "history_preserved":true,"other_tasks_changed":false
+                });
+                output.metadata["session_eligible"] =
+                    serde_json::json!(active && sample.state.is_none());
+            }
             if let Some(decision) = change.method_decision {
                 output.metadata["method_decision"] = serde_json::json!({
                     "basis":decision.basis,"disposition":decision.disposition,
