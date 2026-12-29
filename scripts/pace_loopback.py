@@ -247,7 +247,21 @@ def checkpoint_rows(root, owner):
                               and rel["stage"] in ("candidate", "supported") and len(use["ids"]) == 1
                               and use["check"] == "trace_uses"
                               and all(len(rel[k]) == 64 for k in ("question", "evidence", "basis")), "bad transfer receipt")
-                    check(set(use) - {"after", "when_quoted", "read_first", "scope", "related", "policy_since"} == {"ids", "focus", "check"}
+                    if "purpose" in use:
+                        check("scope" in use and use["purpose"] in
+                              {"definition", "behavior", "callers", "exception", "verification"}, "bad purpose")
+                    if "fit" in use:
+                        check("purpose" in use and use["fit"] in
+                              {"apply", "different", "trace_callers", "check_exception", "verify", "unsure"}
+                              and r["grounding"]["together"] and any(k["digest"] == use["focus"]
+                              for k in r["grounding"]["terms"]), "ungrounded fit judgment")
+                    if "after_read" in use:
+                        check(use["fit"] == "apply" and use["after_read"] in {"trace_callers", "check_exception"}
+                              and use["check"] == "trace_uses" and r["searches"] == 1 and r["batches"] == 2
+                              and any(k["traced"] and k["digest"] == use["focus"] for k in r["grounding"]["terms"]),
+                              "unconfirmed change after read")
+                    check(set(use) - {"after", "when_quoted", "read_first", "scope", "related", "policy_since",
+                                      "purpose", "fit", "after_read"} == {"ids", "focus", "check"}
                           and len(use["focus"]) == 64
                           and ("when_quoted" not in use or len(use["when_quoted"]) == 64)
                           and ("after" not in use or len(use["after"]) == 64)
@@ -267,7 +281,14 @@ def checkpoint_rows(root, owner):
                               and len(entry["stamp"]["case_plan"]) == 64
                               and all(set(b) - {"policy_since"} == {"scope", "born", "revision"} and len(b["scope"]) == 64
                                       for b in entry["bindings"]), "invalid bindings")
-                    check(set(entry) - {"bindings", "control"} == {"claim", "stamp"} and "grounding" in r
+                    if "reviewed" in entry:
+                        ack = entry["reviewed"]
+                        check(set(ack) - {"replaces"} == {"id", "method_id", "revision", "basis"}
+                              and ack["method_id"] == entry["stamp"]["edit"]["id"]
+                              and ack["id"] != ack["method_id"] and len(ack["basis"]) == 64
+                              and ack["revision"] >= 1 and ("replaces" in ack) == (ack["revision"] > 1),
+                              "bad method review")
+                    check(set(entry) - {"bindings", "control", "reviewed"} == {"claim", "stamp"} and "grounding" in r
                           and set(entry["claim"]) - {"when_quoted", "cases"} == {"focus", "check", "principle", "counterexample"}
                           and ("when_quoted" in entry["claim"]) == ("when_quoted" in entry["stamp"])
                           and ("when_quoted" not in entry["stamp"] or len(entry["stamp"]["when_quoted"]) == 64)
