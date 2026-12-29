@@ -625,6 +625,23 @@ mode extends `adaptive` and is off by default.
   inputs and never runs a verification command. New case, control and
   transfer records need a compatible reader. See
   [scoped method management](AGENT_RUNTIME_SESSION.md#按问题范围整理方法并尝试跨题复用).
+- Within that opt-in profile, a case may declare a `purpose` and a
+  separate case may name an independently grounded `alternate_focus`.
+  For these cases the first original batch can carry `fs.read.method_fit`.
+  Only explicit acceptance can contribute to the method's record. An
+  immediately following literal search may record a change of judgment
+  via `method_exception`. The owner can inspect `method_attention` and
+  acknowledge the offered evidence with `keep_method` after listing.
+  Corrections still apply. Older readers cannot resume checkpoints with
+  these new fields. See [judging relevance](AGENT_RUNTIME_SESSION.md#按任务目的决定是否沿用方法)
+  and [reviewing later outcomes](AGENT_RUNTIME_SESSION.md#让原任务复盘后续结果).
+- With the same profile and `FOCUS_AGENT_CONTEXT_BLOCKS=1`,
+  `FOCUS_AGENT_READ_VIEW=1` and `FOCUS_AGENT_CONTEXT_CHOICES=1`,
+  the parent can combine exact ranges with separate background paths
+  on one `context.manage` view. The optional read index can flag newly
+  displaced windows. Selection affects request copies for this turn,
+  preserves protected inputs and never changes retention or approval.
+  See [comparing key lines](AGENT_RUNTIME_SESSION.md#窗口滚动后比较关键行).
 - On eligible inspections, `evidence_pace.effort` can offer a targeted
   check, a conditional independent review or an ordinary reply based on
   current originals, the remaining decision ceiling and the actual

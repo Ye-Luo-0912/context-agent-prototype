@@ -1,0 +1,299 @@
+{
+  "source": "7571ea180744cf63729699518441c5858190b35b",
+  "implementation": "51db83675d2f0bb49c210c92df4c50936944f31c",
+  "base": "e01bcd755aa73300fb84a2dda0c3e00e0563e034",
+  "binary": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+  "helper": "8e0b54364cddf7dcc8915305f35bc5b069eee3fe1663ab527c3f32ac3161f2b8",
+  "source_inputs": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "rustfmt.toml",
+    "crates",
+    "scripts",
+    ".github/workflows/ci.yml",
+    "docs/TOOL_INVENTORY.json",
+    "docs/experiments/terminal-bench-pilot/selection.lock.json",
+    "docs/reviews/core-verification-audit-20261125/zero-ack.ndjson"
+  ],
+  "file_count": 7401,
+  "sha256_manifest": "7814486acf90bbe03fa3c69fc12350e0b3b230cbf82ebbe7acda083d5a453859",
+  "cargo_fmt": true,
+  "ci_shard_consistency": true,
+  "workspace_build": true,
+  "host_check_all_targets": true,
+  "clippy_workspace_all_targets": true,
+  "shared_tree_check": {
+    "preserved_files": 60,
+    "isolated_file_hunks": 1
+  },
+  "focused": {
+    "guide": 68,
+    "view": 7,
+    "reply": 12,
+    "contracts": 11
+  },
+  "legacy_binaries": {
+    "working_method_baseline": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "method_value_baseline": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+    "method_scope_baseline": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+    "current_previous": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+    "guide_result": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "visible_line_choices": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c"
+  },
+  "rust_workspace": {
+    "harnesses": 167,
+    "passed": 4885,
+    "ignored": 35,
+    "failed": 0,
+    "filtered_harnesses_excluded": 9
+  },
+  "native_summary_sha256": {
+    "wire": "4fea559ecf67119413a2893f1657db3583d8bd50729ca585f87418c41ff0f3e5",
+    "wire-reverse": "4781e46d7e7099c99c53e908b2637ad17ff673721dafe47e077d894a1e448ddc",
+    "guide_result": "0db67f8fed8683492ed7f8cb10cc159ef10a5f09c5221c0587712d45273f6352",
+    "guide_stewardship": "616ddcb79449fdc46f2d3a2d6469c0acf8e9358e5b35420e8e430accad1ee7ea",
+    "guide_learning": "0a24bb0a54df75bf7538f1735ee95f8399a99c68d132f382485d3e5d0dabcb18",
+    "selection_outcomes": "e8e27f1b4b823e85ab398b714a3a4ec87127b624e6b348bfe1b5f30cf2261341",
+    "decision_paths": "e801319b2ff62a23e97dc38a96814c2f6adc3ae58f9bc8fc6eab507fa6428e7f",
+    "source_reflection": "c7f29009dc8c3cab5c1db503c90f0b8174a831f645dee922ca34216a5cbfbd20",
+    "visible_line_choices": "a62f0f66ced25a98c80f491bb9afe241f8c39d1310986c9d3b24dcf58852aa51",
+    "memory_choices": "70db445a6e9e96d7f2a52708128a1494ff8558d65903fe98981989ca5ac6030d",
+    "selection_transfer": "e158af76fd819eabbfcaf2151221639849b0bcfdef343f1aed81649fd10710d8",
+    "evidence_choices": "09ceb02cd9ca880a3c293308525773de147a91eb7520360fe88c3494f15e7a30",
+    "final_opportunity": "5c5d183b60995e26f6f88ce193a6a40f6e9dea1782b8fb52a89836d97602bbd4",
+    "child_selection": "d24efcb594fa61d88afed952013d9b36aa5f29144aefb52ab3fd2b6161b831f0",
+    "independent_comparison": "93d3a347690599a04fac598814e0dee1bbf71e20357ce8f281b4fd4430867e0e",
+    "guide_discovery": "591523e0e4336dc276b670dc2ff5b8bad7a5cdbdce5decfacfc143a34f66ba41",
+    "context_choices": "7fd67da0a13811bc51bfde4da3f891f8048d2a0e0f21048f2d9cb788c461125e",
+    "save_reply": "a5495535b6b04163f38b0007f4f2bba0be87b41bb01f81affcf7a6e9652cacea",
+    "agency": "69e15766a9f611ccfea97a574ef20e236bf3a263f6bfe7c5d1367633dfc6ba4e",
+    "adaptive_history": "6e93a4e688b9aca1afca968d2fb97f414051294257cbb2e5c7ab15f707af8773",
+    "adaptive": "e49b9ffb0dcb3340b2f7f8bb250850ba1432ecdb9beaf0302d9d091106b3ea0c",
+    "pace": "82cb7f6d7a4a1ce1aa426d9fe927c6bfae2715c2b04bb4d760559ff4c46e8ead",
+    "judgment": "e4d60c7f3dde165e2df25f582ab5dfdc4a680468587999882168681ffee1513f",
+    "deliberate": "dd6315bfeedd5efb594507aa47510eef7cdffe21ed35b2f526147144d702ba3d",
+    "transfer": "0f1683a17737454a85903f2002b081e43530e3c795f66441748806d9f76c5861",
+    "route_trial": "11ca1a9aa9027e2612ba409a60c9323e0460f0938718723b712b98ba3fd68667",
+    "route_capacity": "7f9f533447fe40ca4f6183c91a61b25515394d042683b78585b420734880315b"
+  },
+  "earlier_cases": {
+    "scope": {
+      "sha256": "bd3cfa173e54cc0ca5c292f58479df6e3f785d2a634b84ee75c8ddcde6297024",
+      "sessions": 47,
+      "wires": 4,
+      "attempts": 152
+    },
+    "transfer": {
+      "sha256": "3ce0f662a84bac99945e974a8f5d3fcd9499dc556e391754afd4e6a1ad9dcfea",
+      "sessions": 91,
+      "wires": 9,
+      "attempts": 320
+    },
+    "cross": {
+      "sha256": "e68a1361fd236b51fa4f4b8cbb2c0363bd6a603719adcb2c59d4057e07e5c055",
+      "sessions": 40,
+      "wires": 3,
+      "attempts": 143
+    },
+    "method": {
+      "sha256": "e824221da30a9ba58af16dc0e96f1f151800c5e105f0c55e9ee2d89c8b7c4b0e",
+      "sessions": 128,
+      "wires": 16,
+      "attempts": 430
+    },
+    "value": {
+      "sha256": "7a712cfe98c20a34e151a27f56e7d5e447e434492d84ba877d4931940f9962bc",
+      "sessions": 54,
+      "wires": 5,
+      "attempts": 165
+    },
+    "cost": {
+      "sha256": "142a164fd4d05f2b13342963e03d67cb85ab9e93847f90f301e78a99577afe0a",
+      "sessions": 40,
+      "wires": 3,
+      "attempts": 138
+    },
+    "method_choice_rehearsal": {
+      "plan": "f68d6b985099827d1b11ebeebf736d0e823d37a86779fda8f8a3103f82a465b3",
+      "external_requests": 0,
+      "wire_files": 6,
+      "requests": 90
+    }
+  },
+  "python": {
+    "scripts/tests": {
+      "total": 692,
+      "skipped": 22,
+      "passed": 670
+    },
+    "scripts/package_endurance_v3/tests": {
+      "total": 40,
+      "skipped": 0,
+      "passed": 40
+    },
+    "scripts/package_endurance_v4/tests": {
+      "total": 31,
+      "skipped": 0,
+      "passed": 31
+    },
+    "scripts/billing_endurance": {
+      "total": 29,
+      "skipped": 0,
+      "passed": 29
+    }
+  },
+  "skipped": {
+    "native command drain regression uses Linux shell": 1,
+    "native active-writer regression uses Linux shell": 1,
+    "symlink creation unavailable on this host": 1,
+    "bounded native drain uses Linux shell": 1,
+    "real SDK lifecycle requires Linux Harbor": 1,
+    "owned process group uses Linux signals": 2,
+    "real Harbor EnvVar serialization requires Linux runtime": 1,
+    "Harbor SDK is installed in the Linux test runtime": 1,
+    "real Harbor SDK required": 3,
+    "real Harbor constructor requires Linux runtime": 2,
+    "real Harbor start requires Linux runtime": 1,
+    "cgroup proof runs on Linux": 1,
+    "systemd host runs on Linux": 1,
+    "contained child directory is a Linux fixture": 1,
+    "SIGINT watchdog needs a POSIX child": 1,
+    "dangling symlink without Windows privilege": 2,
+    "opt-in real Windows/WSL service-manager boundary": 1
+  },
+  "new_native_runs": {
+    "confirm-decisions": {
+      "turns": 121,
+      "requests": 406,
+      "sha256": "b6e560ad4b7ee5bc42eb1968254ad0c0334f0362c6379ba4bad5247d96018658"
+    },
+    "confirm-windows": {
+      "turns": 25,
+      "requests": 203,
+      "sha256": "5e84633467077afffd4bc27967439a562e25b6d26a5bd9cb058ece5b620a18f7"
+    },
+    "confirm-order-search": {
+      "turns": 54,
+      "requests": 204,
+      "sha256": "6d3ec6a93615de9d4d770cca9307bf902a0f114a670ff316e3f77d4b53f59e8e"
+    },
+    "confirm-order-exception": {
+      "turns": 54,
+      "requests": 204,
+      "sha256": "8861e5eb56a5772f0bea5a2bf7ab2f654b414dbc320cf887f1c44e29e2e9801e"
+    },
+    "clean-decisions": {
+      "turns": 121,
+      "requests": 406,
+      "sha256": "b6e560ad4b7ee5bc42eb1968254ad0c0334f0362c6379ba4bad5247d96018658"
+    },
+    "clean-windows": {
+      "turns": 25,
+      "requests": 203,
+      "sha256": "c0924d74305441e339cfe52a7634e45d3479f766d569e93299849145ec5d533c"
+    },
+    "clean-order-search": {
+      "turns": 54,
+      "requests": 204,
+      "sha256": "3ee5bddf5faed01c074e86dee5a10716e4bdcfb65e6374e8d8471a3b75d7f748"
+    },
+    "clean-order-exception": {
+      "turns": 54,
+      "requests": 204,
+      "sha256": "6a5ef9a77041b0838558a7d29e65a0b91c76a29ae5477cb8b586de3fb4c2f0bd"
+    }
+  },
+  "earlier_commands": {
+    "n00": "python -B scripts/guide_result_wire_loopback.py --binary $binary --helper $helper --base $base --base-helper $baseHelper --output \"$fresh/n00\"",
+    "n01": "python -B scripts/guide_result_wire_loopback.py --binary $binary --helper $helper --base $base --base-helper $baseHelper --reverse --output \"$fresh/n01\"",
+    "n02": "python -B scripts/guide_result_loopback.py --binary $binary --helper $helper --base $resultBaseline --output \"$fresh/n02\"",
+    "n03": "python -B scripts/guide_stewardship_loopback.py --binary $binary --helper $helper --output \"$fresh/n03\"",
+    "n04": "python -B scripts/guide_learning_loopback.py --binary $binary --helper $helper --output \"$fresh/n04\"",
+    "n05": "python -B scripts/selection_outcomes_loopback.py --binary $binary --output \"$fresh/n05\"",
+    "n06": "python -B scripts/decision_paths_loopback.py --binary $binary --output \"$fresh/n06\"",
+    "n07": "python -B scripts/source_reflection_loopback.py --binary $binary --output \"$fresh/n07\"",
+    "n08": "python -B scripts/visible_line_choices_loopback.py --binary $binary --base $visibleBaseline --output \"$fresh/n08\"",
+    "n09": "python -B scripts/memory_choices_loopback.py --binary $binary --helper $helper --output \"$fresh/n09\"",
+    "n10": "python -B scripts/selection_transfer_loopback.py --binary $binary --output \"$fresh/n10\"",
+    "n11": "python -B scripts/evidence_choices_loopback.py --binary $binary --output \"$fresh/n11\"",
+    "n12": "python -B scripts/final_opportunity_loopback.py --binary $binary --output \"$fresh/n12\"",
+    "n13": "python -B scripts/child_selection_loopback.py --binary $binary --output \"$fresh/n13\"",
+    "n14": "python -B scripts/independent_comparison_loopback.py --binary $binary --output \"$fresh/n14\"",
+    "n15": "python -B scripts/guide_discovery_loopback.py --binary $binary --output \"$fresh/n15\"",
+    "n16": "python -B scripts/context_choices_loopback.py --binary $binary --output \"$fresh/n16\"",
+    "n17": "python -B scripts/save_reply_loopback.py --binary $binary --output \"$fresh/n17\"",
+    "n18": "python -B scripts/agency_loopback.py --binary $binary --adapter $helper --output \"$fresh/n18\"",
+    "n19": "python -B scripts/adaptive_history_loopback.py --binary $binary --adapter $helper --output \"$fresh/n19\"",
+    "n20": "python -B scripts/adaptive_loopback.py --binary $binary --adapter $helper --output \"$fresh/n20\"",
+    "n21": "python -B scripts/pace_loopback.py --binary $binary --adapter $helper --output \"$fresh/n21\"",
+    "n22": "python -B scripts/judgment_loopback.py --binary $binary --output \"$fresh/n22\"",
+    "n23": "python -B scripts/deliberate_loopback.py --binary $binary --output \"$fresh/n23\"",
+    "n24": "python -B scripts/transfer_loopback.py --binary $binary --output \"$fresh/n24\"",
+    "n25": "python -B scripts/route_trial_loopback.py --binary $binary --helper $helper --output \"$fresh/n25\"",
+    "n26": "python -B scripts/route_capacity_loopback.py --binary $binary --output \"$fresh/n26\"",
+    "legacy-scope": "python -B scripts/method_scope_loopback.py --binary $binary --helper $helper --base $scopeBaseline --output \"$fresh/legacy-scope\"",
+    "legacy-transfer": "python -B scripts/method_transfer_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-transfer\"",
+    "legacy-cross": "python -B scripts/method_transfer_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-cross\"",
+    "legacy-method": "python -B scripts/working_method_loopback.py --binary $binary --helper $helper --base $workingBaseline --output \"$fresh/legacy-method\"",
+    "legacy-value": "python -B scripts/method_value_loopback.py --binary $binary --helper $helper --base $valueBaseline --output \"$fresh/legacy-value\"",
+    "legacy-cost": "python -B scripts/method_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-cost\"",
+    "legacy-rehearsal-dry": "python -B scripts/method_choice_trial.py --binary $binary --helper $helper --output \"$fresh/legacy-rehearsal\""
+  },
+  "command_inputs": {
+    "binary": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+    "helper": "8e0b54364cddf7dcc8915305f35bc5b069eee3fe1663ab527c3f32ac3161f2b8",
+    "base": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+    "baseHelper": "5c8f4a2a538f9163e95f51c5a82e18f94778e8fc50fdd7da56b22c7c987d5b67",
+    "visibleBaseline": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c",
+    "resultBaseline": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "workingBaseline": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "valueBaseline": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+    "scopeBaseline": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+    "fresh": "a separate, unused output root"
+  },
+  "new_rust_cases": [
+    "guide_method_alternate_focus_has_separate_evidence_and_history",
+    "guide_method_alternate_needs_one_active_shared_contribution_and_an_exact_field_set",
+    "guide_method_decline_cannot_form_a_control_or_manufacture_consensus",
+    "guide_method_fit_restore_requires_a_real_scoped_batch",
+    "guide_method_keeping_an_assessment_neither_resets_nor_approves_its_results",
+    "guide_method_prioritizes_conflicts_and_does_not_wake_parked_contributions",
+    "guide_method_requires_explicit_fit_for_adoption_aging_and_savings",
+    "guide_method_revised_fit_is_only_a_downgrade_after_a_verified_search"
+  ],
+  "note": "Local native-session actions, grades and relay responses were scripted. Tool execution, approval, input assembly and checkpointing used the runtime. No external model calls or supplier cost claims.",
+  "additional_identity_probe": {
+    "source_sha256": "81647eb94a7a8f611facf01554d9044d3add1ac509d6f46f94687545cf1c672e",
+    "instrumented_test_sha256": "6a6de6729691abde9adef0e1487d0e6dfbfccb2fcd6104f947a93f67b6a9b211",
+    "original_item_and_exact_content": true,
+    "observation_interval": 50,
+    "fixture_threshold": 0.35,
+    "turns": 10000,
+    "query_copies": 0,
+    "sampled_resident_max": 22,
+    "sampled_content_bytes_max": 1414,
+    "count_at_2000": 3,
+    "count_at_10000": 3,
+    "bytes_at_2000": 118,
+    "bytes_at_10000": 161,
+    "isolated_diff": [
+      "--- a/crates/context-simple/src/tests/distill.rs",
+      "+++ b/crates/context-simple/src/tests/distill.rs",
+      "@@ -87,2 +87,5 @@",
+      " ",
+      "+    let original = engine.state.lock().await.items.iter()",
+      "+        .find(|item| item.kind==ContextKind::UserMessage && item.content==\"use AuthService.rs for login\")",
+      "+        .expect(\"first message\").id;",
+      "     // Most turns come from different workstreams (semantic rotation); the",
+      "@@ -229,2 +232,8 @@",
+      "         .unwrap();",
+      "+    let original_returned = materialized.items.iter().any(|i| i.kind == ContextKind::UserMessage",
+      "+        && i.item_id==original && i.content==\"use AuthService.rs for login\");",
+      "+    let copies = materialized.items.iter().filter(|i| i.kind == ContextKind::UserMessage",
+      "+        && i.content==\"what did we decide about AuthService.rs?\").count();",
+      "+    eprintln!(\"IDENTITY original={original_returned} query_copies={copies} max_count={max_resident} max_bytes={max_resident_bytes} at_2000={resident_at_2000} at_10000={resident_at_10000} bytes_at_2000={resident_bytes_at_2000} bytes_at_10000={resident_bytes_at_10000}\");",
+      "+    assert!(original_returned);",
+      "     assert!("
+    ]
+  }
+}

@@ -1,0 +1,786 @@
+{
+  "source": "7571ea180744cf63729699518441c5858190b35b",
+  "implementation": "51db83675d2f0bb49c210c92df4c50936944f31c",
+  "external_requests": 0,
+  "scripted": true,
+  "first": {
+    "order": [
+      "base",
+      "ranges",
+      "one",
+      "mixed"
+    ],
+    "base": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+    "binary": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+    "rows": {
+      "base": [
+        {
+          "pad": 30,
+          "files": 7,
+          "correct": false,
+          "coverage": [
+            [
+              false,
+              true
+            ],
+            [
+              false,
+              true
+            ]
+          ],
+          "choices": [],
+          "requests": 10,
+          "bytes": 248173,
+          "closing_bytes": 54965,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            4096,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            7168,
+            8192
+          ]
+        },
+        {
+          "pad": 22,
+          "files": 6,
+          "correct": false,
+          "coverage": [
+            [
+              false,
+              false
+            ],
+            [
+              false,
+              false
+            ]
+          ],
+          "choices": [],
+          "requests": 9,
+          "bytes": 224715,
+          "closing_bytes": 55534,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            3072,
+            6144,
+            1024,
+            1024,
+            1024,
+            8192,
+            9216
+          ]
+        },
+        {
+          "pad": 25,
+          "files": 5,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [],
+          "requests": 8,
+          "bytes": 198503,
+          "closing_bytes": 53895,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            4096,
+            6144,
+            1024,
+            1024,
+            1024,
+            7168
+          ]
+        },
+        {
+          "pad": 40,
+          "files": 4,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [],
+          "requests": 7,
+          "bytes": 172034,
+          "closing_bytes": 51194,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            5120,
+            1024,
+            1024,
+            1024,
+            5120
+          ]
+        }
+      ],
+      "ranges": [
+        {
+          "pad": 30,
+          "files": 7,
+          "correct": false,
+          "coverage": [
+            [
+              false,
+              true
+            ],
+            [
+              false,
+              true
+            ]
+          ],
+          "choices": [
+            3
+          ],
+          "requests": 10,
+          "bytes": 248463,
+          "closing_bytes": 54939,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            4096,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            7168,
+            8192
+          ]
+        },
+        {
+          "pad": 22,
+          "files": 6,
+          "correct": false,
+          "coverage": [
+            [
+              false,
+              false
+            ],
+            [
+              false,
+              false
+            ]
+          ],
+          "choices": [
+            4
+          ],
+          "requests": 9,
+          "bytes": 225069,
+          "closing_bytes": 55508,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            3072,
+            6144,
+            1024,
+            1024,
+            1024,
+            8192,
+            9216
+          ]
+        },
+        {
+          "pad": 25,
+          "files": 5,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [
+            5
+          ],
+          "requests": 8,
+          "bytes": 198870,
+          "closing_bytes": 53869,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            4096,
+            6144,
+            1024,
+            1024,
+            1024,
+            7168
+          ]
+        },
+        {
+          "pad": 40,
+          "files": 4,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [
+            4
+          ],
+          "requests": 7,
+          "bytes": 172363,
+          "closing_bytes": 51168,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            5120,
+            1024,
+            1024,
+            1024,
+            5120
+          ]
+        }
+      ],
+      "one": [
+        {
+          "pad": 30,
+          "files": 7,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [
+            3
+          ],
+          "requests": 10,
+          "bytes": 244858,
+          "closing_bytes": 51334,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            4096,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            4096,
+            5120
+          ]
+        },
+        {
+          "pad": 22,
+          "files": 6,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [
+            4
+          ],
+          "requests": 9,
+          "bytes": 223191,
+          "closing_bytes": 53630,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            3072,
+            6144,
+            1024,
+            1024,
+            1024,
+            1024,
+            5120
+          ]
+        },
+        {
+          "pad": 25,
+          "files": 5,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [
+            5
+          ],
+          "requests": 8,
+          "bytes": 195014,
+          "closing_bytes": 50013,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            4096,
+            6144,
+            1024,
+            1024,
+            1024,
+            5120
+          ]
+        },
+        {
+          "pad": 40,
+          "files": 4,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [
+            4
+          ],
+          "requests": 7,
+          "bytes": 173940,
+          "closing_bytes": 52745,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            5120,
+            1024,
+            1024,
+            1024,
+            2048
+          ]
+        }
+      ],
+      "mixed": [
+        {
+          "pad": 30,
+          "files": 7,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [
+            3
+          ],
+          "requests": 10,
+          "bytes": 241890,
+          "closing_bytes": 48366,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            4096,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            3072
+          ]
+        },
+        {
+          "pad": 22,
+          "files": 6,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [
+            4
+          ],
+          "requests": 9,
+          "bytes": 218897,
+          "closing_bytes": 49336,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            3072,
+            6144,
+            1024,
+            1024,
+            1024,
+            1024,
+            3072
+          ]
+        },
+        {
+          "pad": 25,
+          "files": 5,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [
+            5
+          ],
+          "requests": 8,
+          "bytes": 192964,
+          "closing_bytes": 47963,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            4096,
+            6144,
+            1024,
+            1024,
+            1024,
+            3072
+          ]
+        },
+        {
+          "pad": 40,
+          "files": 4,
+          "correct": true,
+          "coverage": [
+            [
+              true,
+              true
+            ],
+            [
+              true,
+              true
+            ]
+          ],
+          "choices": [
+            4
+          ],
+          "requests": 7,
+          "bytes": 167905,
+          "closing_bytes": 46710,
+          "tool_changes": 1,
+          "shared_prefix_lower_bounds": [
+            null,
+            1024,
+            5120,
+            1024,
+            1024,
+            1024,
+            3072
+          ]
+        }
+      ]
+    },
+    "totals": {
+      "base": {
+        "correct": 2,
+        "choices": 0,
+        "shared_lower_bound": 92160,
+        "bytes": 843425,
+        "closing_bytes": 215588,
+        "requests": 34,
+        "tool_changes": 4
+      },
+      "ranges": {
+        "correct": 2,
+        "choices": 4,
+        "shared_lower_bound": 92160,
+        "bytes": 844765,
+        "closing_bytes": 215484,
+        "requests": 34,
+        "tool_changes": 4
+      },
+      "one": {
+        "correct": 4,
+        "choices": 4,
+        "shared_lower_bound": 69632,
+        "bytes": 837003,
+        "closing_bytes": 207722,
+        "requests": 34,
+        "tool_changes": 4
+      },
+      "mixed": {
+        "correct": 4,
+        "choices": 4,
+        "shared_lower_bound": 61440,
+        "bytes": 821656,
+        "closing_bytes": 192375,
+        "requests": 34,
+        "tool_changes": 4
+      }
+    },
+    "guards": {
+      "overlap": {
+        "views": [
+          true,
+          false,
+          true
+        ],
+        "choices": [],
+        "requests": 8,
+        "bytes": 184352,
+        "closing_bytes": 54011,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          2048,
+          4096,
+          1024,
+          3072,
+          1024,
+          8192
+        ]
+      },
+      "duplicate": {
+        "views": [
+          true,
+          false,
+          true
+        ],
+        "choices": [],
+        "requests": 8,
+        "bytes": 184535,
+        "closing_bytes": 54109,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          2048,
+          4096,
+          1024,
+          3072,
+          1024,
+          8192
+        ]
+      },
+      "never-read": {
+        "views": [
+          true,
+          false,
+          true
+        ],
+        "choices": [],
+        "requests": 8,
+        "bytes": 184610,
+        "closing_bytes": 54147,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          2048,
+          4096,
+          1024,
+          3072,
+          1024,
+          8192
+        ]
+      },
+      "empty": {
+        "views": [
+          true,
+          false,
+          true
+        ],
+        "choices": [],
+        "requests": 8,
+        "bytes": 184046,
+        "closing_bytes": 53831,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          2048,
+          4096,
+          1024,
+          3072,
+          1024,
+          7168
+        ]
+      },
+      "off": {
+        "views": [
+          false
+        ],
+        "choices": [],
+        "requests": 6,
+        "bytes": 133237,
+        "closing_bytes": 50653,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          2048,
+          4096,
+          6144,
+          6144
+        ]
+      },
+      "named": {
+        "views": [
+          true
+        ],
+        "choices": [],
+        "requests": 6,
+        "bytes": 132240,
+        "closing_bytes": 48547,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          2048,
+          4096,
+          1024,
+          4096
+        ]
+      },
+      "fresh": {
+        "views": [
+          true
+        ],
+        "choices": [],
+        "requests": 7,
+        "bytes": 155729,
+        "closing_bytes": 48707,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          2048,
+          4096,
+          1024,
+          3072,
+          5120
+        ]
+      },
+      "version": {
+        "views": [
+          true
+        ],
+        "choices": [],
+        "requests": 8,
+        "bytes": 184091,
+        "closing_bytes": 51526,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          2048,
+          4096,
+          1024,
+          1024,
+          1024,
+          6144
+        ],
+        "current_values": [
+          "cedar",
+          "birch",
+          "birch"
+        ]
+      },
+      "ranges-version": {
+        "views": [
+          true
+        ],
+        "choices": [],
+        "requests": 8,
+        "bytes": 184431,
+        "closing_bytes": 52626,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          2048,
+          4096,
+          1024,
+          1024,
+          1024,
+          7168
+        ],
+        "current_values": [
+          "cedar",
+          "birch",
+          "birch"
+        ]
+      }
+    },
+    "simulated": true,
+    "external_requests": 0,
+    "turns": 25,
+    "requests": 203
+  },
+  "raw_file_sha256": [
+    "5e84633467077afffd4bc27967439a562e25b6d26a5bd9cb058ece5b620a18f7",
+    "c0924d74305441e339cfe52a7634e45d3479f766d569e93299849145ec5d533c"
+  ],
+  "confirmation_order": [
+    "mixed",
+    "one",
+    "ranges",
+    "base"
+  ],
+  "confirmed": true
+}

@@ -1,0 +1,233 @@
+{
+  "source": "7571ea180744cf63729699518441c5858190b35b",
+  "implementation": "51db83675d2f0bb49c210c92df4c50936944f31c",
+  "external_requests": 0,
+  "scripted": true,
+  "first": {
+    "turns": 121,
+    "requests": 406,
+    "child_requests": 0,
+    "simulated": true,
+    "external_requests": 0,
+    "cases": {
+      "relevance": {
+        "turns": 14,
+        "offers": [
+          [
+            "different",
+            "candidate",
+            0,
+            "different_purpose"
+          ],
+          [
+            "unsure",
+            "candidate",
+            0,
+            "reply_corrected"
+          ],
+          [
+            null,
+            "candidate",
+            0,
+            "reply_corrected"
+          ],
+          [
+            "apply",
+            "candidate",
+            0,
+            "related_question"
+          ],
+          [
+            "apply",
+            "candidate",
+            1,
+            "related_question"
+          ],
+          [
+            "apply",
+            "supported",
+            2,
+            "related_reports"
+          ]
+        ],
+        "judgments": {
+          "applied": 7,
+          "callers": 0,
+          "different": 1,
+          "exception": 0,
+          "mixed": 0,
+          "silent": 1,
+          "unsure": 1,
+          "verify": 0
+        }
+      },
+      "challenges": {
+        "turns": 13,
+        "actions": [
+          {
+            "asked": "trace_callers",
+            "reason": "caller_requested",
+            "actual": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "search.grep",
+                true
+              ]
+            ]
+          },
+          {
+            "asked": "check_exception",
+            "reason": "exception_requested",
+            "actual": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ]
+            ]
+          },
+          {
+            "asked": "verify",
+            "reason": "verification_requested",
+            "actual": [
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "fs.read",
+                true
+              ],
+              [
+                "verify.run",
+                true
+              ]
+            ]
+          }
+        ],
+        "judgments": {
+          "applied": 6,
+          "callers": 1,
+          "different": 0,
+          "exception": 1,
+          "mixed": 0,
+          "silent": 0,
+          "unsure": 0,
+          "verify": 1
+        }
+      },
+      "omissions": {
+        "turns": 7,
+        "silent": 3
+      },
+      "alternate": {
+        "turns": 12,
+        "separately_grounded": true,
+        "unquoted": false,
+        "unlisted": false,
+        "drift": false
+      },
+      "reflection": {
+        "turns": 17,
+        "kept": 3,
+        "stale_refusals": 2,
+        "restored_caution": true,
+        "regraded": true
+      },
+      "revision": {
+        "turns": 8,
+        "changed_one_case": true,
+        "unchanged_sibling": true,
+        "refused_drift": true
+      },
+      "budget": {
+        "turns": 8,
+        "available": 2,
+        "used": 1,
+        "no_maintenance": true
+      },
+      "reconsider": {
+        "turns": 11,
+        "old_suggestion": "answer_if_supported",
+        "decision": "check_exception",
+        "actual": [
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "fs.read",
+            true
+          ],
+          [
+            "search.grep",
+            true
+          ]
+        ],
+        "counts": {
+          "applied": 6,
+          "callers": 0,
+          "changed_after_read": 1,
+          "different": 0,
+          "exception": 1,
+          "mixed": 0,
+          "silent": 0,
+          "unsure": 0,
+          "verify": 0
+        }
+      },
+      "conflicts": {
+        "turns": 12,
+        "blocked_merge": true,
+        "refused_to_pick": true,
+        "duplicate_parked": true,
+        "inactive_after_retirement": true
+      },
+      "opening_budget": {
+        "turns": 12,
+        "profiles": {
+          "parent-tight": {
+            "available": 2,
+            "menu": false,
+            "calls": 2
+          },
+          "parent": {
+            "available": 6,
+            "menu": true,
+            "calls": 3
+          },
+          "research": {
+            "available": 6,
+            "menu": true,
+            "calls": 3
+          }
+        }
+      },
+      "upgrade": {
+        "turns": 7,
+        "read_previous": true,
+        "older_reader_refused": true,
+        "no_backfill": true
+      }
+    },
+    "binary": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+    "helper": "8e0b54364cddf7dcc8915305f35bc5b069eee3fe1663ab527c3f32ac3161f2b8",
+    "base": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435"
+  },
+  "raw_file_sha256": [
+    "b6e560ad4b7ee5bc42eb1968254ad0c0334f0362c6379ba4bad5247d96018658",
+    "b6e560ad4b7ee5bc42eb1968254ad0c0334f0362c6379ba4bad5247d96018658"
+  ],
+  "confirmation_order": null,
+  "confirmed": true
+}

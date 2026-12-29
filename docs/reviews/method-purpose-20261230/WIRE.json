@@ -1,0 +1,214 @@
+{
+  "source": "7571ea180744cf63729699518441c5858190b35b",
+  "base": "e01bcd755aa73300fb84a2dda0c3e00e0563e034",
+  "local": true,
+  "external_requests": 0,
+  "ordinary_sessions": {
+    "n00": {
+      "order": [
+        "baseline",
+        "new",
+        "feedback"
+      ],
+      "requests": 48,
+      "openings": [
+        {
+          "phase": "before",
+          "previous": 16410,
+          "current": 16410,
+          "with_feedback": 16410,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        },
+        {
+          "phase": "reported",
+          "previous": 16413,
+          "current": 16413,
+          "with_feedback": 16550,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        },
+        {
+          "phase": "withdrawn",
+          "previous": 16413,
+          "current": 16413,
+          "with_feedback": 16413,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        }
+      ],
+      "comparison": {
+        "baseline": [
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ],
+        "feedback": [
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ]
+      }
+    },
+    "n01": {
+      "order": [
+        "feedback",
+        "new",
+        "baseline"
+      ],
+      "requests": 48,
+      "openings": [
+        {
+          "phase": "before",
+          "previous": 16410,
+          "current": 16410,
+          "with_feedback": 16410,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        },
+        {
+          "phase": "reported",
+          "previous": 16413,
+          "current": 16413,
+          "with_feedback": 16550,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        },
+        {
+          "phase": "withdrawn",
+          "previous": 16413,
+          "current": 16413,
+          "with_feedback": 16413,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        }
+      ],
+      "comparison": {
+        "baseline": [
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ],
+        "feedback": [
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ]
+      }
+    }
+  },
+  "pinned_preflight": {
+    "status_counts": {
+      "429": 3,
+      "200": 1
+    },
+    "short_success_input_plus_cached": [
+      650
+    ],
+    "new_attempts": 0,
+    "unknown_debits_replayed": 0
+  },
+  "preflight_note": "Existing usage rows at the start of this stage. One short response had an ID. Rate-limited rows have unknown usage. No external traffic was initiated."
+}

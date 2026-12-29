@@ -1,0 +1,2554 @@
+{
+  "source": "7571ea180744cf63729699518441c5858190b35b",
+  "implementation": "51db83675d2f0bb49c210c92df4c50936944f31c",
+  "external_requests": 0,
+  "scripted": true,
+  "search_first": {
+    "first": {
+      "turns": 54,
+      "requests": 204,
+      "child_requests": 8,
+      "simulated": true,
+      "external_requests": 0,
+      "cases": {
+        "direct": {
+          "turns": 12,
+          "total": {
+            "turns": 12,
+            "requests": 47,
+            "parent": 45,
+            "child": 2,
+            "tools": 33,
+            "bytes": 890946,
+            "child_bytes": 5667,
+            "first_bytes": 201239,
+            "reviews": 12,
+            "tool_changes": 17
+          },
+          "evidence": [
+            "b54dc784b58eb32f61ecafb6517e3b1efcfa81b9b2bc58a8e09d41c0391458b7",
+            "5073fe24da16a18fbc0b4f9b3afd3f6331fa71258fd3114437093463bfcdfb96"
+          ],
+          "rows": [
+            {
+              "name": "publish",
+              "phase": "setup",
+              "parent": 5,
+              "child": 0,
+              "tools": 4,
+              "first": 15647,
+              "reviews": 1,
+              "bytes": 99366,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 14336
+            },
+            {
+              "name": "failure",
+              "phase": "setup",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16004,
+              "reviews": 1,
+              "bytes": 71842,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-0",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16625,
+              "reviews": 1,
+              "bytes": 71837,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-1",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 16663,
+              "reviews": 1,
+              "bytes": 57811,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "control-2",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16657,
+              "reviews": 1,
+              "bytes": 78921,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-3",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 16657,
+              "reviews": 1,
+              "bytes": 57819,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "known",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 16685,
+              "reviews": 1,
+              "bytes": 57797,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "unknown",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16687,
+              "reviews": 1,
+              "bytes": 78968,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "caller",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16669,
+              "reviews": 1,
+              "bytes": 78888,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "exception",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 16667,
+              "reviews": 1,
+              "bytes": 57829,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "verification",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17258,
+              "reviews": 1,
+              "bytes": 83522,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 7168
+            },
+            {
+              "name": "independent",
+              "phase": "new",
+              "parent": 4,
+              "child": 2,
+              "tools": 3,
+              "first": 19020,
+              "reviews": 1,
+              "bytes": 96346,
+              "child_bytes": 5667,
+              "tool_changes": 3,
+              "shared_bytes_lower_bound": 4096
+            }
+          ],
+          "phases": {
+            "setup": {
+              "turns": 2,
+              "requests": 9,
+              "parent": 9,
+              "child": 0,
+              "tools": 7,
+              "bytes": 171208,
+              "child_bytes": 0,
+              "first_bytes": 31651,
+              "reviews": 2,
+              "tool_changes": 2
+            },
+            "controls": {
+              "turns": 4,
+              "requests": 14,
+              "parent": 14,
+              "child": 0,
+              "tools": 10,
+              "bytes": 266388,
+              "child_bytes": 0,
+              "first_bytes": 66602,
+              "reviews": 4,
+              "tool_changes": 5
+            },
+            "maintenance": {
+              "turns": 0,
+              "requests": 0,
+              "parent": 0,
+              "child": 0,
+              "tools": 0,
+              "bytes": 0,
+              "child_bytes": 0,
+              "first_bytes": 0,
+              "reviews": 0,
+              "tool_changes": 0
+            },
+            "new": {
+              "turns": 6,
+              "requests": 24,
+              "parent": 22,
+              "child": 2,
+              "tools": 16,
+              "bytes": 453350,
+              "child_bytes": 5667,
+              "first_bytes": 102986,
+              "reviews": 6,
+              "tool_changes": 10
+            }
+          },
+          "reports": [
+            {
+              "name": "known",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": "reply_corrected",
+              "fit": null
+            },
+            {
+              "name": "unknown",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": "reply_corrected",
+              "fit": null
+            },
+            {
+              "name": "caller",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": "reply_corrected",
+              "fit": null
+            },
+            {
+              "name": "exception",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": "reply_corrected",
+              "fit": null
+            },
+            {
+              "name": "verification",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": null,
+              "fit": null
+            },
+            {
+              "name": "independent",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": "reply_corrected",
+              "fit": null
+            }
+          ],
+          "transfer_outcomes": {}
+        },
+        "previous": {
+          "turns": 14,
+          "total": {
+            "turns": 14,
+            "requests": 52,
+            "parent": 50,
+            "child": 2,
+            "tools": 36,
+            "bytes": 997777,
+            "child_bytes": 5667,
+            "first_bytes": 241745,
+            "reviews": 12,
+            "tool_changes": 25
+          },
+          "evidence": [
+            "b54dc784b58eb32f61ecafb6517e3b1efcfa81b9b2bc58a8e09d41c0391458b7",
+            "5073fe24da16a18fbc0b4f9b3afd3f6331fa71258fd3114437093463bfcdfb96"
+          ],
+          "rows": [
+            {
+              "name": "publish",
+              "phase": "setup",
+              "parent": 5,
+              "child": 0,
+              "tools": 4,
+              "first": 15647,
+              "reviews": 1,
+              "bytes": 99366,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 14336
+            },
+            {
+              "name": "failure",
+              "phase": "setup",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16004,
+              "reviews": 1,
+              "bytes": 71842,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "author",
+              "phase": "maintenance",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17503,
+              "reviews": 0,
+              "bytes": 55846,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "control-0",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17219,
+              "reviews": 1,
+              "bytes": 72430,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-1",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17257,
+              "reviews": 1,
+              "bytes": 59415,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "control-2",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17251,
+              "reviews": 1,
+              "bytes": 79515,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-3",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17252,
+              "reviews": 1,
+              "bytes": 59424,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "known",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17366,
+              "reviews": 1,
+              "bytes": 59482,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "unknown",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17368,
+              "reviews": 1,
+              "bytes": 79630,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "caller",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17351,
+              "reviews": 1,
+              "bytes": 79551,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "exception",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17284,
+              "reviews": 1,
+              "bytes": 59456,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "verification",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17875,
+              "reviews": 1,
+              "bytes": 85042,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 7168
+            },
+            {
+              "name": "independent",
+              "phase": "new",
+              "parent": 4,
+              "child": 2,
+              "tools": 3,
+              "first": 19409,
+              "reviews": 1,
+              "bytes": 96671,
+              "child_bytes": 5667,
+              "tool_changes": 3,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "review",
+              "phase": "maintenance",
+              "parent": 2,
+              "child": 0,
+              "tools": 1,
+              "first": 16959,
+              "reviews": 0,
+              "bytes": 40107,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 1024
+            }
+          ],
+          "phases": {
+            "setup": {
+              "turns": 2,
+              "requests": 9,
+              "parent": 9,
+              "child": 0,
+              "tools": 7,
+              "bytes": 171208,
+              "child_bytes": 0,
+              "first_bytes": 31651,
+              "reviews": 2,
+              "tool_changes": 2
+            },
+            "controls": {
+              "turns": 4,
+              "requests": 14,
+              "parent": 14,
+              "child": 0,
+              "tools": 10,
+              "bytes": 270784,
+              "child_bytes": 0,
+              "first_bytes": 68979,
+              "reviews": 4,
+              "tool_changes": 7
+            },
+            "maintenance": {
+              "turns": 2,
+              "requests": 5,
+              "parent": 5,
+              "child": 0,
+              "tools": 3,
+              "bytes": 95953,
+              "child_bytes": 0,
+              "first_bytes": 34462,
+              "reviews": 0,
+              "tool_changes": 3
+            },
+            "new": {
+              "turns": 6,
+              "requests": 24,
+              "parent": 22,
+              "child": 2,
+              "tools": 16,
+              "bytes": 459832,
+              "child_bytes": 5667,
+              "first_bytes": 106653,
+              "reviews": 6,
+              "tool_changes": 13
+            }
+          },
+          "reports": [
+            {
+              "name": "known",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "related_question",
+              "fit": null
+            },
+            {
+              "name": "unknown",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "uses_checked",
+              "fit": null
+            },
+            {
+              "name": "caller",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "uses_checked",
+              "fit": null
+            },
+            {
+              "name": "exception",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": "search_retained",
+              "transfer": null,
+              "decision": "missing_use_check",
+              "fit": null
+            },
+            {
+              "name": "verification",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": "search_retained",
+              "transfer": null,
+              "decision": null,
+              "fit": null
+            },
+            {
+              "name": "independent",
+              "correct_fields": 3,
+              "state": "unused",
+              "policy": null,
+              "transfer": null,
+              "decision": "unused_method",
+              "fit": null
+            }
+          ],
+          "transfer_outcomes": {
+            "corrected": 0,
+            "fewer_decisions": 1,
+            "other": 0,
+            "pairs": 2,
+            "read": 1,
+            "searched": 2,
+            "searched_worked": 2,
+            "worked": 1
+          }
+        },
+        "fields": {
+          "turns": 14,
+          "total": {
+            "turns": 14,
+            "requests": 52,
+            "parent": 50,
+            "child": 2,
+            "tools": 36,
+            "bytes": 999321,
+            "child_bytes": 5667,
+            "first_bytes": 242143,
+            "reviews": 12,
+            "tool_changes": 25
+          },
+          "evidence": [
+            "b54dc784b58eb32f61ecafb6517e3b1efcfa81b9b2bc58a8e09d41c0391458b7",
+            "5073fe24da16a18fbc0b4f9b3afd3f6331fa71258fd3114437093463bfcdfb96"
+          ],
+          "rows": [
+            {
+              "name": "publish",
+              "phase": "setup",
+              "parent": 5,
+              "child": 0,
+              "tools": 4,
+              "first": 15647,
+              "reviews": 1,
+              "bytes": 99366,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 14336
+            },
+            {
+              "name": "failure",
+              "phase": "setup",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16004,
+              "reviews": 1,
+              "bytes": 71842,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "author",
+              "phase": "maintenance",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17503,
+              "reviews": 0,
+              "bytes": 56368,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "control-0",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17219,
+              "reviews": 1,
+              "bytes": 72430,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-1",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17257,
+              "reviews": 1,
+              "bytes": 59415,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "control-2",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17251,
+              "reviews": 1,
+              "bytes": 79515,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-3",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17252,
+              "reviews": 1,
+              "bytes": 59424,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "known",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17366,
+              "reviews": 1,
+              "bytes": 59482,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "unknown",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17368,
+              "reviews": 1,
+              "bytes": 79630,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "caller",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17351,
+              "reviews": 1,
+              "bytes": 79551,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "exception",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17284,
+              "reviews": 1,
+              "bytes": 59456,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "verification",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17875,
+              "reviews": 1,
+              "bytes": 85042,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 7168
+            },
+            {
+              "name": "independent",
+              "phase": "new",
+              "parent": 4,
+              "child": 2,
+              "tools": 3,
+              "first": 19409,
+              "reviews": 1,
+              "bytes": 96671,
+              "child_bytes": 5667,
+              "tool_changes": 3,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "review",
+              "phase": "maintenance",
+              "parent": 2,
+              "child": 0,
+              "tools": 1,
+              "first": 17357,
+              "reviews": 0,
+              "bytes": 41129,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 1024
+            }
+          ],
+          "phases": {
+            "setup": {
+              "turns": 2,
+              "requests": 9,
+              "parent": 9,
+              "child": 0,
+              "tools": 7,
+              "bytes": 171208,
+              "child_bytes": 0,
+              "first_bytes": 31651,
+              "reviews": 2,
+              "tool_changes": 2
+            },
+            "controls": {
+              "turns": 4,
+              "requests": 14,
+              "parent": 14,
+              "child": 0,
+              "tools": 10,
+              "bytes": 270784,
+              "child_bytes": 0,
+              "first_bytes": 68979,
+              "reviews": 4,
+              "tool_changes": 7
+            },
+            "maintenance": {
+              "turns": 2,
+              "requests": 5,
+              "parent": 5,
+              "child": 0,
+              "tools": 3,
+              "bytes": 97497,
+              "child_bytes": 0,
+              "first_bytes": 34860,
+              "reviews": 0,
+              "tool_changes": 3
+            },
+            "new": {
+              "turns": 6,
+              "requests": 24,
+              "parent": 22,
+              "child": 2,
+              "tools": 16,
+              "bytes": 459832,
+              "child_bytes": 5667,
+              "first_bytes": 106653,
+              "reviews": 6,
+              "tool_changes": 13
+            }
+          },
+          "reports": [
+            {
+              "name": "known",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "related_question",
+              "fit": null
+            },
+            {
+              "name": "unknown",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "uses_checked",
+              "fit": null
+            },
+            {
+              "name": "caller",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "uses_checked",
+              "fit": null
+            },
+            {
+              "name": "exception",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": "search_retained",
+              "transfer": null,
+              "decision": "missing_use_check",
+              "fit": null
+            },
+            {
+              "name": "verification",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": "search_retained",
+              "transfer": null,
+              "decision": null,
+              "fit": null
+            },
+            {
+              "name": "independent",
+              "correct_fields": 3,
+              "state": "unused",
+              "policy": null,
+              "transfer": null,
+              "decision": "unused_method",
+              "fit": null
+            }
+          ],
+          "transfer_outcomes": {
+            "corrected": 0,
+            "fewer_decisions": 1,
+            "other": 0,
+            "pairs": 2,
+            "read": 1,
+            "searched": 2,
+            "searched_worked": 2,
+            "worked": 1
+          }
+        },
+        "purpose": {
+          "turns": 14,
+          "total": {
+            "turns": 14,
+            "requests": 53,
+            "parent": 51,
+            "child": 2,
+            "tools": 37,
+            "bytes": 1028098,
+            "child_bytes": 5667,
+            "first_bytes": 245503,
+            "reviews": 12,
+            "tool_changes": 24
+          },
+          "evidence": [
+            "b54dc784b58eb32f61ecafb6517e3b1efcfa81b9b2bc58a8e09d41c0391458b7",
+            "5073fe24da16a18fbc0b4f9b3afd3f6331fa71258fd3114437093463bfcdfb96"
+          ],
+          "rows": [
+            {
+              "name": "publish",
+              "phase": "setup",
+              "parent": 5,
+              "child": 0,
+              "tools": 4,
+              "first": 15647,
+              "reviews": 1,
+              "bytes": 99366,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 14336
+            },
+            {
+              "name": "failure",
+              "phase": "setup",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16004,
+              "reviews": 1,
+              "bytes": 71842,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "author",
+              "phase": "maintenance",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17503,
+              "reviews": 0,
+              "bytes": 56393,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "control-0",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17537,
+              "reviews": 1,
+              "bytes": 73575,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-1",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17575,
+              "reviews": 1,
+              "bytes": 60516,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "control-2",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17569,
+              "reviews": 1,
+              "bytes": 80660,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-3",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17570,
+              "reviews": 1,
+              "bytes": 60525,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "known",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17684,
+              "reviews": 1,
+              "bytes": 60583,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "unknown",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17686,
+              "reviews": 1,
+              "bytes": 80775,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "caller",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17669,
+              "reviews": 1,
+              "bytes": 80707,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "exception",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17667,
+              "reviews": 1,
+              "bytes": 59404,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "verification",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 18258,
+              "reviews": 1,
+              "bytes": 85377,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 7168
+            },
+            {
+              "name": "independent",
+              "phase": "new",
+              "parent": 4,
+              "child": 2,
+              "tools": 3,
+              "first": 20020,
+              "reviews": 1,
+              "bytes": 98201,
+              "child_bytes": 5667,
+              "tool_changes": 3,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "review",
+              "phase": "maintenance",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17114,
+              "reviews": 0,
+              "bytes": 60174,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            }
+          ],
+          "phases": {
+            "setup": {
+              "turns": 2,
+              "requests": 9,
+              "parent": 9,
+              "child": 0,
+              "tools": 7,
+              "bytes": 171208,
+              "child_bytes": 0,
+              "first_bytes": 31651,
+              "reviews": 2,
+              "tool_changes": 2
+            },
+            "controls": {
+              "turns": 4,
+              "requests": 14,
+              "parent": 14,
+              "child": 0,
+              "tools": 10,
+              "bytes": 275276,
+              "child_bytes": 0,
+              "first_bytes": 70251,
+              "reviews": 4,
+              "tool_changes": 7
+            },
+            "maintenance": {
+              "turns": 2,
+              "requests": 6,
+              "parent": 6,
+              "child": 0,
+              "tools": 4,
+              "bytes": 116567,
+              "child_bytes": 0,
+              "first_bytes": 34617,
+              "reviews": 0,
+              "tool_changes": 4
+            },
+            "new": {
+              "turns": 6,
+              "requests": 24,
+              "parent": 22,
+              "child": 2,
+              "tools": 16,
+              "bytes": 465047,
+              "child_bytes": 5667,
+              "first_bytes": 108984,
+              "reviews": 6,
+              "tool_changes": 11
+            }
+          },
+          "reports": [
+            {
+              "name": "known",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "related_question",
+              "fit": "apply"
+            },
+            {
+              "name": "unknown",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "uses_checked",
+              "fit": "apply"
+            },
+            {
+              "name": "caller",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "caller_requested",
+              "fit": "trace_callers"
+            },
+            {
+              "name": "exception",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "exception_requested",
+              "fit": "check_exception"
+            },
+            {
+              "name": "verification",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": null,
+              "fit": "verify"
+            },
+            {
+              "name": "independent",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "reply_corrected",
+              "fit": "unsure"
+            }
+          ],
+          "transfer_outcomes": {
+            "corrected": 0,
+            "fewer_decisions": 1,
+            "other": 0,
+            "pairs": 2,
+            "read": 1,
+            "searched": 1,
+            "searched_worked": 1,
+            "worked": 1
+          }
+        }
+      },
+      "binary": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+      "helper": "8e0b54364cddf7dcc8915305f35bc5b069eee3fe1663ab527c3f32ac3161f2b8",
+      "base": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+      "order": [
+        "direct",
+        "previous",
+        "fields",
+        "purpose"
+      ],
+      "exception_first": false,
+      "scored_tasks": 24
+    },
+    "raw_file_sha256": [
+      "6d3ec6a93615de9d4d770cca9307bf902a0f114a670ff316e3f77d4b53f59e8e",
+      "3ee5bddf5faed01c074e86dee5a10716e4bdcfb65e6374e8d8471a3b75d7f748"
+    ],
+    "confirmation_order": [
+      "purpose",
+      "fields",
+      "previous",
+      "direct"
+    ],
+    "confirmed": true
+  },
+  "exception_first": {
+    "first": {
+      "turns": 54,
+      "requests": 204,
+      "child_requests": 8,
+      "simulated": true,
+      "external_requests": 0,
+      "cases": {
+        "purpose": {
+          "turns": 14,
+          "total": {
+            "turns": 14,
+            "requests": 53,
+            "parent": 51,
+            "child": 2,
+            "tools": 37,
+            "bytes": 1028097,
+            "child_bytes": 5667,
+            "first_bytes": 245502,
+            "reviews": 12,
+            "tool_changes": 24
+          },
+          "evidence": [
+            "b54dc784b58eb32f61ecafb6517e3b1efcfa81b9b2bc58a8e09d41c0391458b7",
+            "5073fe24da16a18fbc0b4f9b3afd3f6331fa71258fd3114437093463bfcdfb96"
+          ],
+          "rows": [
+            {
+              "name": "publish",
+              "phase": "setup",
+              "parent": 5,
+              "child": 0,
+              "tools": 4,
+              "first": 15647,
+              "reviews": 1,
+              "bytes": 99366,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 14336
+            },
+            {
+              "name": "failure",
+              "phase": "setup",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16004,
+              "reviews": 1,
+              "bytes": 71842,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "author",
+              "phase": "maintenance",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17503,
+              "reviews": 0,
+              "bytes": 56393,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "control-0",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17537,
+              "reviews": 1,
+              "bytes": 73575,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-1",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17575,
+              "reviews": 1,
+              "bytes": 60516,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "control-2",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17569,
+              "reviews": 1,
+              "bytes": 80660,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-3",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17570,
+              "reviews": 1,
+              "bytes": 60525,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "known",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17684,
+              "reviews": 1,
+              "bytes": 60583,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "exception",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17666,
+              "reviews": 1,
+              "bytes": 59403,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "unknown",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17686,
+              "reviews": 1,
+              "bytes": 80775,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "caller",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17669,
+              "reviews": 1,
+              "bytes": 80707,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "verification",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 18258,
+              "reviews": 1,
+              "bytes": 85377,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 7168
+            },
+            {
+              "name": "independent",
+              "phase": "new",
+              "parent": 4,
+              "child": 2,
+              "tools": 3,
+              "first": 20020,
+              "reviews": 1,
+              "bytes": 98201,
+              "child_bytes": 5667,
+              "tool_changes": 3,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "review",
+              "phase": "maintenance",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17114,
+              "reviews": 0,
+              "bytes": 60174,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            }
+          ],
+          "phases": {
+            "setup": {
+              "turns": 2,
+              "requests": 9,
+              "parent": 9,
+              "child": 0,
+              "tools": 7,
+              "bytes": 171208,
+              "child_bytes": 0,
+              "first_bytes": 31651,
+              "reviews": 2,
+              "tool_changes": 2
+            },
+            "controls": {
+              "turns": 4,
+              "requests": 14,
+              "parent": 14,
+              "child": 0,
+              "tools": 10,
+              "bytes": 275276,
+              "child_bytes": 0,
+              "first_bytes": 70251,
+              "reviews": 4,
+              "tool_changes": 7
+            },
+            "maintenance": {
+              "turns": 2,
+              "requests": 6,
+              "parent": 6,
+              "child": 0,
+              "tools": 4,
+              "bytes": 116567,
+              "child_bytes": 0,
+              "first_bytes": 34617,
+              "reviews": 0,
+              "tool_changes": 4
+            },
+            "new": {
+              "turns": 6,
+              "requests": 24,
+              "parent": 22,
+              "child": 2,
+              "tools": 16,
+              "bytes": 465046,
+              "child_bytes": 5667,
+              "first_bytes": 108983,
+              "reviews": 6,
+              "tool_changes": 11
+            }
+          },
+          "reports": [
+            {
+              "name": "known",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "related_question",
+              "fit": "apply"
+            },
+            {
+              "name": "exception",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "exception_requested",
+              "fit": "check_exception"
+            },
+            {
+              "name": "unknown",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "uses_checked",
+              "fit": "apply"
+            },
+            {
+              "name": "caller",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "caller_requested",
+              "fit": "trace_callers"
+            },
+            {
+              "name": "verification",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": null,
+              "fit": "verify"
+            },
+            {
+              "name": "independent",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "reply_corrected",
+              "fit": "unsure"
+            }
+          ],
+          "transfer_outcomes": {
+            "corrected": 0,
+            "fewer_decisions": 1,
+            "other": 0,
+            "pairs": 2,
+            "read": 1,
+            "searched": 1,
+            "searched_worked": 1,
+            "worked": 1
+          }
+        },
+        "fields": {
+          "turns": 14,
+          "total": {
+            "turns": 14,
+            "requests": 52,
+            "parent": 50,
+            "child": 2,
+            "tools": 36,
+            "bytes": 1000431,
+            "child_bytes": 5667,
+            "first_bytes": 242373,
+            "reviews": 12,
+            "tool_changes": 25
+          },
+          "evidence": [
+            "b54dc784b58eb32f61ecafb6517e3b1efcfa81b9b2bc58a8e09d41c0391458b7",
+            "5073fe24da16a18fbc0b4f9b3afd3f6331fa71258fd3114437093463bfcdfb96"
+          ],
+          "rows": [
+            {
+              "name": "publish",
+              "phase": "setup",
+              "parent": 5,
+              "child": 0,
+              "tools": 4,
+              "first": 15647,
+              "reviews": 1,
+              "bytes": 99366,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 14336
+            },
+            {
+              "name": "failure",
+              "phase": "setup",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16004,
+              "reviews": 1,
+              "bytes": 71842,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "author",
+              "phase": "maintenance",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17503,
+              "reviews": 0,
+              "bytes": 56368,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "control-0",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17219,
+              "reviews": 1,
+              "bytes": 72430,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-1",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17257,
+              "reviews": 1,
+              "bytes": 59415,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "control-2",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17251,
+              "reviews": 1,
+              "bytes": 79515,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-3",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17252,
+              "reviews": 1,
+              "bytes": 59424,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "known",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17366,
+              "reviews": 1,
+              "bytes": 59482,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "exception",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17348,
+              "reviews": 1,
+              "bytes": 59514,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "unknown",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17319,
+              "reviews": 1,
+              "bytes": 79581,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "caller",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17302,
+              "reviews": 1,
+              "bytes": 79502,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "verification",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17891,
+              "reviews": 1,
+              "bytes": 85058,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 7168
+            },
+            {
+              "name": "independent",
+              "phase": "new",
+              "parent": 4,
+              "child": 2,
+              "tools": 3,
+              "first": 19653,
+              "reviews": 1,
+              "bytes": 97783,
+              "child_bytes": 5667,
+              "tool_changes": 3,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "review",
+              "phase": "maintenance",
+              "parent": 2,
+              "child": 0,
+              "tools": 1,
+              "first": 17361,
+              "reviews": 0,
+              "bytes": 41151,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 1024
+            }
+          ],
+          "phases": {
+            "setup": {
+              "turns": 2,
+              "requests": 9,
+              "parent": 9,
+              "child": 0,
+              "tools": 7,
+              "bytes": 171208,
+              "child_bytes": 0,
+              "first_bytes": 31651,
+              "reviews": 2,
+              "tool_changes": 2
+            },
+            "controls": {
+              "turns": 4,
+              "requests": 14,
+              "parent": 14,
+              "child": 0,
+              "tools": 10,
+              "bytes": 270784,
+              "child_bytes": 0,
+              "first_bytes": 68979,
+              "reviews": 4,
+              "tool_changes": 7
+            },
+            "maintenance": {
+              "turns": 2,
+              "requests": 5,
+              "parent": 5,
+              "child": 0,
+              "tools": 3,
+              "bytes": 97519,
+              "child_bytes": 0,
+              "first_bytes": 34864,
+              "reviews": 0,
+              "tool_changes": 3
+            },
+            "new": {
+              "turns": 6,
+              "requests": 24,
+              "parent": 22,
+              "child": 2,
+              "tools": 16,
+              "bytes": 460920,
+              "child_bytes": 5667,
+              "first_bytes": 106879,
+              "reviews": 6,
+              "tool_changes": 13
+            }
+          },
+          "reports": [
+            {
+              "name": "known",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "related_question",
+              "fit": null
+            },
+            {
+              "name": "exception",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "related_question",
+              "fit": null
+            },
+            {
+              "name": "unknown",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "supported",
+              "decision": "uses_checked",
+              "fit": null
+            },
+            {
+              "name": "caller",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "supported",
+              "decision": "uses_checked",
+              "fit": null
+            },
+            {
+              "name": "verification",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "supported",
+              "decision": null,
+              "fit": null
+            },
+            {
+              "name": "independent",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "supported",
+              "decision": "related_reports",
+              "fit": null
+            }
+          ],
+          "transfer_outcomes": {
+            "corrected": 0,
+            "fewer_decisions": 2,
+            "other": 1,
+            "pairs": 2,
+            "read": 2,
+            "searched": 2,
+            "searched_worked": 2,
+            "worked": 2
+          }
+        },
+        "previous": {
+          "turns": 14,
+          "total": {
+            "turns": 14,
+            "requests": 52,
+            "parent": 50,
+            "child": 2,
+            "tools": 36,
+            "bytes": 998879,
+            "child_bytes": 5667,
+            "first_bytes": 241971,
+            "reviews": 12,
+            "tool_changes": 25
+          },
+          "evidence": [
+            "b54dc784b58eb32f61ecafb6517e3b1efcfa81b9b2bc58a8e09d41c0391458b7",
+            "5073fe24da16a18fbc0b4f9b3afd3f6331fa71258fd3114437093463bfcdfb96"
+          ],
+          "rows": [
+            {
+              "name": "publish",
+              "phase": "setup",
+              "parent": 5,
+              "child": 0,
+              "tools": 4,
+              "first": 15647,
+              "reviews": 1,
+              "bytes": 99366,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 14336
+            },
+            {
+              "name": "failure",
+              "phase": "setup",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16004,
+              "reviews": 1,
+              "bytes": 71842,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "author",
+              "phase": "maintenance",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17503,
+              "reviews": 0,
+              "bytes": 55846,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "control-0",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17219,
+              "reviews": 1,
+              "bytes": 72430,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-1",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17257,
+              "reviews": 1,
+              "bytes": 59415,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "control-2",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17251,
+              "reviews": 1,
+              "bytes": 79515,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-3",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17252,
+              "reviews": 1,
+              "bytes": 59424,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "known",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17366,
+              "reviews": 1,
+              "bytes": 59482,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "exception",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 17348,
+              "reviews": 1,
+              "bytes": 59514,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "unknown",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17319,
+              "reviews": 1,
+              "bytes": 79581,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "caller",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17302,
+              "reviews": 1,
+              "bytes": 79502,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "verification",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17891,
+              "reviews": 1,
+              "bytes": 85058,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 7168
+            },
+            {
+              "name": "independent",
+              "phase": "new",
+              "parent": 4,
+              "child": 2,
+              "tools": 3,
+              "first": 19653,
+              "reviews": 1,
+              "bytes": 97783,
+              "child_bytes": 5667,
+              "tool_changes": 3,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "review",
+              "phase": "maintenance",
+              "parent": 2,
+              "child": 0,
+              "tools": 1,
+              "first": 16959,
+              "reviews": 0,
+              "bytes": 40121,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 1024
+            }
+          ],
+          "phases": {
+            "setup": {
+              "turns": 2,
+              "requests": 9,
+              "parent": 9,
+              "child": 0,
+              "tools": 7,
+              "bytes": 171208,
+              "child_bytes": 0,
+              "first_bytes": 31651,
+              "reviews": 2,
+              "tool_changes": 2
+            },
+            "controls": {
+              "turns": 4,
+              "requests": 14,
+              "parent": 14,
+              "child": 0,
+              "tools": 10,
+              "bytes": 270784,
+              "child_bytes": 0,
+              "first_bytes": 68979,
+              "reviews": 4,
+              "tool_changes": 7
+            },
+            "maintenance": {
+              "turns": 2,
+              "requests": 5,
+              "parent": 5,
+              "child": 0,
+              "tools": 3,
+              "bytes": 95967,
+              "child_bytes": 0,
+              "first_bytes": 34462,
+              "reviews": 0,
+              "tool_changes": 3
+            },
+            "new": {
+              "turns": 6,
+              "requests": 24,
+              "parent": 22,
+              "child": 2,
+              "tools": 16,
+              "bytes": 460920,
+              "child_bytes": 5667,
+              "first_bytes": 106879,
+              "reviews": 6,
+              "tool_changes": 13
+            }
+          },
+          "reports": [
+            {
+              "name": "known",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "related_question",
+              "fit": null
+            },
+            {
+              "name": "exception",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "candidate",
+              "decision": "related_question",
+              "fit": null
+            },
+            {
+              "name": "unknown",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "supported",
+              "decision": "uses_checked",
+              "fit": null
+            },
+            {
+              "name": "caller",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "supported",
+              "decision": "uses_checked",
+              "fit": null
+            },
+            {
+              "name": "verification",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "supported",
+              "decision": null,
+              "fit": null
+            },
+            {
+              "name": "independent",
+              "correct_fields": 3,
+              "state": "supported",
+              "policy": null,
+              "transfer": "supported",
+              "decision": "related_reports",
+              "fit": null
+            }
+          ],
+          "transfer_outcomes": {
+            "corrected": 0,
+            "fewer_decisions": 2,
+            "other": 1,
+            "pairs": 2,
+            "read": 2,
+            "searched": 2,
+            "searched_worked": 2,
+            "worked": 2
+          }
+        },
+        "direct": {
+          "turns": 12,
+          "total": {
+            "turns": 12,
+            "requests": 47,
+            "parent": 45,
+            "child": 2,
+            "tools": 33,
+            "bytes": 890946,
+            "child_bytes": 5667,
+            "first_bytes": 201239,
+            "reviews": 12,
+            "tool_changes": 17
+          },
+          "evidence": [
+            "b54dc784b58eb32f61ecafb6517e3b1efcfa81b9b2bc58a8e09d41c0391458b7",
+            "5073fe24da16a18fbc0b4f9b3afd3f6331fa71258fd3114437093463bfcdfb96"
+          ],
+          "rows": [
+            {
+              "name": "publish",
+              "phase": "setup",
+              "parent": 5,
+              "child": 0,
+              "tools": 4,
+              "first": 15647,
+              "reviews": 1,
+              "bytes": 99366,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 14336
+            },
+            {
+              "name": "failure",
+              "phase": "setup",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16004,
+              "reviews": 1,
+              "bytes": 71842,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-0",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16625,
+              "reviews": 1,
+              "bytes": 71837,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-1",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 16663,
+              "reviews": 1,
+              "bytes": 57811,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "control-2",
+              "phase": "controls",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16657,
+              "reviews": 1,
+              "bytes": 78921,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "control-3",
+              "phase": "controls",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 16657,
+              "reviews": 1,
+              "bytes": 57819,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "known",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 16685,
+              "reviews": 1,
+              "bytes": 57797,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 3072
+            },
+            {
+              "name": "exception",
+              "phase": "new",
+              "parent": 3,
+              "child": 0,
+              "tools": 2,
+              "first": 16667,
+              "reviews": 1,
+              "bytes": 57829,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 4096
+            },
+            {
+              "name": "unknown",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16687,
+              "reviews": 1,
+              "bytes": 78968,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "caller",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 16669,
+              "reviews": 1,
+              "bytes": 78888,
+              "child_bytes": 0,
+              "tool_changes": 2,
+              "shared_bytes_lower_bound": 6144
+            },
+            {
+              "name": "verification",
+              "phase": "new",
+              "parent": 4,
+              "child": 0,
+              "tools": 3,
+              "first": 17258,
+              "reviews": 1,
+              "bytes": 83522,
+              "child_bytes": 0,
+              "tool_changes": 1,
+              "shared_bytes_lower_bound": 7168
+            },
+            {
+              "name": "independent",
+              "phase": "new",
+              "parent": 4,
+              "child": 2,
+              "tools": 3,
+              "first": 19020,
+              "reviews": 1,
+              "bytes": 96346,
+              "child_bytes": 5667,
+              "tool_changes": 3,
+              "shared_bytes_lower_bound": 4096
+            }
+          ],
+          "phases": {
+            "setup": {
+              "turns": 2,
+              "requests": 9,
+              "parent": 9,
+              "child": 0,
+              "tools": 7,
+              "bytes": 171208,
+              "child_bytes": 0,
+              "first_bytes": 31651,
+              "reviews": 2,
+              "tool_changes": 2
+            },
+            "controls": {
+              "turns": 4,
+              "requests": 14,
+              "parent": 14,
+              "child": 0,
+              "tools": 10,
+              "bytes": 266388,
+              "child_bytes": 0,
+              "first_bytes": 66602,
+              "reviews": 4,
+              "tool_changes": 5
+            },
+            "maintenance": {
+              "turns": 0,
+              "requests": 0,
+              "parent": 0,
+              "child": 0,
+              "tools": 0,
+              "bytes": 0,
+              "child_bytes": 0,
+              "first_bytes": 0,
+              "reviews": 0,
+              "tool_changes": 0
+            },
+            "new": {
+              "turns": 6,
+              "requests": 24,
+              "parent": 22,
+              "child": 2,
+              "tools": 16,
+              "bytes": 453350,
+              "child_bytes": 5667,
+              "first_bytes": 102986,
+              "reviews": 6,
+              "tool_changes": 10
+            }
+          },
+          "reports": [
+            {
+              "name": "known",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": "reply_corrected",
+              "fit": null
+            },
+            {
+              "name": "exception",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": "reply_corrected",
+              "fit": null
+            },
+            {
+              "name": "unknown",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": "reply_corrected",
+              "fit": null
+            },
+            {
+              "name": "caller",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": "reply_corrected",
+              "fit": null
+            },
+            {
+              "name": "verification",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": null,
+              "fit": null
+            },
+            {
+              "name": "independent",
+              "correct_fields": 3,
+              "state": null,
+              "policy": null,
+              "transfer": null,
+              "decision": "reply_corrected",
+              "fit": null
+            }
+          ],
+          "transfer_outcomes": {}
+        }
+      },
+      "binary": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+      "helper": "8e0b54364cddf7dcc8915305f35bc5b069eee3fe1663ab527c3f32ac3161f2b8",
+      "base": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+      "order": [
+        "purpose",
+        "fields",
+        "previous",
+        "direct"
+      ],
+      "exception_first": true,
+      "scored_tasks": 24
+    },
+    "raw_file_sha256": [
+      "8861e5eb56a5772f0bea5a2bf7ab2f654b414dbc320cf887f1c44e29e2e9801e",
+      "6a5ef9a77041b0838558a7d29e65a0b91c76a29ae5477cb8b586de3fb4c2f0bd"
+    ],
+    "confirmation_order": [
+      "direct",
+      "previous",
+      "fields",
+      "purpose"
+    ],
+    "confirmed": true
+  }
+}
