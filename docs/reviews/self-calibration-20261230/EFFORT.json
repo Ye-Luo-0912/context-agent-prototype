@@ -1,0 +1,388 @@
+{
+  "source": "b3046d583ba2f4b023562d608c8aca5e6635119f",
+  "base_commit": "2246eaee1c1b825746526001cf4ff4bde3e2ad6e",
+  "scripted": true,
+  "external_model_requests": 0,
+  "matching_results_in_both_orders": true,
+  "runs": {
+    "checkup": {
+      "reverse": false,
+      "record_sha256": "ad0303e61e7b5b5cd6de28634c2bfa4c2a9d68cf5357fdb29e19d1a896b8d8c9",
+      "turns": 72,
+      "parent_requests": 252,
+      "child_requests": 6,
+      "body_bytes": 4924297,
+      "child_body_bytes": 16498,
+      "approvals": {
+        "project.memory": 10,
+        "verify.run": 1
+      },
+      "verified_checks": 1,
+      "undelivered": 0
+    },
+    "repeat": {
+      "reverse": true,
+      "record_sha256": "e5e4c3fcb9f3067eecd0f69c8182e6b3664ffa9884c781c4019c422b092f12e9",
+      "turns": 72,
+      "parent_requests": 252,
+      "child_requests": 6,
+      "body_bytes": 4924297,
+      "child_body_bytes": 16498,
+      "approvals": {
+        "project.memory": 10,
+        "verify.run": 1
+      },
+      "verified_checks": 1,
+      "undelivered": 0
+    }
+  },
+  "data": {
+    "binary": "151f6ef5da45b1365f4ce2391fd6f478de75b26abdb5a7bcde61b918424c3bab",
+    "helper": "45e3190e9350c1aead022a29cee6f476119e8ef17cc96b159fd464ac33bb35b9",
+    "base": "a6344aaec76c878c8e2a9185bfab4b05dc7c40ff30b276ec4def30c6fba627b0",
+    "scripted": true,
+    "results": {
+      "history": {
+        "probes": [
+          {
+            "label": "pines",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17680,
+            "packet_bytes": 54804,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "state": "proposed",
+            "size": 527,
+            "earlier": null,
+            "advice": "reply_corrected"
+          },
+          {
+            "label": "garnet",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17717,
+            "packet_bytes": 59541,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "state": "observed",
+            "size": 556,
+            "earlier": {
+              "unrated": 1
+            },
+            "advice": "reply_corrected"
+          },
+          {
+            "label": "detailed",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17764,
+            "packet_bytes": 59578,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "state": "supported",
+            "size": 566,
+            "earlier": {
+              "originals_worked": 2
+            },
+            "advice": "reported_method_evidence"
+          },
+          {
+            "label": "ebb",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17526,
+            "packet_bytes": 59348,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "state": "supported",
+            "size": 353,
+            "earlier": {
+              "originals_worked": 2
+            },
+            "advice": "reported_method_evidence"
+          },
+          {
+            "label": "flood",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17043,
+            "packet_bytes": 58223,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "state": "counterexample",
+            "size": 390,
+            "earlier": {
+              "originals_corrected": 1,
+              "originals_worked": 2
+            },
+            "advice": "method_counterexample"
+          },
+          {
+            "label": "spring",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17529,
+            "packet_bytes": 59319,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "state": "supported",
+            "size": 353,
+            "earlier": {
+              "originals_worked": 2
+            },
+            "advice": "reported_method_evidence"
+          }
+        ],
+        "scripted_cache_read": 384,
+        "explicit_preference": true,
+        "profile_stable": true,
+        "warnings_restored": true,
+        "total_turns": 9,
+        "all_requests": 30
+      },
+      "profiles": {
+        "total_turns": 6,
+        "all_requests": 21,
+        "separate_configurations": 2,
+        "shared_evidence_preserved": true
+      },
+      "boundaries": {
+        "uncredited": [
+          "silent",
+          "duplicate",
+          "split",
+          "rejected",
+          "late",
+          "disabled"
+        ],
+        "total_turns": 9,
+        "all_requests": 31
+      },
+      "freeze": {
+        "total_turns": 6,
+        "all_requests": 21,
+        "upgraded": true,
+        "no_forecast_backfill": true
+      },
+      "independent": {
+        "probes": [
+          {
+            "label": "incomplete",
+            "parent": 4,
+            "child": 2,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 19891,
+            "packet_bytes": 91814,
+            "child_bytes": 5176,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              0,
+              0,
+              0,
+              3072
+            ],
+            "earlier": {},
+            "reason": "review_forecast",
+            "score": 3
+          },
+          {
+            "label": "skeptical",
+            "parent": 4,
+            "child": 2,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 19893,
+            "packet_bytes": 97274,
+            "child_bytes": 5659,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              0,
+              0,
+              0,
+              3072
+            ],
+            "earlier": {},
+            "reason": "review_forecast",
+            "score": 3
+          },
+          {
+            "label": "uncritical",
+            "parent": 4,
+            "child": 2,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 19969,
+            "packet_bytes": 97376,
+            "child_bytes": 5663,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              0,
+              0,
+              0,
+              3072
+            ],
+            "earlier": {
+              "child_rounds_min_max": [
+                2,
+                2
+              ],
+              "independent_worked": 1
+            },
+            "reason": "review_forecast",
+            "score": 2
+          },
+          {
+            "label": "after",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 19999,
+            "packet_bytes": 64898,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "earlier": {
+              "child_rounds_min_max": [
+                2,
+                2
+              ],
+              "independent_corrected": 1,
+              "independent_worked": 1
+            },
+            "reason": "review_needed_correction",
+            "score": 3
+          }
+        ],
+        "untrusted_child_interpretation": true,
+        "partial_not_credited": true,
+        "controls": [
+          "pause",
+          "resume",
+          "local",
+          "forget"
+        ],
+        "total_turns": 11,
+        "all_requests": 45
+      },
+      "late_change": {
+        "additional": {
+          "observed": "expanded",
+          "next_choice": "broader_read_seen",
+          "forecasts": {
+            "checked_worked": 1,
+            "expected_less": 1,
+            "expanded": 1
+          },
+          "correct_fields": 6,
+          "total_turns": 5,
+          "all_requests": 20
+        },
+        "two": {
+          "observed": "search",
+          "next_choice": "check_forecast",
+          "forecasts": {
+            "checked_worked": 1,
+            "expected_less": 1
+          },
+          "correct_fields": 6,
+          "total_turns": 5,
+          "all_requests": 19
+        }
+      },
+      "resumed": {
+        "total_turns": 3,
+        "all_requests": 7,
+        "observed": [
+          [],
+          [
+            "resume",
+            "recheck"
+          ],
+          [
+            "resume",
+            "recheck"
+          ]
+        ],
+        "cache_reset": true,
+        "scripted_cache_read": 0,
+        "changed_input_rechecked": true
+      },
+      "checked_source": {
+        "total_turns": 7,
+        "all_requests": 25,
+        "real_tests": 1,
+        "changed_suite_excluded": true,
+        "no_recipe_excluded": true
+      },
+      "reconsider": {
+        "total_turns": 7,
+        "all_requests": 24,
+        "optional_stop": true,
+        "verification_preserved": true
+      },
+      "reserve": {
+        "total_turns": 4,
+        "all_requests": 15,
+        "reserve": 2,
+        "offered_independent": false
+      }
+    },
+    "turns": 72,
+    "requests": 258
+  }
+}

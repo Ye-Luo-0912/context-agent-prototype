@@ -662,6 +662,20 @@ mode extends `adaptive` and is off by default.
   grants a tool, grades an answer or closes a task. These features use
   the existing opt-in settings. New saved fields need a compatible
   reader. See [resuming and reviewing](AGENT_RUNTIME_SESSION.md#继续任务时核对进度和证据).
+- `FOCUS_AGENT_EFFORT_GUIDANCE=adaptive|detailed` opts a checkpointed
+  deliberate investigation with a valid provider profile into pre-read
+  forecasts and scoped feedback. Unset or other values keep this off.
+  Both modes offer the same optional decisions. Adaptive can shorten
+  familiar guidance after independent successful reports. Detailed
+  keeps the ordinary level of detail within existing pack limits.
+  This preference belongs to the operator. A forecast changes neither
+  the tools admitted by Core nor the task completion policy.
+  Personal observations use the configured serving digest and the
+  exact evidence, independently of shared project methods. Current
+  checks still require their own receipts. Independent deliveries
+  stay out of direct route comparisons. Optional space estimates and
+  earlier measured cache reads are distinct from available credit.
+  See [forecasts and feedback](AGENT_RUNTIME_SESSION.md#让模型核对自己对取证成本的预判).
 - On eligible inspections, `evidence_pace.effort` can offer a targeted
   check, a conditional independent review or an ordinary reply based on
   current originals, the remaining decision ceiling and the actual

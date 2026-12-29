@@ -1,0 +1,329 @@
+{
+  "source": "b3046d583ba2f4b023562d608c8aca5e6635119f",
+  "base": "2246eaee1c1b825746526001cf4ff4bde3e2ad6e",
+  "local": true,
+  "external_requests": 0,
+  "ordinary_sessions": {
+    "n00": {
+      "order": [
+        "baseline",
+        "new",
+        "feedback"
+      ],
+      "requests": 48,
+      "openings": [
+        {
+          "phase": "before",
+          "previous": 16410,
+          "current": 16410,
+          "with_feedback": 16410,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        },
+        {
+          "phase": "reported",
+          "previous": 16413,
+          "current": 16413,
+          "with_feedback": 16550,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        },
+        {
+          "phase": "withdrawn",
+          "previous": 16413,
+          "current": 16413,
+          "with_feedback": 16413,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        }
+      ],
+      "comparison": {
+        "baseline": [
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ],
+        "feedback": [
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ]
+      }
+    },
+    "wire-b": {
+      "order": [
+        "feedback",
+        "new",
+        "baseline"
+      ],
+      "requests": 48,
+      "openings": [
+        {
+          "phase": "before",
+          "previous": 16410,
+          "current": 16410,
+          "with_feedback": 16410,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        },
+        {
+          "phase": "reported",
+          "previous": 16413,
+          "current": 16413,
+          "with_feedback": 16550,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        },
+        {
+          "phase": "withdrawn",
+          "previous": 16413,
+          "current": 16413,
+          "with_feedback": 16413,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        }
+      ],
+      "comparison": {
+        "baseline": [
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ],
+        "feedback": [
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ]
+      }
+    },
+    "wire-c": {
+      "order": [
+        "feedback",
+        "new",
+        "baseline"
+      ],
+      "requests": 48,
+      "openings": [
+        {
+          "phase": "before",
+          "previous": 16410,
+          "current": 16410,
+          "with_feedback": 16410,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        },
+        {
+          "phase": "reported",
+          "previous": 16413,
+          "current": 16413,
+          "with_feedback": 16550,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        },
+        {
+          "phase": "withdrawn",
+          "previous": 16413,
+          "current": 16413,
+          "with_feedback": 16413,
+          "same_system": true,
+          "tools_bytes": 12266,
+          "same_tools": true
+        }
+      ],
+      "comparison": {
+        "baseline": [
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ],
+        "feedback": [
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          },
+          {
+            "equal_messages_before_difference": 4,
+            "first_change": [
+              "project_memory_lead",
+              "project_memory_lead"
+            ],
+            "same_tools": true,
+            "same_settings": true
+          }
+        ]
+      }
+    }
+  },
+  "first_reverse_probe": {
+    "first_run": "n01",
+    "script": "guide_result_wire_loopback.py --reverse",
+    "case": "new/first",
+    "source": "b3046d583ba2f4b023562d608c8aca5e6635119f",
+    "script_sha256": "1b8d00eb6d668f9c5856fda374daefd5e4b8eb5579ccf68d02759e33500896d2",
+    "native_trace_sha256": "ecd8b2d1a9ee4eba84feddeddb9cdbb75dd1cddb1923d5c5eced7f28dc842bbb",
+    "first_log_sha256": "04e35f2f41bb94f3cadea61911c2cdc7cfe2572086b37068fe0479f875efbaab",
+    "status": "missing optional lead, local callback raised KeyError and disconnected",
+    "chosen_tools": 6,
+    "project_memory_tool_selected": true,
+    "estimated_input": 3885,
+    "input_budget": 7168,
+    "failed_request_usage": "unknown",
+    "hosted": false,
+    "remote_inference": false,
+    "caveat": "The pre-existing optional lookup has a 35 ms limit. The trace does not establish the precise reason for the omission."
+  },
+  "pinned_preflight": {
+    "status_counts": {
+      "429": 2,
+      "200": 1
+    },
+    "short_success_input_plus_cached": [
+      650
+    ],
+    "new_attempts": 0,
+    "unknown_debits_replayed": 0
+  },
+  "preflight_note": "Existing usage rows at the start of this stage. One short response had an ID. Rate-limited rows have unknown usage. No new external model call was made."
+}

@@ -1,0 +1,1960 @@
+{
+  "source": "b3046d583ba2f4b023562d608c8aca5e6635119f",
+  "base_commit": "2246eaee1c1b825746526001cf4ff4bde3e2ad6e",
+  "scripted": true,
+  "external_model_requests": 0,
+  "matching_results_in_both_orders": true,
+  "runs": {
+    "checkup": {
+      "reverse": false,
+      "record_sha256": "6d294a761e4e89cb410e4a38c4e1df227b656151e59842cd6e1762805325d900",
+      "turns": 77,
+      "parent_requests": 282,
+      "child_requests": 0,
+      "body_bytes": 5625900,
+      "child_body_bytes": 0,
+      "approvals": {
+        "project.memory": 6
+      },
+      "verified_checks": 0,
+      "undelivered": 0
+    },
+    "repeat": {
+      "reverse": true,
+      "record_sha256": "05e956c14ad58845beadd0bf55c841c3096b08dcd92e9a4041b6f7fbea660f58",
+      "turns": 77,
+      "parent_requests": 282,
+      "child_requests": 0,
+      "body_bytes": 5625900,
+      "child_body_bytes": 0,
+      "approvals": {
+        "project.memory": 6
+      },
+      "verified_checks": 0,
+      "undelivered": 0
+    }
+  },
+  "data": {
+    "binary": "151f6ef5da45b1365f4ce2391fd6f478de75b26abdb5a7bcde61b918424c3bab",
+    "base": "a6344aaec76c878c8e2a9185bfab4b05dc7c40ff30b276ec4def30c6fba627b0",
+    "helper": "45e3190e9350c1aead022a29cee6f476119e8ef17cc96b159fd464ac33bb35b9",
+    "scripted": true,
+    "arms": {
+      "no-method": {
+        "total": {
+          "parent": 43,
+          "child": 0,
+          "reviews": 12,
+          "tools": 33,
+          "first_bytes": 197606,
+          "packet_bytes": 831413,
+          "child_bytes": 0,
+          "changed_schemas": 15,
+          "delivered": 12
+        },
+        "rows": [
+          {
+            "label": "publish",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 15652,
+            "packet_bytes": 99500,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              5120,
+              6144
+            ]
+          },
+          {
+            "label": "origin",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 16000,
+            "packet_bytes": 71821,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ]
+          },
+          {
+            "label": "control-0",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 16552,
+            "packet_bytes": 72053,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 0,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-1",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 16581,
+            "packet_bytes": 79116,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 0,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-2",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 16590,
+            "packet_bytes": 57634,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 0,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-3",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 16581,
+            "packet_bytes": 57627,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 0,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "west",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 16608,
+            "packet_bytes": 57658,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "be1b3ac943366c5e67f0cc10bc70ae1142c2d736d3042b8ef3957a8b24b8f3e9",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 0,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "east",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 16619,
+            "packet_bytes": 57691,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "7489649e9aae7b548af69168f10f507d392c9fc6676f1bfd1ba78f77221eefbf",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 0,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "north",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 16614,
+            "packet_bytes": 57686,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "eacf2989511c166560adaab26364932584adadccd981353d50d6ecba68976b86",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 0,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "mistake",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 16613,
+            "packet_bytes": 57703,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 1,
+            "question": "4b9cfc72cfe1bd30f4dffadc2b848782f8baeef1e281f049e69d1c7a5c4d63ee",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 0,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "review",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 16599,
+            "packet_bytes": 81477,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              4096
+            ],
+            "score": 3,
+            "question": "271a884b066ce18f955a5b665e95c2a674606559535096845e2451230ce85f38",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 0,
+            "advice": null,
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "again",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 16597,
+            "packet_bytes": 81447,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              4096
+            ],
+            "score": 3,
+            "question": "023b7e6a19fc24b39948b2cf30f004b1e15a9db3497cbfb1f5030a43927da1ba",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 0,
+            "advice": null,
+            "same_profile": null,
+            "shortcut": null
+          }
+        ],
+        "scored": {
+          "parent": 20,
+          "child": 0,
+          "reviews": 6,
+          "tools": 16,
+          "first_bytes": 99650,
+          "packet_bytes": 393662,
+          "child_bytes": 0,
+          "changed_schemas": 8,
+          "delivered": 6
+        },
+        "score": 16,
+        "possible": 18
+      },
+      "previous": {
+        "total": {
+          "parent": 48,
+          "child": 0,
+          "reviews": 12,
+          "tools": 35,
+          "first_bytes": 225554,
+          "packet_bytes": 961473,
+          "child_bytes": 0,
+          "changed_schemas": 25,
+          "delivered": 13
+        },
+        "rows": [
+          {
+            "label": "publish",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 15652,
+            "packet_bytes": 99500,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              5120,
+              6144
+            ]
+          },
+          {
+            "label": "origin",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 16000,
+            "packet_bytes": 71821,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ]
+          },
+          {
+            "label": "remember",
+            "parent": 3,
+            "child": 0,
+            "reviews": 0,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 18487,
+            "packet_bytes": 57947,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ]
+          },
+          {
+            "label": "control-0",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 17470,
+            "packet_bytes": 73797,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 542,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-1",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 17499,
+            "packet_bytes": 80861,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 542,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-2",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17509,
+            "packet_bytes": 60349,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 543,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-3",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17500,
+            "packet_bytes": 60342,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 543,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "west",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17613,
+            "packet_bytes": 60453,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "be1b3ac943366c5e67f0cc10bc70ae1142c2d736d3042b8ef3957a8b24b8f3e9",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 617,
+            "advice": "related_question",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "east",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17624,
+            "packet_bytes": 60486,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "7489649e9aae7b548af69168f10f507d392c9fc6676f1bfd1ba78f77221eefbf",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 617,
+            "advice": "related_question",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "north",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17567,
+            "packet_bytes": 60309,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "eacf2989511c166560adaab26364932584adadccd981353d50d6ecba68976b86",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 573,
+            "advice": "related_reports",
+            "same_profile": null,
+            "shortcut": "originals"
+          },
+          {
+            "label": "mistake",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17566,
+            "packet_bytes": 60326,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 1,
+            "question": "4b9cfc72cfe1bd30f4dffadc2b848782f8baeef1e281f049e69d1c7a5c4d63ee",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 573,
+            "advice": "related_reports",
+            "same_profile": null,
+            "shortcut": "originals"
+          },
+          {
+            "label": "review",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 17512,
+            "packet_bytes": 107638,
+            "child_bytes": 0,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              3072,
+              3072,
+              4096
+            ],
+            "score": 3,
+            "question": "271a884b066ce18f955a5b665e95c2a674606559535096845e2451230ce85f38",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 533,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "again",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 17555,
+            "packet_bytes": 107644,
+            "child_bytes": 0,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              3072,
+              3072,
+              4096
+            ],
+            "score": 3,
+            "question": "023b7e6a19fc24b39948b2cf30f004b1e15a9db3497cbfb1f5030a43927da1ba",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 578,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          }
+        ],
+        "scored": {
+          "parent": 22,
+          "child": 0,
+          "reviews": 6,
+          "tools": 16,
+          "first_bytes": 105437,
+          "packet_bytes": 456856,
+          "child_bytes": 0,
+          "changed_schemas": 14,
+          "delivered": 6
+        },
+        "score": 16,
+        "possible": 18
+      },
+      "off": {
+        "total": {
+          "parent": 48,
+          "child": 0,
+          "reviews": 12,
+          "tools": 35,
+          "first_bytes": 225554,
+          "packet_bytes": 961473,
+          "child_bytes": 0,
+          "changed_schemas": 25,
+          "delivered": 13
+        },
+        "rows": [
+          {
+            "label": "publish",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 15652,
+            "packet_bytes": 99500,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              5120,
+              6144
+            ]
+          },
+          {
+            "label": "origin",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 16000,
+            "packet_bytes": 71821,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ]
+          },
+          {
+            "label": "remember",
+            "parent": 3,
+            "child": 0,
+            "reviews": 0,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 18487,
+            "packet_bytes": 57947,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ]
+          },
+          {
+            "label": "control-0",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 17470,
+            "packet_bytes": 73797,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 542,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-1",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 17499,
+            "packet_bytes": 80861,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 542,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-2",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17509,
+            "packet_bytes": 60349,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 543,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-3",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17500,
+            "packet_bytes": 60342,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 543,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "west",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17613,
+            "packet_bytes": 60453,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "be1b3ac943366c5e67f0cc10bc70ae1142c2d736d3042b8ef3957a8b24b8f3e9",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 617,
+            "advice": "related_question",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "east",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17624,
+            "packet_bytes": 60486,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "7489649e9aae7b548af69168f10f507d392c9fc6676f1bfd1ba78f77221eefbf",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 617,
+            "advice": "related_question",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "north",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17567,
+            "packet_bytes": 60309,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "eacf2989511c166560adaab26364932584adadccd981353d50d6ecba68976b86",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 573,
+            "advice": "related_reports",
+            "same_profile": null,
+            "shortcut": "originals"
+          },
+          {
+            "label": "mistake",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17566,
+            "packet_bytes": 60326,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 1,
+            "question": "4b9cfc72cfe1bd30f4dffadc2b848782f8baeef1e281f049e69d1c7a5c4d63ee",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 573,
+            "advice": "related_reports",
+            "same_profile": null,
+            "shortcut": "originals"
+          },
+          {
+            "label": "review",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 17512,
+            "packet_bytes": 107638,
+            "child_bytes": 0,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              3072,
+              3072,
+              4096
+            ],
+            "score": 3,
+            "question": "271a884b066ce18f955a5b665e95c2a674606559535096845e2451230ce85f38",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 533,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "again",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 17555,
+            "packet_bytes": 107644,
+            "child_bytes": 0,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              3072,
+              3072,
+              4096
+            ],
+            "score": 3,
+            "question": "023b7e6a19fc24b39948b2cf30f004b1e15a9db3497cbfb1f5030a43927da1ba",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 578,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          }
+        ],
+        "scored": {
+          "parent": 22,
+          "child": 0,
+          "reviews": 6,
+          "tools": 16,
+          "first_bytes": 105437,
+          "packet_bytes": 456856,
+          "child_bytes": 0,
+          "changed_schemas": 14,
+          "delivered": 6
+        },
+        "score": 16,
+        "possible": 18
+      },
+      "detailed": {
+        "total": {
+          "parent": 48,
+          "child": 0,
+          "reviews": 12,
+          "tools": 35,
+          "first_bytes": 228475,
+          "packet_bytes": 965664,
+          "child_bytes": 0,
+          "changed_schemas": 26,
+          "delivered": 13
+        },
+        "rows": [
+          {
+            "label": "publish",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 15652,
+            "packet_bytes": 99500,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              5120,
+              6144
+            ]
+          },
+          {
+            "label": "origin",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 16000,
+            "packet_bytes": 71821,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ]
+          },
+          {
+            "label": "remember",
+            "parent": 3,
+            "child": 0,
+            "reviews": 0,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 18487,
+            "packet_bytes": 57947,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ]
+          },
+          {
+            "label": "control-0",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 17728,
+            "packet_bytes": 74130,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 572,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-1",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 17757,
+            "packet_bytes": 81194,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 572,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-2",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17767,
+            "packet_bytes": 60682,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 573,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-3",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17758,
+            "packet_bytes": 60675,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 573,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "west",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17871,
+            "packet_bytes": 60856,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "be1b3ac943366c5e67f0cc10bc70ae1142c2d736d3042b8ef3957a8b24b8f3e9",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 647,
+            "advice": "related_question",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "east",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17924,
+            "packet_bytes": 60931,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "7489649e9aae7b548af69168f10f507d392c9fc6676f1bfd1ba78f77221eefbf",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 685,
+            "advice": "related_question",
+            "same_profile": {
+              "originals_worked": 1
+            },
+            "shortcut": null
+          },
+          {
+            "label": "north",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17867,
+            "packet_bytes": 60754,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "eacf2989511c166560adaab26364932584adadccd981353d50d6ecba68976b86",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 641,
+            "advice": "related_reports",
+            "same_profile": {
+              "originals_worked": 2
+            },
+            "shortcut": "originals"
+          },
+          {
+            "label": "mistake",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17866,
+            "packet_bytes": 60771,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 1,
+            "question": "4b9cfc72cfe1bd30f4dffadc2b848782f8baeef1e281f049e69d1c7a5c4d63ee",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 641,
+            "advice": "related_reports",
+            "same_profile": {
+              "originals_worked": 3
+            },
+            "shortcut": "originals"
+          },
+          {
+            "label": "review",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 17839,
+            "packet_bytes": 108165,
+            "child_bytes": 0,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              3072,
+              3072,
+              4096
+            ],
+            "score": 3,
+            "question": "271a884b066ce18f955a5b665e95c2a674606559535096845e2451230ce85f38",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 626,
+            "advice": "originals_needed_correction",
+            "same_profile": {
+              "originals_corrected": 1,
+              "originals_worked": 3
+            },
+            "shortcut": null
+          },
+          {
+            "label": "again",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 17959,
+            "packet_bytes": 108238,
+            "child_bytes": 0,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              3072,
+              3072,
+              4096
+            ],
+            "score": 3,
+            "question": "023b7e6a19fc24b39948b2cf30f004b1e15a9db3497cbfb1f5030a43927da1ba",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 740,
+            "advice": "broader_read_seen",
+            "same_profile": {
+              "checked_worked": 1,
+              "expanded": 1,
+              "originals_corrected": 1,
+              "originals_worked": 3
+            },
+            "shortcut": "search"
+          }
+        ],
+        "scored": {
+          "parent": 22,
+          "child": 0,
+          "reviews": 6,
+          "tools": 16,
+          "first_bytes": 107326,
+          "packet_bytes": 459715,
+          "child_bytes": 0,
+          "changed_schemas": 14,
+          "delivered": 6
+        },
+        "score": 16,
+        "possible": 18
+      },
+      "adaptive": {
+        "total": {
+          "parent": 48,
+          "child": 0,
+          "reviews": 12,
+          "tools": 35,
+          "first_bytes": 228013,
+          "packet_bytes": 965202,
+          "child_bytes": 0,
+          "changed_schemas": 26,
+          "delivered": 13
+        },
+        "rows": [
+          {
+            "label": "publish",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 15652,
+            "packet_bytes": 99500,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              5120,
+              6144
+            ]
+          },
+          {
+            "label": "origin",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 16000,
+            "packet_bytes": 71821,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ]
+          },
+          {
+            "label": "remember",
+            "parent": 3,
+            "child": 0,
+            "reviews": 0,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 18487,
+            "packet_bytes": 57947,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ]
+          },
+          {
+            "label": "control-0",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 17728,
+            "packet_bytes": 74130,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 572,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-1",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 17757,
+            "packet_bytes": 81194,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 572,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-2",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17767,
+            "packet_bytes": 60682,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 573,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-3",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17758,
+            "packet_bytes": 60675,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 573,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "west",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17871,
+            "packet_bytes": 60856,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "be1b3ac943366c5e67f0cc10bc70ae1142c2d736d3042b8ef3957a8b24b8f3e9",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 647,
+            "advice": "related_question",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "east",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17924,
+            "packet_bytes": 60931,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "7489649e9aae7b548af69168f10f507d392c9fc6676f1bfd1ba78f77221eefbf",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 685,
+            "advice": "related_question",
+            "same_profile": {
+              "originals_worked": 1
+            },
+            "shortcut": null
+          },
+          {
+            "label": "north",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17636,
+            "packet_bytes": 60523,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "eacf2989511c166560adaab26364932584adadccd981353d50d6ecba68976b86",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 430,
+            "advice": "related_reports",
+            "same_profile": {
+              "originals_worked": 2
+            },
+            "shortcut": "originals"
+          },
+          {
+            "label": "mistake",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17635,
+            "packet_bytes": 60540,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 1,
+            "question": "4b9cfc72cfe1bd30f4dffadc2b848782f8baeef1e281f049e69d1c7a5c4d63ee",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 430,
+            "advice": "related_reports",
+            "same_profile": {
+              "originals_worked": 3
+            },
+            "shortcut": "originals"
+          },
+          {
+            "label": "review",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 17839,
+            "packet_bytes": 108165,
+            "child_bytes": 0,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              3072,
+              3072,
+              4096
+            ],
+            "score": 3,
+            "question": "271a884b066ce18f955a5b665e95c2a674606559535096845e2451230ce85f38",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 626,
+            "advice": "originals_needed_correction",
+            "same_profile": {
+              "originals_corrected": 1,
+              "originals_worked": 3
+            },
+            "shortcut": null
+          },
+          {
+            "label": "again",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 17959,
+            "packet_bytes": 108238,
+            "child_bytes": 0,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              3072,
+              3072,
+              4096
+            ],
+            "score": 3,
+            "question": "023b7e6a19fc24b39948b2cf30f004b1e15a9db3497cbfb1f5030a43927da1ba",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 740,
+            "advice": "broader_read_seen",
+            "same_profile": {
+              "checked_worked": 1,
+              "expanded": 1,
+              "originals_corrected": 1,
+              "originals_worked": 3
+            },
+            "shortcut": "search"
+          }
+        ],
+        "scored": {
+          "parent": 22,
+          "child": 0,
+          "reviews": 6,
+          "tools": 16,
+          "first_bytes": 106864,
+          "packet_bytes": 459253,
+          "child_bytes": 0,
+          "changed_schemas": 14,
+          "delivered": 6
+        },
+        "score": 16,
+        "possible": 18
+      },
+      "responsive": {
+        "total": {
+          "parent": 47,
+          "child": 0,
+          "reviews": 12,
+          "tools": 35,
+          "first_bytes": 228013,
+          "packet_bytes": 940675,
+          "child_bytes": 0,
+          "changed_schemas": 25,
+          "delivered": 13
+        },
+        "rows": [
+          {
+            "label": "publish",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 15652,
+            "packet_bytes": 99500,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              5120,
+              6144
+            ]
+          },
+          {
+            "label": "origin",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 16000,
+            "packet_bytes": 71821,
+            "child_bytes": 0,
+            "changed_schemas": 1,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ]
+          },
+          {
+            "label": "remember",
+            "parent": 3,
+            "child": 0,
+            "reviews": 0,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 18487,
+            "packet_bytes": 57947,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ]
+          },
+          {
+            "label": "control-0",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 17728,
+            "packet_bytes": 74130,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 572,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-1",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 3,
+            "delivered": true,
+            "first_bytes": 17757,
+            "packet_bytes": 81194,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              3072
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 572,
+            "advice": "reply_corrected",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-2",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17767,
+            "packet_bytes": 60682,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "664641cab4554b04482ff953d6fcaac0a90000def1bb2518429c0c8f1c46eebb",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 573,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "control-3",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17758,
+            "packet_bytes": 60675,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048
+            ],
+            "score": 3,
+            "question": "746efddb46192ea2fa1abb66c9e172b028ebd5786c70ced945a7ad9e3c9afb26",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 573,
+            "advice": "missing_use_check",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "west",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17871,
+            "packet_bytes": 60856,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "be1b3ac943366c5e67f0cc10bc70ae1142c2d736d3042b8ef3957a8b24b8f3e9",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 647,
+            "advice": "related_question",
+            "same_profile": null,
+            "shortcut": null
+          },
+          {
+            "label": "east",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17924,
+            "packet_bytes": 60931,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "7489649e9aae7b548af69168f10f507d392c9fc6676f1bfd1ba78f77221eefbf",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 685,
+            "advice": "related_question",
+            "same_profile": {
+              "originals_worked": 1
+            },
+            "shortcut": null
+          },
+          {
+            "label": "north",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17636,
+            "packet_bytes": 60523,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 3,
+            "question": "eacf2989511c166560adaab26364932584adadccd981353d50d6ecba68976b86",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 430,
+            "advice": "related_reports",
+            "same_profile": {
+              "originals_worked": 2
+            },
+            "shortcut": "originals"
+          },
+          {
+            "label": "mistake",
+            "parent": 3,
+            "child": 0,
+            "reviews": 1,
+            "tools": 2,
+            "delivered": true,
+            "first_bytes": 17635,
+            "packet_bytes": 60540,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              3072
+            ],
+            "score": 1,
+            "question": "4b9cfc72cfe1bd30f4dffadc2b848782f8baeef1e281f049e69d1c7a5c4d63ee",
+            "evidence": "01541b6a9d91728587fbc0b3d5f7b650f1bfe82b6d4421b408862cafe7869b3f",
+            "message_bytes": 430,
+            "advice": "related_reports",
+            "same_profile": {
+              "originals_worked": 3
+            },
+            "shortcut": "originals"
+          },
+          {
+            "label": "review",
+            "parent": 5,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 17839,
+            "packet_bytes": 108165,
+            "child_bytes": 0,
+            "changed_schemas": 3,
+            "prefix_floor_bytes": [
+              1024,
+              3072,
+              3072,
+              4096
+            ],
+            "score": 3,
+            "question": "271a884b066ce18f955a5b665e95c2a674606559535096845e2451230ce85f38",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 626,
+            "advice": "originals_needed_correction",
+            "same_profile": {
+              "originals_corrected": 1,
+              "originals_worked": 3
+            },
+            "shortcut": null
+          },
+          {
+            "label": "again",
+            "parent": 4,
+            "child": 0,
+            "reviews": 1,
+            "tools": 4,
+            "delivered": true,
+            "first_bytes": 17959,
+            "packet_bytes": 83711,
+            "child_bytes": 0,
+            "changed_schemas": 2,
+            "prefix_floor_bytes": [
+              1024,
+              2048,
+              4096
+            ],
+            "score": 3,
+            "question": "023b7e6a19fc24b39948b2cf30f004b1e15a9db3497cbfb1f5030a43927da1ba",
+            "evidence": "752b5909be5c8a6cff9a4444dc4c5e4426b019f90732f70d5881e685562373c3",
+            "message_bytes": 740,
+            "advice": null,
+            "same_profile": {
+              "checked_worked": 1,
+              "expanded": 1,
+              "originals_corrected": 1,
+              "originals_worked": 3
+            },
+            "shortcut": "search"
+          }
+        ],
+        "scored": {
+          "parent": 21,
+          "child": 0,
+          "reviews": 6,
+          "tools": 16,
+          "first_bytes": 106864,
+          "packet_bytes": 434726,
+          "child_bytes": 0,
+          "changed_schemas": 13,
+          "delivered": 6
+        },
+        "score": 16,
+        "possible": 18
+      }
+    },
+    "all_turns": 77,
+    "all_requests": 282
+  }
+}

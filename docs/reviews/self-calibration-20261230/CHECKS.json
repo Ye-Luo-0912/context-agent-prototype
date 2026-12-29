@@ -1,0 +1,747 @@
+{
+  "source": "b3046d583ba2f4b023562d608c8aca5e6635119f",
+  "implementation": "7f23787474e6a155699b8db3c1727a3fb3af2b27",
+  "base": "2246eaee1c1b825746526001cf4ff4bde3e2ad6e",
+  "binary": "151f6ef5da45b1365f4ce2391fd6f478de75b26abdb5a7bcde61b918424c3bab",
+  "helper": "45e3190e9350c1aead022a29cee6f476119e8ef17cc96b159fd464ac33bb35b9",
+  "source_inputs": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "rustfmt.toml",
+    "crates",
+    "scripts",
+    ".github/workflows/ci.yml",
+    "docs/TOOL_INVENTORY.json",
+    "docs/experiments/terminal-bench-pilot/selection.lock.json",
+    "docs/reviews/core-verification-audit-20261125/zero-ack.ndjson"
+  ],
+  "file_count": 7412,
+  "sha256_manifest": "45dc8980556d0f3dbea2aeaf0b26e2b93fba89cb33c93ed4b982d01a32cf66b5",
+  "cargo_fmt": true,
+  "ci_shard_consistency": true,
+  "workspace_build": true,
+  "host_check_all_targets": true,
+  "clippy_workspace_all_targets": true,
+  "shared_tree_check": {
+    "preserved_files": 60,
+    "isolated_file_hunks": 1
+  },
+  "focused": {
+    "guide": 89,
+    "review": 18,
+    "status": 3,
+    "contracts": 12
+  },
+  "legacy_binaries": {
+    "working_method_baseline": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "method_value_baseline": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+    "method_scope_baseline": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+    "purpose_baseline": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+    "practice_baseline": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+    "current_previous": "a6344aaec76c878c8e2a9185bfab4b05dc7c40ff30b276ec4def30c6fba627b0",
+    "guide_result": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "visible_line_choices": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c"
+  },
+  "rust_workspace": {
+    "harnesses": 167,
+    "passed": 4907,
+    "ignored": 35,
+    "failed": 0,
+    "filtered_harnesses_excluded": 9
+  },
+  "native_summary_sha256": {
+    "wire": "fdc5f4fab0bdd992a6f5c1fc2ff0e6304a77dc93771b0b158174ac3e1dcbbb48",
+    "wire-reverse": "40979f9f8e27ec8bf800ebf4863f42b80f1e55f610c2b599dab7e4749d9eca44",
+    "guide_result": "667eff9a342ba811bb1614819b972a1a2bbfcbd9837cd52a742d9d2eb75b59f4",
+    "guide_stewardship": "08f6bf26c3209ee137d5ee00b4b3451511f6495c8267b2586df9dcda2fd4f207",
+    "guide_learning": "6cb3507761f29e9b3a43adb530172d166acfc732744c0e33d01af6cae21be314",
+    "selection_outcomes": "6ee8e324fe9cf40006013f3e09e7505eec5c2b826e9a3d6a8e039f75ea9f2298",
+    "decision_paths": "4f66f1ef3835cb913e6deb3ebada6719dc96ae9bc92f29d08b2e7ad1493c8a17",
+    "source_reflection": "c3de4b23efb64215ec35de8154acf75cf8a96bbb86a1c50c738b46493436e2a3",
+    "visible_line_choices": "c7db022a7964dc8fbe709f89cf4efd2411374957a015207e876e517e4c75a2d2",
+    "memory_choices": "8ec2699f7f70e2b3f9bca079189cac3a541fb93369b803b1b5b2bc6e0725ca4e",
+    "selection_transfer": "d083fcecd2ffd625a794dbd2069e5d69618da7a36f991f4776f01d902118ee38",
+    "evidence_choices": "a43d5d6523b9f62c9f9e6a116bbb3650c9989b1f5dc65f1edf722f4739455b70",
+    "final_opportunity": "2073c4f27c9c354e14b64f2bb1bcde8b10bacd7fcd66919e8bf1306c2e0aad2a",
+    "child_selection": "e4809f415c87d4069aa6cac04ad9fdd1f7b4d71885f8a5ce22a4070728bc48f0",
+    "independent_comparison": "73a7bfeb946351ca79e8aea37252054218da8736acd9d8dbf8a5b5b1a6c8f0b9",
+    "guide_discovery": "4be95231b943c7962647145a7ff7a02b410fd4600332f719f7298b8bf9576555",
+    "context_choices": "cabe10b8f3eb254635089a09b1a1eedb382c84becc72d36f7448acf3d4d10b0d",
+    "save_reply": "f3aea143d838c1e6c987a3aa19e68463cdbd7393593e3023fe7c417e2959271c",
+    "agency": "fb4880f082398433f17d1cc33fa287e2c59c2f2efa6a783e9d15dbccf4e1ef3d",
+    "adaptive_history": "a6d467fb518337c91efdec7212db236ce3a6f2e772825bc592658ce1297261ba",
+    "adaptive": "0bccb1d4c807367346e93bd20f043d799c7171863315cc10fc302f8e6a6076fc",
+    "pace": "15a056307606ae315db21e86c90501e05dca995b150e00d8e95415bbe0b57724",
+    "judgment": "235b389c277bb00061078b8ccd8c66a062d11bac136049720b1600bdc52858ed",
+    "deliberate": "0b4ca7bfb45dfa18902727989691026d88764c68df90d9de163857923e95ec00",
+    "transfer": "0abd69ba2d4b159b3df1fda1de4f985a4d1e52f5abdd70598bc7d40384bf8217",
+    "route_trial": "a2c57985f3d613003c59b9a3c55f17f7210afba3046c9e3e4d606ff64082a847",
+    "route_capacity": "94a4b17bc34cdd31f5a0853ecddb189d70fb0eeca643480843ab7435f5e35833"
+  },
+  "earlier_cases": {
+    "scope": {
+      "sha256": "f6983fabecee796a3d8395ed03c83d6f9241c9e901f596a134983561ff1a8d5e",
+      "sessions": 47,
+      "wires": 4,
+      "attempts": 152
+    },
+    "transfer": {
+      "sha256": "74f09f0c883d2ea9089371ef02cea95f26cdfaba67c1c1cfd9b89dc17289154c",
+      "sessions": 91,
+      "wires": 9,
+      "attempts": 320
+    },
+    "cross": {
+      "sha256": "897ce047b4462b2a78e5b56b209eacb625bfe3b4ace5a827269d8ec02adeca4a",
+      "sessions": 40,
+      "wires": 3,
+      "attempts": 143
+    },
+    "method": {
+      "sha256": "4ffb7b994bd0aeada260627b484e84cfc8f505d3f2dbf4ce755f1a97494820a2",
+      "sessions": 128,
+      "wires": 16,
+      "attempts": 430
+    },
+    "value": {
+      "sha256": "a032e65cd1a5c2b8c423ecc6320a2ff4c2dedce15a66dc2c35ff70e086d2daed",
+      "sessions": 54,
+      "wires": 5,
+      "attempts": 165
+    },
+    "cost": {
+      "sha256": "0096b21796eac191e8677fd5180c9d88a34a9d90b00fe037672999f61aa24844",
+      "sessions": 40,
+      "wires": 3,
+      "attempts": 138
+    },
+    "method_choice_rehearsal": {
+      "plan": "5497ab94c54eca80b0fd21a241676781fc375eb068bfe360482e532820af8ad4",
+      "external_requests": 0,
+      "wire_files": 6,
+      "requests": 90
+    },
+    "prior-trials": {
+      "turns": 121,
+      "requests": 406,
+      "sha256": "913dbf0a1d8c1e4c1365f6df1e6f8c6f1a3ed78fba63fe9cd38dd95e0ace4d6c"
+    },
+    "prior-windows": {
+      "turns": 25,
+      "requests": 203,
+      "sha256": "609f33cbeb66df5552c63ab4a834f19fcd70c182d34a1b8efe8c8e4cdf29a63f"
+    },
+    "prior-cost": {
+      "turns": 54,
+      "requests": 204,
+      "sha256": "153ac89bb67c51962be59570647067b83186709191b559cf018f82309609c4c8"
+    },
+    "prior-practice-judgment": {
+      "turns": 114,
+      "requests": 373,
+      "sha256": "e3fb8f81c304630bb73960a2f318e78325d3426965afcaafc23fe7005aa9aeda"
+    },
+    "prior-practice-status": {
+      "turns": 17,
+      "requests": 55,
+      "sha256": "596a6bb7d3e183b40f1de2fbc31fa2d8121dbb76c2c81a0c6dcce6cdf603dd17"
+    },
+    "prior-practice-value": {
+      "turns": 125,
+      "requests": 415,
+      "sha256": "daa05d771962632892e6b25718ada798d1508822a1b556ac61cfc3448806c9d5"
+    }
+  },
+  "python": {
+    "scripts/tests": {
+      "total": 692,
+      "skipped": 22,
+      "passed": 670
+    },
+    "scripts/package_endurance_v3/tests": {
+      "total": 40,
+      "skipped": 0,
+      "passed": 40
+    },
+    "scripts/package_endurance_v4/tests": {
+      "total": 31,
+      "skipped": 0,
+      "passed": 31
+    },
+    "scripts/billing_endurance": {
+      "total": 29,
+      "skipped": 0,
+      "passed": 29
+    }
+  },
+  "skipped": {
+    "native command drain regression uses Linux shell": 1,
+    "native active-writer regression uses Linux shell": 1,
+    "symlink creation unavailable on this host": 1,
+    "bounded native drain uses Linux shell": 1,
+    "real SDK lifecycle requires Linux Harbor": 1,
+    "owned process group uses Linux signals": 2,
+    "real Harbor EnvVar serialization requires Linux runtime": 1,
+    "Harbor SDK is installed in the Linux test runtime": 1,
+    "real Harbor SDK required": 3,
+    "real Harbor constructor requires Linux runtime": 2,
+    "real Harbor start requires Linux runtime": 1,
+    "cgroup proof runs on Linux": 1,
+    "systemd host runs on Linux": 1,
+    "contained child directory is a Linux fixture": 1,
+    "SIGINT watchdog needs a POSIX child": 1,
+    "dangling symlink without Windows privilege": 2,
+    "opt-in real Windows/WSL service-manager boundary": 1
+  },
+  "new_native_runs": {
+    "checkup-effort": {
+      "turns": 72,
+      "requests": 258,
+      "sha256": "ad0303e61e7b5b5cd6de28634c2bfa4c2a9d68cf5357fdb29e19d1a896b8d8c9"
+    },
+    "checkup-cost": {
+      "turns": 77,
+      "requests": 282,
+      "sha256": "6d294a761e4e89cb410e4a38c4e1df227b656151e59842cd6e1762805325d900"
+    },
+    "repeat-effort": {
+      "turns": 72,
+      "requests": 258,
+      "sha256": "e5e4c3fcb9f3067eecd0f69c8182e6b3664ffa9884c781c4019c422b092f12e9"
+    },
+    "repeat-cost": {
+      "turns": 77,
+      "requests": 282,
+      "sha256": "05e956c14ad58845beadd0bf55c841c3096b08dcd92e9a4041b6f7fbea660f58"
+    }
+  },
+  "earlier_commands": {
+    "n00": "python -B scripts/guide_result_wire_loopback.py --binary $binary --helper $helper --base $base --base-helper $baseHelper --output \"$fresh/n00\"",
+    "n01": "python -B scripts/guide_result_wire_loopback.py --binary $binary --helper $helper --base $base --base-helper $baseHelper --reverse --output \"$fresh/n01\"",
+    "n02": "python -B scripts/guide_result_loopback.py --binary $binary --helper $helper --base $resultBaseline --output \"$fresh/n02\"",
+    "n03": "python -B scripts/guide_stewardship_loopback.py --binary $binary --helper $helper --output \"$fresh/n03\"",
+    "n04": "python -B scripts/guide_learning_loopback.py --binary $binary --helper $helper --output \"$fresh/n04\"",
+    "n05": "python -B scripts/selection_outcomes_loopback.py --binary $binary --output \"$fresh/n05\"",
+    "n06": "python -B scripts/decision_paths_loopback.py --binary $binary --output \"$fresh/n06\"",
+    "n07": "python -B scripts/source_reflection_loopback.py --binary $binary --output \"$fresh/n07\"",
+    "n08": "python -B scripts/visible_line_choices_loopback.py --binary $binary --base $visibleBaseline --output \"$fresh/n08\"",
+    "n09": "python -B scripts/memory_choices_loopback.py --binary $binary --helper $helper --output \"$fresh/n09\"",
+    "n10": "python -B scripts/selection_transfer_loopback.py --binary $binary --output \"$fresh/n10\"",
+    "n11": "python -B scripts/evidence_choices_loopback.py --binary $binary --output \"$fresh/n11\"",
+    "n12": "python -B scripts/final_opportunity_loopback.py --binary $binary --output \"$fresh/n12\"",
+    "n13": "python -B scripts/child_selection_loopback.py --binary $binary --output \"$fresh/n13\"",
+    "n14": "python -B scripts/independent_comparison_loopback.py --binary $binary --output \"$fresh/n14\"",
+    "n15": "python -B scripts/guide_discovery_loopback.py --binary $binary --output \"$fresh/n15\"",
+    "n16": "python -B scripts/context_choices_loopback.py --binary $binary --output \"$fresh/n16\"",
+    "n17": "python -B scripts/save_reply_loopback.py --binary $binary --output \"$fresh/n17\"",
+    "n18": "python -B scripts/agency_loopback.py --binary $binary --adapter $helper --output \"$fresh/n18\"",
+    "n19": "python -B scripts/adaptive_history_loopback.py --binary $binary --adapter $helper --output \"$fresh/n19\"",
+    "n20": "python -B scripts/adaptive_loopback.py --binary $binary --adapter $helper --output \"$fresh/n20\"",
+    "n21": "python -B scripts/pace_loopback.py --binary $binary --adapter $helper --output \"$fresh/n21\"",
+    "n22": "python -B scripts/judgment_loopback.py --binary $binary --output \"$fresh/n22\"",
+    "n23": "python -B scripts/deliberate_loopback.py --binary $binary --output \"$fresh/n23\"",
+    "n24": "python -B scripts/transfer_loopback.py --binary $binary --output \"$fresh/n24\"",
+    "n25": "python -B scripts/route_trial_loopback.py --binary $binary --helper $helper --output \"$fresh/n25\"",
+    "n26": "python -B scripts/route_capacity_loopback.py --binary $binary --output \"$fresh/n26\"",
+    "legacy-scope": "python -B scripts/method_scope_loopback.py --binary $binary --helper $helper --base $scopeBaseline --output \"$fresh/legacy-scope\"",
+    "legacy-transfer": "python -B scripts/method_transfer_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-transfer\"",
+    "legacy-cross": "python -B scripts/method_transfer_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-cross\"",
+    "legacy-method": "python -B scripts/working_method_loopback.py --binary $binary --helper $helper --base $workingBaseline --output \"$fresh/legacy-method\"",
+    "legacy-value": "python -B scripts/method_value_loopback.py --binary $binary --helper $helper --base $valueBaseline --output \"$fresh/legacy-value\"",
+    "legacy-cost": "python -B scripts/method_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-cost\"",
+    "legacy-rehearsal-dry": "python -B scripts/method_choice_trial.py --binary $binary --helper $helper --output \"$fresh/legacy-rehearsal\"",
+    "prior-trials": "python -B scripts/method_purpose_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-trials\" --base $purposeBaseline",
+    "prior-windows": "python -B scripts/working_windows_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-windows\" --base $purposeBaseline",
+    "prior-cost": "python -B scripts/method_purpose_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-cost\" --base $purposeBaseline",
+    "prior-practice-judgment": "python -B scripts/practice_review_loopback.py --binary $binary --helper $helper --base $practiceBaseline --output \"$fresh/prior-practice-judgment\"",
+    "prior-practice-status": "python -B scripts/investigation_status_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-practice-status\"",
+    "prior-practice-value": "python -B scripts/practice_value_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-practice-value\""
+  },
+  "command_inputs": {
+    "binary": "151f6ef5da45b1365f4ce2391fd6f478de75b26abdb5a7bcde61b918424c3bab",
+    "helper": "45e3190e9350c1aead022a29cee6f476119e8ef17cc96b159fd464ac33bb35b9",
+    "base": "a6344aaec76c878c8e2a9185bfab4b05dc7c40ff30b276ec4def30c6fba627b0",
+    "baseHelper": "7a02acaebb09cf08cccbc59c343e43ed42012d6beb3f13bb1a54052deebeeab3",
+    "visibleBaseline": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c",
+    "resultBaseline": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "workingBaseline": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "valueBaseline": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+    "scopeBaseline": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+    "purposeBaseline": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+    "fresh": "a separate, unused output root",
+    "practiceBaseline": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223"
+  },
+  "historical_native_counts": {
+    "wire": {
+      "run": "n00",
+      "native_only": [],
+      "saved_turns": 15,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 48,
+      "relay_records": 3,
+      "logged_attempts": 48,
+      "logged_body_bytes": 881396,
+      "unknown_budget_records": 0
+    },
+    "wire-reverse": {
+      "run": "wire-b",
+      "native_only": [],
+      "saved_turns": 15,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 48,
+      "relay_records": 3,
+      "logged_attempts": 48,
+      "logged_body_bytes": 881396,
+      "unknown_budget_records": 0
+    },
+    "guide_result": {
+      "run": "n02",
+      "native_only": [],
+      "saved_turns": 54,
+      "saved_undelivered": 0,
+      "saved_child_requests": 2,
+      "saved_parent_requests": 204,
+      "relay_records": 9,
+      "logged_attempts": 206,
+      "logged_body_bytes": 3989462,
+      "unknown_budget_records": 0
+    },
+    "guide_stewardship": {
+      "run": "n03",
+      "native_only": [],
+      "saved_turns": 102,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 395,
+      "relay_records": 17,
+      "logged_attempts": 395,
+      "logged_body_bytes": 7420524,
+      "unknown_budget_records": 0
+    },
+    "guide_learning": {
+      "run": "n04",
+      "native_only": [],
+      "saved_turns": 39,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 160,
+      "relay_records": 3,
+      "logged_attempts": 160,
+      "logged_body_bytes": 3102085,
+      "unknown_budget_records": 0
+    },
+    "selection_outcomes": {
+      "run": "n05",
+      "native_only": [],
+      "saved_turns": 11,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 66,
+      "relay_records": 11,
+      "logged_attempts": 66,
+      "logged_body_bytes": 1218938,
+      "unknown_budget_records": 0
+    },
+    "decision_paths": {
+      "run": "n06",
+      "native_only": [],
+      "saved_turns": 51,
+      "saved_undelivered": 0,
+      "saved_child_requests": 23,
+      "saved_parent_requests": 182,
+      "relay_records": 34,
+      "logged_attempts": 205,
+      "logged_body_bytes": 3264859,
+      "unknown_budget_records": 0
+    },
+    "source_reflection": {
+      "run": "n07",
+      "native_only": [
+        {
+          "path": "source-change/changed",
+          "outcome": "failed",
+          "starts": 4
+        }
+      ],
+      "saved_turns": 23,
+      "saved_undelivered": 0,
+      "saved_child_requests": 26,
+      "saved_parent_requests": 77,
+      "relay_records": 24,
+      "logged_attempts": 107,
+      "logged_body_bytes": 1484123,
+      "unknown_budget_records": 0
+    },
+    "visible_line_choices": {
+      "run": "n08",
+      "native_only": [],
+      "saved_turns": 8,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 56,
+      "relay_records": 8,
+      "logged_attempts": 56,
+      "logged_body_bytes": 1021381,
+      "unknown_budget_records": 0
+    },
+    "memory_choices": {
+      "run": "n09",
+      "native_only": [],
+      "saved_turns": 29,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 106,
+      "relay_records": 2,
+      "logged_attempts": 106,
+      "logged_body_bytes": 1890391,
+      "unknown_budget_records": 0
+    },
+    "selection_transfer": {
+      "run": "n10",
+      "native_only": [],
+      "saved_turns": 32,
+      "saved_undelivered": 1,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 150,
+      "relay_records": 17,
+      "logged_attempts": 150,
+      "logged_body_bytes": 2816542,
+      "unknown_budget_records": 0
+    },
+    "evidence_choices": {
+      "run": "n11",
+      "native_only": [],
+      "saved_turns": 37,
+      "saved_undelivered": 0,
+      "saved_child_requests": 43,
+      "saved_parent_requests": 145,
+      "relay_records": 35,
+      "logged_attempts": 188,
+      "logged_body_bytes": 2748351,
+      "unknown_budget_records": 0
+    },
+    "final_opportunity": {
+      "run": "n12",
+      "native_only": [
+        {
+          "path": "binary/mixed/invalid",
+          "outcome": "failed",
+          "starts": 3
+        },
+        {
+          "path": "binary/saves/no-save/save",
+          "outcome": "failed",
+          "starts": 4
+        },
+        {
+          "path": "binary/saves/task-only/save",
+          "outcome": "failed",
+          "starts": 4
+        }
+      ],
+      "saved_turns": 15,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 69,
+      "relay_records": 18,
+      "logged_attempts": 80,
+      "logged_body_bytes": 1504434,
+      "unknown_budget_records": 0
+    },
+    "child_selection": {
+      "run": "n13",
+      "native_only": [],
+      "saved_turns": 24,
+      "saved_undelivered": 0,
+      "saved_child_requests": 30,
+      "saved_parent_requests": 69,
+      "relay_records": 22,
+      "logged_attempts": 99,
+      "logged_body_bytes": 1289757,
+      "unknown_budget_records": 0
+    },
+    "independent_comparison": {
+      "run": "n14",
+      "native_only": [],
+      "saved_turns": 18,
+      "saved_undelivered": 0,
+      "saved_child_requests": 18,
+      "saved_parent_requests": 57,
+      "relay_records": 16,
+      "logged_attempts": 75,
+      "logged_body_bytes": 1129795,
+      "unknown_budget_records": 0
+    },
+    "guide_discovery": {
+      "run": "n15",
+      "native_only": [],
+      "saved_turns": 32,
+      "saved_undelivered": 0,
+      "saved_child_requests": 2,
+      "saved_parent_requests": 144,
+      "relay_records": 15,
+      "logged_attempts": 146,
+      "logged_body_bytes": 2750554,
+      "unknown_budget_records": 0
+    },
+    "context_choices": {
+      "run": "n16",
+      "native_only": [],
+      "saved_turns": 16,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 100,
+      "relay_records": 16,
+      "logged_attempts": 100,
+      "logged_body_bytes": 2035608,
+      "unknown_budget_records": 0
+    },
+    "save_reply": {
+      "run": "n17",
+      "native_only": [
+        {
+          "path": "before-delivery-recover",
+          "outcome": "completed",
+          "starts": 5
+        },
+        {
+          "path": "before-delivery-refuse",
+          "outcome": "failed",
+          "starts": 5
+        },
+        {
+          "path": "before-save-recover",
+          "outcome": "completed",
+          "starts": 5
+        },
+        {
+          "path": "before-save-refuse",
+          "outcome": "failed",
+          "starts": 4
+        }
+      ],
+      "saved_turns": 14,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 52,
+      "relay_records": 14,
+      "logged_attempts": 71,
+      "logged_body_bytes": 1297651,
+      "unknown_budget_records": 0
+    },
+    "agency": {
+      "run": "n18",
+      "native_only": [
+        {
+          "path": "late-change",
+          "outcome": "failed",
+          "starts": 3
+        }
+      ],
+      "saved_turns": 94,
+      "saved_undelivered": 1,
+      "saved_child_requests": 11,
+      "saved_parent_requests": 334,
+      "relay_records": 30,
+      "logged_attempts": 348,
+      "logged_body_bytes": 6556800,
+      "unknown_budget_records": 0
+    },
+    "adaptive_history": {
+      "run": "n19",
+      "native_only": [],
+      "saved_turns": 25,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 75,
+      "relay_records": 1,
+      "logged_attempts": 75,
+      "logged_body_bytes": 1538761,
+      "unknown_budget_records": 0
+    },
+    "adaptive": {
+      "run": "n20",
+      "native_only": [],
+      "saved_turns": 64,
+      "saved_undelivered": 1,
+      "saved_child_requests": 30,
+      "saved_parent_requests": 253,
+      "relay_records": 53,
+      "logged_attempts": 283,
+      "logged_body_bytes": 4599491,
+      "unknown_budget_records": 0
+    },
+    "pace": {
+      "run": "n21",
+      "native_only": [],
+      "saved_turns": 70,
+      "saved_undelivered": 1,
+      "saved_child_requests": 5,
+      "saved_parent_requests": 223,
+      "relay_records": 34,
+      "logged_attempts": 228,
+      "logged_body_bytes": 4110271,
+      "unknown_budget_records": 0
+    },
+    "judgment": {
+      "run": "n22",
+      "native_only": [
+        {
+          "path": "late-change",
+          "outcome": "failed",
+          "starts": 3
+        }
+      ],
+      "saved_turns": 56,
+      "saved_undelivered": 2,
+      "saved_child_requests": 11,
+      "saved_parent_requests": 200,
+      "relay_records": 44,
+      "logged_attempts": 214,
+      "logged_body_bytes": 3803553,
+      "unknown_budget_records": 0
+    },
+    "deliberate": {
+      "run": "n23",
+      "native_only": [
+        {
+          "path": "reply-race",
+          "outcome": "failed",
+          "starts": 2
+        }
+      ],
+      "saved_turns": 121,
+      "saved_undelivered": 0,
+      "saved_child_requests": 56,
+      "saved_parent_requests": 417,
+      "relay_records": 99,
+      "logged_attempts": 475,
+      "logged_body_bytes": 7536026,
+      "unknown_budget_records": 0
+    },
+    "transfer": {
+      "run": "n24",
+      "native_only": [],
+      "saved_turns": 62,
+      "saved_undelivered": 0,
+      "saved_child_requests": 20,
+      "saved_parent_requests": 259,
+      "relay_records": 59,
+      "logged_attempts": 279,
+      "logged_body_bytes": 4548796,
+      "unknown_budget_records": 0
+    },
+    "route_trial": {
+      "run": "n25",
+      "native_only": [],
+      "saved_turns": 85,
+      "saved_undelivered": 0,
+      "saved_child_requests": 2,
+      "saved_parent_requests": 280,
+      "relay_records": 11,
+      "logged_attempts": 282,
+      "logged_body_bytes": 5214100,
+      "unknown_budget_records": 0
+    },
+    "route_capacity": {
+      "run": "n26",
+      "native_only": [],
+      "saved_turns": 38,
+      "saved_undelivered": 0,
+      "saved_child_requests": 0,
+      "saved_parent_requests": 134,
+      "relay_records": 1,
+      "logged_attempts": 134,
+      "logged_body_bytes": 2705306,
+      "unknown_budget_records": 0
+    }
+  },
+  "historical_counts_note": "Completed probes only. saved_turns count per-turn trace files. native_only lists event streams without those summaries. Some boundary tests intentionally produce no answer. The two interrupted probes are separate.",
+  "postflight_usage_status": [
+    {
+      "status": "429",
+      "has_id": false,
+      "input_plus_cached": null
+    },
+    {
+      "status": "429",
+      "has_id": false,
+      "input_plus_cached": null
+    },
+    {
+      "status": "200",
+      "has_id": true,
+      "input_plus_cached": 650
+    }
+  ],
+  "initial_reverse_measurement": {
+    "first_run": "n01",
+    "script": "guide_result_wire_loopback.py --reverse",
+    "case": "new/first",
+    "source": "b3046d583ba2f4b023562d608c8aca5e6635119f",
+    "script_sha256": "1b8d00eb6d668f9c5856fda374daefd5e4b8eb5579ccf68d02759e33500896d2",
+    "native_trace_sha256": "ecd8b2d1a9ee4eba84feddeddb9cdbb75dd1cddb1923d5c5eced7f28dc842bbb",
+    "first_log_sha256": "04e35f2f41bb94f3cadea61911c2cdc7cfe2572086b37068fe0479f875efbaab",
+    "status": "missing optional lead, local callback raised KeyError and disconnected",
+    "chosen_tools": 6,
+    "project_memory_tool_selected": true,
+    "estimated_input": 3885,
+    "input_budget": 7168,
+    "failed_request_usage": "unknown",
+    "hosted": false,
+    "remote_inference": false,
+    "caveat": "The pre-existing optional lookup has a 35 ms limit. The trace does not establish the precise reason for the omission."
+  },
+  "historical_compatibility_probe": {
+    "name": "legacy-scope",
+    "first_log_sha256": "ea6935618de83371d807ed5cc06d74403c25603edbdb63867ea2d573c93ac53f",
+    "script_sha256": "035fb0329314c33e6a4af77dd944be81eb8f071e7e2b38a449f982a672cf1dfd",
+    "case": "upgrade/first",
+    "running_binary": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+    "before_switch_to_candidate": true,
+    "estimated_input": 3886,
+    "input_budget": 7168,
+    "attempts_before_stop_including_failure": 138,
+    "failed_request_usage": "unknown",
+    "inference": "local scripted",
+    "exception": "KeyError on absent project_memory_lead",
+    "cause_undetermined": true
+  },
+  "fresh_scope_measurement": {
+    "command": "python -B scripts/method_scope_loopback.py --binary $binary --helper $helper --base $scopeBaseline --output \"$fresh/scope-repeat\"",
+    "sha256": "f6983fabecee796a3d8395ed03c83d6f9241c9e901f596a134983561ff1a8d5e"
+  },
+  "fresh_reverse_measurements": {
+    "wire-b": {
+      "command": "python -B scripts/guide_result_wire_loopback.py --binary $binary --helper $helper --base $base --base-helper $baseHelper --reverse --output \"$fresh/wire-b\"",
+      "summary_sha256": "40979f9f8e27ec8bf800ebf4863f42b80f1e55f610c2b599dab7e4749d9eca44",
+      "requests": 48
+    },
+    "wire-c": {
+      "command": "python -B scripts/guide_result_wire_loopback.py --binary $binary --helper $helper --base $base --base-helper $baseHelper --reverse --output \"$fresh/wire-c\"",
+      "summary_sha256": "40979f9f8e27ec8bf800ebf4863f42b80f1e55f610c2b599dab7e4749d9eca44",
+      "requests": 48
+    }
+  },
+  "new_or_extended_rust_cases": [
+    "guide_calibration_reserves_reply_and_challenges_disputed_review",
+    "guide_cost_detail_yields_to_dense_original_advice_in_either_view",
+    "guide_forecasts_do_not_transfer_after_a_recipe_or_case_change",
+    "guide_forecasts_need_new_questions_distinct_readers_and_explicit_later_reports",
+    "guide_forecasts_separate_an_extra_search_from_an_originals_only_delivery",
+    "guide_previous_parent_cache_requires_one_matched_complete_dispatch",
+    "guide_read_forecast_overestimates_need_independent_successes_and_no_hidden_failure",
+    "guide_review_history_bounds_and_protects_corrections_across_restore",
+    "guide_reviewed_replies_do_not_train_direct_routes_or_escape_their_owner",
+    "guide_trial_listing_never_hides_the_last_candidate_or_adds_an_action"
+  ],
+  "dense_budget_regression": {
+    "command": "cargo test --offline --locked -j 1 -p agent-runtime --lib guide_cost_detail_yields_to_dense_original_advice_in_either_view -- --test-threads 2",
+    "initial": "assertion failed: inputs.append_priced_state_note(priced, cap, None)",
+    "final": "passed",
+    "original_candidate_sha256": "f5e0575c3a999fdecd192247498c9c1edd6878505393f32214777a89ee3363e8"
+  },
+  "note": "Native responders and operator choices were scripted. Bytes and calls were measured locally. No supplier billing inference."
+}
