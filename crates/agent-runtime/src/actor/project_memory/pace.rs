@@ -394,6 +394,17 @@ impl RuntimeActor {
             option["guidance"] = json!(choice.guidance);
             if choice.action == "independent_if_needed" {
                 option["effort"]["review"] = json!({"intent":"independent"});
+            } else if choice.action == "inspect_uses"
+                && let Some(name) = self
+                    .state
+                    .task_id
+                    .and_then(|id| turn.method_search_name(id))
+            {
+                // Keep the closing option. A direct search costs fewer
+                // decisions than an independent read and report.
+                option.as_object_mut()?.remove("research");
+                option["effort"]["tool"] = json!(transport.model_tool_name("search.grep"));
+                option["effort"]["arguments"] = json!({"literal":true,"pattern":name});
             }
             if let Some(terms) = terms.as_ref() {
                 option["quoted_names"] = terms.clone();

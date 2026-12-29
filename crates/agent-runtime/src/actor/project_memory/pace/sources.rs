@@ -252,6 +252,19 @@ pub(super) fn recent_batch<'a>(
         .steps
         .get(turn.project_recall.lesson_start..)?;
     let (steps, _) = result_before_refusal(all)?;
+    original_batch(turn, steps, |w, out| {
+        let (shown, _) = unique_file_review_source(&input.turn_frame, &out.call_id)?;
+        (visible.contains(w) && shown.ok && shown.model_content == out.model_content).then_some(())
+    })
+}
+
+/// Tool planning can use native receipts. A model-facing hint must also
+/// check visibility against the materialized request, as recent_batch does.
+pub(super) fn original_batch<'a>(
+    turn: &'a ActiveTurn,
+    steps: &'a [TurnFrameStep],
+    mut accept: impl FnMut(&FileBodyWindow, &ToolOutput) -> Option<()>,
+) -> Option<&'a [agent_contracts::ToolCall]> {
     let index = steps
         .iter()
         .rposition(|v| matches!(v, TurnFrameStep::AssistantToolCalls { .. }))?;
@@ -273,19 +286,16 @@ pub(super) fn recent_batch<'a>(
             return None;
         }
         let w = admitted_file_window(out, facts?)?;
-        let (shown, _) = unique_file_review_source(&input.turn_frame, &call.id)?;
         let fact = turn.execution.fact_for(&w.path)?;
         if !w.covers_file
-            || !visible.contains(&w)
             || out.artifact_ref.is_some()
-            || !shown.ok
-            || shown.model_content != out.model_content
             || fact.freshness != agent_contracts::ResourceFreshness::Fresh
             || w.revision.as_ref() != Some(&fact.digest)
-            || !seen.insert(w.path)
+            || !seen.insert(w.path.clone())
         {
             return None;
         }
+        accept(&w, out)?;
     }
     Some(calls)
 }

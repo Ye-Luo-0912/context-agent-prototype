@@ -139,6 +139,63 @@ fn adapt(
     ordinary
 }
 
+impl ActiveTurn {
+    /// Recover a literal only from this task's own current question.
+    pub(super) fn method_search_name(&self, owner: TaskId) -> Option<&str> {
+        let usage = self.received_method(owner)?.exposure.as_ref()?;
+        if usage.check != agent_contracts::GuideMethodCheck::TraceUses {
+            return None;
+        }
+        guide::quoted_names(&self.turn_frame.user_message, true)?
+            .into_iter()
+            .find(|name| {
+                crate::execution::task_notes::guide_outcomes::methods::token(name) == usage.focus
+            })
+    }
+}
+
+impl RuntimeActor {
+    /// A reader can start with the known originals instead of searching
+    /// first. Keep the optional literal search for that one decision when
+    /// the results match the previously offered scope. The actual hint
+    /// still requires the priced, visible pages and tool in effort_choice.
+    pub(in crate::actor::project_memory) fn pending_method_search(&self) -> Option<()> {
+        let owner = self.state.task_id?;
+        let turn = self.state.turn.as_ref()?;
+        let name = turn.method_search_name(owner)?;
+        if turn.autonomous_review_pending || self.trial_room()?.0 < 2 {
+            return None;
+        }
+        let steps = turn
+            .turn_frame
+            .steps
+            .get(turn.project_recall.lesson_start..)?;
+        let expected = turn.received_strategy(owner)?.1;
+        let mut pages = Vec::new();
+        let mut mentions = 0;
+        let batch = sources::original_batch(turn, steps, |w, out| {
+            if !out.ok || !w.complete || out.model_content.len() > 32 * 1024 {
+                return None;
+            }
+            let body = crate::execution::body_cache::compact_whole_read(w, &out.model_content)?;
+            mentions += usize::from(guide::has_word(&body, name));
+            pages.push(w.clone());
+            Some(())
+        })?;
+        // A preceding search, lookup, earlier batch or refused call must
+        // not extend this first-read opportunity.
+        if steps.len() != batch.len() + 1 || mentions < 2 {
+            return None;
+        }
+        (inputs(
+            pages
+                .iter()
+                .map(|w| (w.path.as_str(), w.revision.as_deref().unwrap_or_default())),
+        )? == expected)
+            .then_some(())
+    }
+}
+
 impl RuntimeActor {
     /// Only invoked for the first fully visible, current native batch of
     /// originals. Match the exact versions even when a guide was bypassed.
@@ -201,11 +258,12 @@ impl RuntimeActor {
             match usage.check {
                 Kind::TraceUses => (
                     term.traced,
-                    input.tool_schemas.iter().any(|s| {
-                        s.name == "search.grep"
-                            && s.risk == ToolRisk::ReadOnly
-                            && s.input_schema["properties"].get("literal").is_some()
-                    }),
+                    actions >= 2
+                        && input.tool_schemas.iter().any(|s| {
+                            s.name == "search.grep"
+                                && s.risk == ToolRisk::ReadOnly
+                                && s.input_schema["properties"].get("literal").is_some()
+                        }),
                 ),
                 Kind::ReadTogether => (g.together, true),
                 Kind::RecheckSuite => (

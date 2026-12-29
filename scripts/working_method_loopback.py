@@ -429,13 +429,73 @@ async def resources(binary, helper, root):
                 check(cue.get("check") == LOOK and "method_use" in sample,
                       "missing method opportunity")
                 if label == "one-more":
-                    check(next_step.get("choice") in ("last_check", "inspect_uses"), "lost last direct check")
-                if next_step.get("choice") == "inspect_uses":
-                    check("search_grep" in p.names(lab.packets[1]), "suggested unavailable grep")
+                    check(next_step.get("choice") == "last_check", "lost last direct check")
+                else:
+                    check(next_step.get("choice") == "inspect_uses" and "search_grep" in p.names(lab.packets[1]),
+                          "missing direct search before considering delegation")
             cases[label] = dict(decisions=row["parent"], child=row["child"], offered="check" in cue,
                                 next=next_step.get("choice"))
             calls += len(lab.rows)
     return dict(turns=calls, cases=cases)
+
+
+async def opt_in(binary, helper, root):
+    lab = Cycle(binary, root, helper)
+    with t.session.transport(root, LIMITS) as ch:
+        await publish(lab, ch)
+        basis = await origin(lab, ch)
+        await edit(lab, ch, "kept", LOOK)
+        for label, options in [("autonomy-off", dict(autonomy=False)), ("other-mode", dict(mode="adaptive"))]:
+            own = await lab.ask(ch, label, [LIST], question=ASK, **options)
+            check(not t.cards(own, "method_review") and not signal(own), "method surfaced outside the profile")
+            for q in lab.packets:
+                check(SAVE not in json.dumps(q) and RETIRE not in json.dumps(q), "method control outside profile")
+            await lab.switch(ch)
+            other = await direct(lab, ch, label + "-reader", **options)
+            check(not signal(other), "disabled cross-task practice")
+            private(lab)
+            await back(lab, ch, basis["task"])
+        await lab.switch(ch)
+        on = await direct(lab, ch, "available-again")
+        check(signal(on)["check"] == LOOK and signal(on)["state"] == "proposed",
+              "disabled opportunities affected subsequent advice")
+    return dict(turns=len(lab.rows), disabled_silent=True, restored_without_credit=True)
+
+
+async def read_first(binary, helper, root):
+    lab = Cycle(binary, root, helper)
+    with t.session.transport(root, LIMITS) as ch:
+        await publish(lab, ch)
+        await origin(lab, ch)
+        await edit(lab, ch, "capture", LOOK)
+        await lab.switch(ch)
+
+        def lookup(notes):
+            effort = notes["evidence_pace"]["effort"]
+            check(effort["choice"] == "inspect_uses" and effort["tool"] == "search_grep"
+                  and effort["arguments"] == {"pattern": "HarborRoute", "literal": True}
+                  and "review" not in effort, "no usable direct check after reading")
+            return effort["tool"], effort["arguments"]
+
+        row = await lab.ask(ch, "after-read", [t.READS[0], lookup], additional={0: [t.READS[1]]},
+                            child=True, derive=True, extra="Reconsider both defaults.")
+        check(signal(row)["check"] == LOOK and row["child"] == 0 and row["delivered"]
+              and row["tools"] == [["fs.read", True], ["fs.read", True], ["search.grep", True]]
+              and any(k["traced"] for k in lab.sample(row)["grounding"]["terms"]),
+              "late search did not reach the model or gain evidence")
+        check("search_grep" in p.names(lab.packets[1])
+              and all((card(q, "evidence_pace") or {}).get("effort", {}).get("choice") != "inspect_uses"
+                      for q in lab.packets[2:]), "missing or repeated direct option")
+        await lab.switch(ch)
+        disabled = await direct(lab, ch, "disabled", no_grep=True)
+        check(not signal(disabled).get("check") and "method_use" not in lab.sample(disabled)
+              and all("search_grep" not in p.names(q) for q in lab.packets), "disabled tool resurfaced")
+        await lab.switch(ch)
+        next_row = await direct(lab, ch, "observed")
+        totals = signal(next_row)["observations"]
+        check(totals["observed"] == 1 and totals["unused"] == 0, "wrong follow-up counts")
+    return dict(turns=len(lab.rows), observed_once=True, disabled_respected=True,
+                child_requests=row["child"], first_tools=[k[0] for k in row["tools"]])
 
 
 async def negatives(binary, helper, root):
@@ -552,6 +612,7 @@ async def main(args):
         ("lifecycle", lifecycle), ("governance", governance), ("privacy", privacy), ("disuse", disuse),
         ("peers", peers), ("checks", real_check), ("budget", resources), ("negatives", negatives),
         ("quality", cheap_wrong), ("changed", changed_source), ("later-disuse", later_disuse),
+        ("read-first", read_first), ("opt-in", opt_in),
     ]:
         cases[name] = await run(args.binary, args.helper, args.output / name)
     if args.base:

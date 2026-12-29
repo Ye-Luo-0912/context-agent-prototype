@@ -169,7 +169,7 @@ impl RuntimeActor {
     }
 
     pub(in crate::actor) fn offer_symbol_search(&self) -> bool {
-        self.search_route().is_some()
+        self.search_route().is_some() || self.pending_method_search().is_some()
     }
 
     fn symbol_search(&self, input: &ModelInput) -> Option<(serde_json::Value, SearchReason)> {
