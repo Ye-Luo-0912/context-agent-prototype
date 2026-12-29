@@ -34,6 +34,73 @@ fn inspect(rows: &[Outcome]) -> methods::Review {
 }
 
 #[test]
+fn guide_method_invitation_requires_matching_live_inputs_check_and_named_evidence() {
+    let mut original = record("failed");
+    original.check = Some(failed_check());
+    original.tools += 1;
+    original.batches += 1;
+    original.decisions += 1;
+    let (owner, key, inputs) = (original.owner, original.key, original.inputs.unwrap());
+    let mut h = History(VecDeque::from([original]));
+    let names = [token("lane")];
+    let verifier = Some((failed_check().recipe, failed_check().source));
+    {
+        let study = Study::new(owner, key, &h, std::iter::empty()).unwrap();
+        assert_eq!(
+            study.invitation(owner, &h, key, inputs, &names, verifier),
+            Some([0, 0, 0])
+        );
+        assert!(
+            study
+                .invitation(owner, &h, key, inputs, &names, None)
+                .is_none()
+        );
+        assert!(
+            study
+                .invitation(owner, &h, key, inputs, &[token("other")], verifier)
+                .is_none()
+        );
+        assert!(
+            study
+                .invitation(owner, &h, key, digest("other"), &names, verifier)
+                .is_none()
+        );
+        assert!(
+            study
+                .invitation(TaskId::new(), &h, key, inputs, &names, verifier)
+                .is_none()
+        );
+        assert!(
+            study
+                .invitation(
+                    owner,
+                    &h,
+                    key,
+                    inputs,
+                    &names,
+                    Some((failed_check().recipe, digest("changed")))
+                )
+                .is_none()
+        );
+    }
+    let menu = h.menu(owner, key, false).unwrap();
+    h.skip_method(
+        owner,
+        key,
+        menu,
+        OperationId::new(),
+        GuideMethodSkipReason::Uncertain,
+    )
+    .unwrap();
+    let study = Study::new(owner, key, &h, std::iter::empty()).unwrap();
+    assert!(
+        study
+            .invitation(owner, &h, key, inputs, &names, verifier)
+            .is_none()
+    );
+}
+
+#[test]
 fn guide_method_comparison_needs_two_good_independent_deliveries_on_the_exact_question() {
     let rows = controls();
     let v = inspect(&rows);

@@ -625,6 +625,39 @@ impl<'a> Study<'a> {
         ]
     }
 
+    /// Give the owner a reason to spend (or avoid spending) two calls
+    /// before listing. Only this directive's quoted names may select
+    /// counts. A separate explicit list and revalidation gate all writes.
+    pub(crate) fn invitation(
+        &self,
+        owner: TaskId,
+        history: &History,
+        key: Key,
+        inputs: ContentDigest,
+        names: &[ContentDigest],
+        verifier: Option<(ContentDigest, ContentDigest)>,
+    ) -> Option<[usize; 3]> {
+        let menu = history.menu(owner, key, false)?;
+        if !menu.can_skip() {
+            return None;
+        }
+        let row = history.row(owner, key, menu.source?.0)?;
+        if row.inputs != Some(inputs)
+            || row
+                .check
+                .is_some_and(|c| verifier != Some((c.recipe, c.source)))
+        {
+            return None;
+        }
+        let pages = row.grounding.as_ref()?;
+        let common = names
+            .iter()
+            .copied()
+            .filter(|d| pages.contains(*d))
+            .collect::<Vec<_>>();
+        (!common.is_empty()).then(|| self.recurrence(row, &common))
+    }
+
     pub(crate) fn current(
         &self,
         inputs: ContentDigest,

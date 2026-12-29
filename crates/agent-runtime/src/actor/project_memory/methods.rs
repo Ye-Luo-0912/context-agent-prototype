@@ -178,16 +178,12 @@ impl RuntimeActor {
             }
         } else if can_manage
             && owner_menu?.can_skip()
-            && let Some((turn_id, _)) = owner_menu?.source
-            && let Some(row) = local.row(owner, offer.key, turn_id)
-            && row.inputs == Some(offer.inputs)
-            && row
-                .grounding
-                .as_deref()
-                .is_some_and(|g| names.iter().any(|s| g.contains(token(s))))
+            && let Some([others, worked, problems]) = offer.invitation
         {
+            body["same_pages_and_names"] =
+                json!({"others":others,"worked":worked,"problems":problems});
             body["optional"] = json!(
-                "Consider a reusable check only if it could change a later answer. Listing and editing each cost a call. You can decline this invitation after listing, or simply answer without bookkeeping."
+                "If reuse warrants two tool calls, list then save or decline. Otherwise just answer. Counts cover other retained tasks."
             );
         } else {
             return None;

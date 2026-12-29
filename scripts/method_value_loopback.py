@@ -87,12 +87,14 @@ async def decline(binary, _, helper, root):
         await publish(lab, ch)
         first = await origin(lab, ch, wrong=False)  # Deliberately misleading feedback.
         original = snapshot(lab, first)["feedback"]
-        listed = await review(lab, ch, "inspect")
-        check(listed["value"]["other_tasks_same_pages_and_names"] == 0 and listed[SKIP],
-              "fabricated recurrence")
         later = await lab.ask(ch, "no-choice", [], question=ASK)
         check("method_decision" not in snapshot(lab, first) and signal(later).get("review"),
               "non-action counted as refusal")
+        check(signal(later).get("same_pages_and_names") == dict(others=0, worked=0, problems=0)
+              and not later["tools"] and later["parent"] == 1, "must see recurrence before paying for a list")
+        listed = await review(lab, ch, "inspect")
+        check(listed["value"]["other_tasks_same_pages_and_names"] == 0 and listed[SKIP],
+              "fabricated recurrence")
 
         def drift():
             path = lab.project / t.PATHS[0]
@@ -123,6 +125,8 @@ async def decline(binary, _, helper, root):
         check(not t.cards(quiet, "method_review"), "withdrawn basis still offered")
         await operator(lab, ch, [report(first, 2, "needs_correction")], [True])
         reopened = await manage(lab, ch, "new-grade", reason="costly")
+        check(signal(lab.rows["new-grade"])["same_pages_and_names"] == dict(others=1, worked=0, problems=0),
+              "different initiation and listing counts")
         check("previous_decision" not in reopened and reopened["value"]["other_tasks_same_pages_and_names"] == 1,
               "old refusal muted a new grade")
         seen = await edit(lab, ch, "reconsider", LOOK)
@@ -137,7 +141,7 @@ async def decline(binary, _, helper, root):
         await lab.ask(ch, "forget", [LIST, command("forget")], question=ASK)
         quiet = await lab.ask(ch, "clear", [LIST], question=ASK)
         check(not t.cards(quiet, "method_review"), "forgotten refusal resurfaced")
-    return dict(turns=len(lab.rows), refused=4, revision_reopened=True, reactivated=True, report_preserved=True)
+    return dict(turns=len(lab.rows), refused=4, early_cost_visible=True, revision_reopened=True, reactivated=True, report_preserved=True)
 
 
 async def scoped(binary, _, helper, root):

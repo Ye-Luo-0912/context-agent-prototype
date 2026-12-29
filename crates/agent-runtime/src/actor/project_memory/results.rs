@@ -19,6 +19,7 @@ pub(super) struct Offer {
     pub(super) trial: Option<Review>,
     pub(super) inputs: ContentDigest,
     pub(super) recipe: Option<String>,
+    pub(super) invitation: Option<[usize; 3]>,
 }
 
 pub(in crate::actor) struct Advice {
@@ -311,20 +312,27 @@ impl RuntimeActor {
         // A reported problem or a matching native failure always has
         // priority over a prediction about cost.
         let results = current.results(owner, key, observed, verifier, previous.clone());
-        let method = if results.is_some() {
-            use crate::execution::task_notes::guide_outcomes::methods;
-            guide::quoted_names(text, true).and_then(|terms| {
-                let names = terms.into_iter().map(methods::token).collect::<Vec<_>>();
-                methods::Study::new(owner, key, current, previous.clone())?.current(
-                    observed,
-                    &names,
-                    verifier,
-                    ContentDigest::sha256_bytes(text.as_bytes()),
-                )
-            })
-        } else {
-            None
-        };
+        use crate::execution::task_notes::guide_outcomes::methods;
+        let mut invitation = None;
+        let mut method = None;
+        if results
+            .as_ref()
+            .and_then(|r| r.strategy)
+            .is_some_and(Strategy::offers_methods)
+            && let Some(terms) = guide::quoted_names(text, true)
+            && let Some(study) = methods::Study::new(owner, key, current, previous.clone())
+        {
+            let names = terms.into_iter().map(methods::token).collect::<Vec<_>>();
+            method = study.current(
+                observed,
+                &names,
+                verifier,
+                ContentDigest::sha256_bytes(text.as_bytes()),
+            );
+            if method.is_none() {
+                invitation = study.invitation(owner, current, key, observed, &names, verifier);
+            }
+        }
         let trial = if results.is_none() {
             let study = Study::new(owner, key, current, previous);
             Some(study.for_question(ContentDigest::sha256_bytes(text.as_bytes()), observed)?)
@@ -336,6 +344,7 @@ impl RuntimeActor {
             key,
             trial,
             method,
+            invitation,
             inputs: observed,
             results: results.unwrap_or_default(),
             recipe,
