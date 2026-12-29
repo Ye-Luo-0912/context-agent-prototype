@@ -9,6 +9,9 @@ use agent_contracts::{
     GuideMethodCheck as Kind, GuideMethodEdit as Edit, GuideTrialEdit, OperationId, ReplyResult,
     TaskId, TurnId,
 };
+use agent_contracts::{
+    GuideMethodDecision as Decision, GuideMethodDisposition as Disposition, GuideMethodSkipReason,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -87,6 +90,12 @@ pub(crate) struct Use {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<ContentDigest>,
     pub ids: Vec<OperationId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when_quoted: Option<ContentDigest>,
+    /// A suggestion to start from the known files on one repeat question.
+    /// A subsequent successful reply is still a separate observation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_first: Option<Box<super::value::Pair>>,
     pub focus: ContentDigest,
     pub check: Kind,
 }
@@ -124,10 +133,36 @@ impl Outcome {
             && (check != Kind::RecheckSuite || self.check.is_some_and(|receipt| !receipt.passed))
     }
 
+    fn valid_past_basis(&self, basis: Basis) -> bool {
+        self.grounding.is_some()
+            && match basis {
+                Basis::Correction { feedback_revision } => {
+                    self.check.is_none()
+                        && feedback_revision > 0
+                        && self.feedback.is_some_and(|f| {
+                            f.revision > feedback_revision
+                                || f.revision == feedback_revision
+                                    && f.result == ReplyResult::NeedsCorrection
+                        })
+                }
+                Basis::FailedCheck => self.check.is_some_and(|r| !r.passed),
+            }
+    }
+
     pub(super) fn valid_method_fields(&self) -> bool {
         self.grounding.as_deref().is_none_or(|g| g.valid(self))
+            && self.method_decision.as_deref().is_none_or(|d| {
+                self.method.is_none()
+                    && d.basis_turn == self.turn
+                    && !d.id.0.is_nil()
+                    && self.valid_past_basis(d.basis)
+            })
             && self.method_use.as_deref().is_none_or(|m| {
-                self.inputs.is_some()
+                m.when_quoted != Some(m.focus)
+                    && m.read_first
+                        .as_deref()
+                        .is_none_or(|pair| pair.valid_for(self, m))
+                    && self.inputs.is_some()
                     && self.strategy.is_some_and(Strategy::offers_methods)
                     && !self.in_trial()
                     && (1..=MAX_METHODS).contains(&m.ids.len())
@@ -146,19 +181,12 @@ impl Outcome {
                     && m.claim.validate().is_ok()
                     && m.stamp.focus == token(&m.claim.focus)
                     && m.stamp.check == m.claim.check
+                    && m.stamp.when_quoted == m.claim.when_quoted.as_deref().map(token)
+                    && m.stamp
+                        .when_quoted
+                        .is_none_or(|d| self.grounding.as_ref().is_some_and(|g| g.contains(d)))
                     && self.permits(m.stamp.focus, m.stamp.check)
-                    && match m.stamp.basis {
-                        Basis::Correction { feedback_revision } => {
-                            self.check.is_none()
-                                && feedback_revision > 0
-                                && self.feedback.is_some_and(|f| {
-                                    f.revision > feedback_revision
-                                        || f.revision == feedback_revision
-                                            && f.result == ReplyResult::NeedsCorrection
-                                })
-                        }
-                        Basis::FailedCheck => self.check.is_some_and(|r| !r.passed),
-                    }
+                    && self.valid_past_basis(m.stamp.basis)
             })
     }
 }
@@ -167,6 +195,13 @@ impl Outcome {
 pub(crate) struct Menu {
     pub source: Option<(TurnId, Basis)>,
     pub existing: Option<Edit>,
+    pub decision: Option<Decision>,
+}
+
+impl Menu {
+    pub(crate) fn can_skip(self) -> bool {
+        self.source.is_some() && self.existing.is_none() && self.decision.is_none()
+    }
 }
 
 pub(crate) struct Mutation {
@@ -177,26 +212,34 @@ pub(crate) struct Mutation {
 
 impl History {
     pub(super) fn valid_method_bindings(&self) -> bool {
-        self.0.iter().enumerate().all(|(i, r)| {
-            r.method.as_ref().is_none_or(|m| {
-                !self.0.iter().any(|p| {
-                    p.proposal
-                        .as_ref()
-                        .is_some_and(|v| v.edit.id == m.stamp.edit.id)
-                }) && !self.0.iter().take(i).any(|other| {
-                    other
-                        .method
-                        .as_ref()
-                        .is_some_and(|v| v.stamp.edit.id == m.stamp.edit.id || other.key == r.key)
-                })
-            })
-        })
+        let mut ids = HashSet::new();
+        let mut keys = Vec::new();
+        for row in &self.0 {
+            if let Some(p) = &row.proposal
+                && !ids.insert(p.edit.id)
+            {
+                return false;
+            }
+            if let Some(m) = &row.method {
+                if keys.contains(&row.key) || !ids.insert(m.stamp.edit.id) {
+                    return false;
+                }
+                keys.push(row.key);
+            }
+            if let Some(d) = &row.method_decision
+                && !ids.insert(d.id)
+            {
+                return false;
+            }
+        }
+        true
     }
 
     pub(crate) fn menu(&self, owner: TaskId, key: Key, paused: bool) -> Option<Menu> {
         let mut m = Menu {
             source: None,
             existing: None,
+            decision: None,
         };
         for r in self
             .0
@@ -212,6 +255,11 @@ impl History {
                 && let Some(basis) = r.method_basis()
             {
                 m.source = Some((r.turn, basis));
+                m.decision = r
+                    .method_decision
+                    .as_deref()
+                    .copied()
+                    .filter(|d| d.basis == basis);
             }
         }
         (m.source.is_some() || m.existing.is_some()).then_some(m)
@@ -221,6 +269,36 @@ impl History {
         self.0
             .iter()
             .find(|r| r.owner == owner && r.key == key && r.turn == turn)
+    }
+
+    /// Suppress a repeated invitation only for this owner's exact basis.
+    /// The explicit list still allows deliberate reconsideration.
+    pub(in crate::execution::task_notes) fn skip_method(
+        &mut self,
+        owner: TaskId,
+        key: Key,
+        menu: Menu,
+        id: OperationId,
+        reason: GuideMethodSkipReason,
+    ) -> Option<(Decision, ContentDigest, Option<Check>)> {
+        if !menu.can_skip() || self.menu(owner, key, false)? != menu {
+            return None;
+        }
+        let (turn, basis) = menu.source?;
+        let row = self
+            .0
+            .iter_mut()
+            .find(|r| r.owner == owner && r.key == key && r.turn == turn)?;
+        let (inputs, check) = (row.inputs?, row.check);
+        let decision = Decision {
+            id,
+            basis_turn: turn,
+            basis,
+            disposition: Disposition::Skipped(reason),
+        };
+        row.method_decision = Some(Box::new(decision));
+        self.validate(Some(owner)).ok()?;
+        Some((decision, inputs, check))
     }
 
     /// Only invoked on the write barrier's private copy. An edit must
@@ -253,11 +331,15 @@ impl History {
                 let (turn, basis) = menu.source?;
                 let r = self.row(owner, key, turn)?;
                 let focus = token(&rule.focus);
+                let when_quoted = rule.when_quoted.as_deref().map(token);
                 if !r.permits(focus, rule.check)
+                    || when_quoted
+                        .is_some_and(|d| !r.grounding.as_ref().is_some_and(|g| g.contains(d)))
                     || r.method_basis() != Some(basis)
                     || menu.existing.is_some_and(|old| {
                         old.edit.basis_turn == turn
                             && old.focus == focus
+                            && old.when_quoted == when_quoted
                             && old.check == rule.check
                             && old.basis == basis
                     })
@@ -267,6 +349,7 @@ impl History {
                 let stamp = Edit {
                     edit: edit_id(turn)?,
                     basis,
+                    when_quoted,
                     focus,
                     check: rule.check,
                 };
@@ -300,13 +383,23 @@ impl History {
                     && r.method.as_ref().is_some_and(|m| m.stamp == old)
             })?;
             r.method = None;
+            if action == Action::RetireMethod {
+                r.method_decision = Some(Box::new(Decision {
+                    id,
+                    basis_turn: old.edit.basis_turn,
+                    basis: old.basis,
+                    disposition: Disposition::Retired,
+                }));
+            }
         }
         if let Some(new) = update {
             let source_turn = new.stamp.edit.basis_turn;
-            self.0
+            let row = self
+                .0
                 .iter_mut()
-                .find(|r| r.owner == owner && r.key == key && r.turn == source_turn)?
-                .method = Some(Box::new(new));
+                .find(|r| r.owner == owner && r.key == key && r.turn == source_turn)?;
+            row.method_decision = None;
+            row.method = Some(Box::new(new));
         }
         self.validate(Some(owner)).ok()?;
         Some(result)
@@ -345,6 +438,7 @@ pub(crate) struct Review {
     pub stamp: Edit,
     pub contributors: usize,
     pub outcomes: Outcomes,
+    pub value: super::value::Value,
     ids: Vec<OperationId>,
     after: Option<ContentDigest>,
 }
@@ -358,6 +452,8 @@ impl Review {
         .then(|| Use {
             ids: self.ids.clone(),
             after: self.after,
+            when_quoted: self.stamp.when_quoted,
+            read_first: self.value.read_first.map(Box::new),
             focus: self.stamp.focus,
             check: self.stamp.check,
         })
@@ -387,6 +483,7 @@ impl Source {
 
     fn compatible(self, other: Self) -> bool {
         self.stamp.focus == other.stamp.focus
+            && self.stamp.when_quoted == other.stamp.when_quoted
             && self.stamp.check == other.stamp.check
             && self.check == other.check
             && self.inputs == other.inputs
@@ -398,12 +495,16 @@ impl Source {
             || row.inputs != Some(self.inputs)
             || self.stamp.check != seen.check
             || self.stamp.focus != seen.focus
+            || self.stamp.when_quoted != seen.when_quoted
             || !seen.ids.contains(&self.stamp.edit.id)
         {
             return None;
         }
         let pages = row.grounding.as_ref()?;
         let term = pages.terms.iter().find(|s| s.digest == seen.focus)?;
+        if seen.when_quoted.is_some_and(|d| !pages.contains(d)) {
+            return None;
+        }
         let result = match (self.check, row.check) {
             (Some(before), Some(now))
                 if before.recipe == now.recipe && before.source == now.source =>
@@ -475,12 +576,53 @@ impl<'a> Study<'a> {
                     }
                     sources.push(s);
                 }
-                if r.method_use.is_some() {
-                    rows.push(r);
-                }
+                rows.push(r);
             }
         }
         Some(Self { rows, sources })
+    }
+
+    /// Only count other tasks that read the same complete evidence for
+    /// every requested name. A single owner cannot manufacture recurrence.
+    pub(crate) fn recurrence(&self, source: &Outcome, names: &[ContentDigest]) -> [usize; 3] {
+        if names.is_empty()
+            || !source
+                .grounding
+                .as_ref()
+                .is_some_and(|g| names.iter().all(|n| g.contains(*n)))
+        {
+            return [0; 3];
+        }
+        let mut tasks = std::collections::HashMap::new();
+        for &r in &self.rows {
+            if r.owner == source.owner
+                || r.key != source.key
+                || r.evidence != source.evidence
+                || r.inputs != source.inputs
+                || r.check.map(|c| (c.recipe, c.source))
+                    != source.check.map(|c| (c.recipe, c.source))
+                || !r
+                    .grounding
+                    .as_ref()
+                    .is_some_and(|g| names.iter().all(|n| g.contains(*n)))
+            {
+                continue;
+            }
+            let severity = if r.needs_correction() || r.check.is_some_and(|c| !c.passed) {
+                2
+            } else if r.feedback.is_some_and(|f| f.result == ReplyResult::Worked) {
+                1
+            } else {
+                0
+            };
+            let state = tasks.entry(r.owner).or_insert(0);
+            *state = severity.max(*state);
+        }
+        [
+            tasks.len(),
+            tasks.values().filter(|&&x| x == 1).count(),
+            tasks.values().filter(|&&x| x == 2).count(),
+        ]
     }
 
     pub(crate) fn current(
@@ -488,6 +630,7 @@ impl<'a> Study<'a> {
         inputs: ContentDigest,
         names: &[ContentDigest],
         verifier: Option<(ContentDigest, ContentDigest)>,
+        question: ContentDigest,
     ) -> Option<Review> {
         let sources = self
             .sources
@@ -497,11 +640,12 @@ impl<'a> Study<'a> {
                 s.active
                     && s.inputs == inputs
                     && names.contains(&s.stamp.focus)
+                    && s.stamp.when_quoted.is_none_or(|d| names.contains(&d))
                     && s.check
                         .is_none_or(|c| verifier == Some((c.recipe, c.source)))
             })
             .collect::<Vec<_>>();
-        self.review(&sources)
+        self.review(&sources, Some(question))
     }
 
     pub(crate) fn owner(&self, owner: TaskId) -> Option<(Review, [usize; 2])> {
@@ -512,19 +656,21 @@ impl<'a> Study<'a> {
                 && s.owner != owner
                 && s.inputs == mine.inputs
                 && s.stamp.focus == mine.stamp.focus
+                && s.stamp.when_quoted == mine.stamp.when_quoted
         }) {
             overlaps[usize::from(!mine.compatible(*s))] += 1;
         }
-        Some((self.review(std::slice::from_ref(mine))?, overlaps))
+        Some((self.review(std::slice::from_ref(mine), None)?, overlaps))
     }
 
-    fn review(&self, sources: &[Source]) -> Option<Review> {
+    fn review(&self, sources: &[Source], question: Option<ContentDigest>) -> Option<Review> {
         let base = *sources.first()?;
         let mut review = Review {
             state: State::Proposed,
             stamp: base.stamp,
             contributors: sources.len(),
             outcomes: Outcomes::default(),
+            value: Default::default(),
             ids: vec![],
             after: None,
         };
@@ -537,6 +683,15 @@ impl<'a> Study<'a> {
             return Some(review);
         }
         review.ids = sources.iter().map(|s| s.stamp.edit.id).collect();
+        if sources.len() == 1 && base.check.is_none() && base.stamp.check == Kind::TraceUses {
+            review.value = super::value::Value::compare(
+                self.rows
+                    .iter()
+                    .copied()
+                    .filter(|r| base.response(r).is_some()),
+                question,
+            );
+        }
         let mut selected = std::collections::HashMap::new();
         let mut adoptions = Vec::new();
         for &r in &self.rows {
@@ -545,6 +700,15 @@ impl<'a> Study<'a> {
             // Coalescing never gives a newer proposal credit for an older
             // exposure. A reported problem remains grounds for caution.
             if vote < Response::Failed && votes.count() + 1 != sources.len() {
+                continue;
+            }
+            // Following the explicitly suggested cheaper route must not
+            // retire a practice for disuse. Count that result separately.
+            if vote == Response::Unused
+                && r.method_use
+                    .as_ref()
+                    .is_some_and(|m| m.read_first.is_some())
+            {
                 continue;
             }
             if vote != Response::Unused {

@@ -451,6 +451,7 @@ impl ActiveTurn {
         candidate: &str,
         action: GuideLearningAction,
         method: Option<&agent_contracts::GuideMethod>,
+        skip_reason: Option<agent_contracts::GuideMethodSkipReason>,
         operation_id: OperationId,
     ) -> AgentResult<Change> {
         let missing = || {
@@ -487,7 +488,9 @@ impl ActiveTurn {
         }
         if matches!(
             action,
-            GuideLearningAction::RememberMethod | GuideLearningAction::RetireMethod
+            GuideLearningAction::RememberMethod
+                | GuideLearningAction::RetireMethod
+                | GuideLearningAction::SkipMethod
         ) {
             let (_, menu, allow_save) = offer
                 .methods
@@ -500,6 +503,21 @@ impl ActiveTurn {
                 .is_some_and(|s| s.specs.iter().any(super::methods::enabled))
             {
                 return Err(missing());
+            }
+            if action == GuideLearningAction::SkipMethod {
+                if !*allow_save || !menu.can_skip() || method.is_some() {
+                    return Err(missing());
+                }
+                return self
+                    .execution
+                    .task_notes
+                    .prepare_skip(
+                        *sample,
+                        *menu,
+                        operation_id,
+                        skip_reason.ok_or_else(missing)?,
+                    )
+                    .ok_or_else(missing);
             }
             if action == GuideLearningAction::RememberMethod && !*allow_save {
                 return Err(missing());

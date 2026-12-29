@@ -51,6 +51,25 @@ pub(super) struct Trace {
     trial_state: Option<crate::execution::task_notes::guide_outcomes::trials::State>,
 }
 
+/// Exact file identities, versions and covered ranges. The pre-reply
+/// decision and the committed outcome must use the same ordering.
+pub(super) fn evidence_digest(pages: &[FileBodyWindow]) -> Option<ContentDigest> {
+    let mut scope = Vec::with_capacity(pages.len());
+    for w in pages {
+        scope.push((
+            &w.path,
+            w.revision.as_ref()?,
+            w.start_line,
+            w.end_line,
+            w.covers_file,
+        ));
+    }
+    scope.sort();
+    Some(ContentDigest::sha256_bytes(
+        serde_json::json!(scope).to_string().as_bytes(),
+    ))
+}
+
 fn question(turn: &ActiveTurn) -> ContentDigest {
     ContentDigest::sha256_bytes(turn.turn_frame.user_message.as_bytes())
 }
@@ -523,7 +542,6 @@ impl ActiveTurn {
             }
             _ => return,
         };
-        let mut scope = Vec::new();
         for w in &trace.pages {
             let Some(f) = self.execution.fact_for(&w.path) else {
                 return;
@@ -531,10 +549,10 @@ impl ActiveTurn {
             if f.freshness != ResourceFreshness::Fresh || w.revision.as_ref() != Some(&f.digest) {
                 return;
             }
-            scope.push((&w.path, &f.digest, w.start_line, w.end_line, w.covers_file));
         }
-        scope.sort();
-        let evidence = ContentDigest::sha256_bytes(serde_json::json!(scope).to_string().as_bytes());
+        let Some(evidence) = evidence_digest(&trace.pages) else {
+            return;
+        };
         let extension = if route == Route::Guide && trace.check.is_none() {
             self.project_recall
                 .guide_visit
@@ -567,9 +585,10 @@ impl ActiveTurn {
                     .followup(&trace.pages, self.turn_frame.steps.get(pos..trace.through)?)
             });
         let inputs = crate::execution::task_notes::guide_outcomes::results::inputs(
-            scope
+            trace
+                .pages
                 .iter()
-                .map(|(path, digest, ..)| (path.as_str(), digest.as_str())),
+                .map(|w| (w.path.as_str(), w.revision.as_deref().unwrap_or_default())),
         );
         self.execution.task_notes.guide_outcomes.record(Outcome {
             check: trace.check.map(|(_, v)| v),
@@ -579,6 +598,7 @@ impl ActiveTurn {
             trials: trace.trials,
             method: None,
             method_use: trace.method.and_then(|m| m.exposure).map(Box::new),
+            method_decision: None,
             grounding: trace.grounding,
             inputs,
             followup,

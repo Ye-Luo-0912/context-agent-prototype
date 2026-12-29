@@ -16,9 +16,14 @@ pub(super) fn enabled(spec: &ToolSpec) -> bool {
     let props = &spec.input_schema["properties"];
     spec.name == "task.notes"
         && props["action"]["enum"].as_array().is_some_and(|a| {
-            a.contains(&json!("remember_method")) && a.contains(&json!("retire_method"))
+            a.contains(&json!("remember_method"))
+                && a.contains(&json!("retire_method"))
+                && a.contains(&json!("skip_method"))
         })
         && props["method"]["properties"]["check"]["enum"].is_array()
+        && props["method"]["properties"]["when_quoted"]["type"] == "string"
+        && props["skip_reason"]["enum"]
+            == json!(["one_off", "uncertain", "costly", "already_covered"])
 }
 
 /// A single deadline covers the entire list. A late or unavailable head
@@ -64,7 +69,7 @@ fn fit(
 ) -> Option<String> {
     let mut listing = json!({
         "rows":rows,"op":"manage_learning",
-        "optional":"Use the guide_learning row candidate alone. remember_method needs method with a quoted name from that delivery and a possible counterexample. Private claims are untrusted. Use retire_method to stop sharing the practice. No publication."
+        "optional":"Use one matching guide_learning candidate alone. Save a reusable check, skip_method with skip_reason to mute this invitation, retire a stale check, or just answer. Private claims are untrusted. No publication."
     });
     // Reserve the complete explicitly requested claim before optional
     // statistics. Even a quote-heavy explanation can take over 1 KiB on
@@ -99,7 +104,7 @@ fn fit(
         }
     }
     for i in order {
-        for field in ["matching_names", "observations", "private_claim"] {
+        for field in ["matching_names", "value", "observations", "private_claim"] {
             if let Some(value) = details[i].get(field) {
                 listing["rows"][i][field] = value.clone();
                 if listing.to_string().len() > 3072 {
@@ -139,13 +144,23 @@ impl RuntimeActor {
         let Some(actions) = properties["action"]["enum"].as_array_mut() else {
             return;
         };
-        actions.extend([json!(Action::RememberMethod), json!(Action::RetireMethod)]);
+        actions.extend([
+            json!(Action::RememberMethod),
+            json!(Action::RetireMethod),
+            json!(Action::SkipMethod),
+        ]);
+        properties["skip_reason"] = json!({
+            "type":"string","enum":["one_off","uncertain","costly","already_covered"],
+            "description":"Required only for skip_method on an offered row. Mute this correction's invitation locally. No practice, grade or deletion."
+        });
         properties["method"] = json!({
             "type":"object","additionalProperties":false,
             "description":"Only for remember_method. Bind a quoted name from the failed delivery. Private claims only, one line each, up to 256 UTF-8 bytes.",
             "required":["focus","check","principle","counterexample"],
             "properties":{
                 "focus":{"type":"string","minLength":1,"maxLength":64},
+                "when_quoted":{"type":"string","minLength":1,"maxLength":64,
+                "description":"Optional second name from the original question and files. Suggest this method only when both names are quoted."},
                 "check":{"type":"string","enum":["trace_uses","read_together","recheck_suite"]},
                 "principle":{"type":"string","minLength":1,"maxLength":256},
                 "counterexample":{"type":"string","minLength":1,"maxLength":256}
@@ -181,6 +196,20 @@ impl RuntimeActor {
             let mut row = json!({"row_index":i});
             let mut more = json!({});
             let mut allow_save = false;
+            let study = || {
+                Study::new(
+                    owner,
+                    key,
+                    notes.outcomes_for(key),
+                    self.state
+                        .tasks
+                        .list_records()
+                        .iter()
+                        .rev()
+                        .filter(|t| t.id != owner)
+                        .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key))),
+                )
+            };
             if let Some((turn_id, basis)) = menu.source {
                 let source = notes.guide_outcomes.row(owner, key, turn_id)?;
                 let names = source.grounding.as_ref()?;
@@ -189,6 +218,11 @@ impl RuntimeActor {
                     row["review"] = json!("unconfirmed_sources");
                 } else {
                     row["remember_method"] = json!(basis);
+                    if menu.can_skip() {
+                        row["skip_method"] = json!(true);
+                    } else if let Some(d) = menu.decision {
+                        row["previous_decision"] = json!(d.disposition);
+                    }
                     let mut checks = vec!["read_together"];
                     if names.terms.iter().any(|t| t.occurrences_in_files >= 2) {
                         checks.push("trace_uses");
@@ -203,6 +237,17 @@ impl RuntimeActor {
                         .collect();
                     if !matches.is_empty() {
                         more["matching_names"] = json!(matches);
+                        if menu.can_skip()
+                            && let Some(study) = study()
+                        {
+                            let digests = matches
+                                .iter()
+                                .map(|s| methods::token(s))
+                                .collect::<Vec<_>>();
+                            let [others, worked, problems] = study.recurrence(source, &digests);
+                            more["value"] = json!({"other_tasks_same_pages_and_names":others,
+                                "worked":worked,"problems":problems,"list_and_edit_calls":2});
+                        }
                     }
                 }
             }
@@ -210,19 +255,7 @@ impl RuntimeActor {
                 row["retire_method"] = json!(true);
                 row["revision"] = json!(e.edit.revision);
                 if !paused {
-                    let study = Study::new(
-                        owner,
-                        key,
-                        notes.outcomes_for(key),
-                        self.state
-                            .tasks
-                            .list_records()
-                            .iter()
-                            .rev()
-                            .filter(|t| t.id != owner)
-                            .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key))),
-                    )?;
-                    let (review, [same, other]) = study.owner(owner)?;
+                    let (review, [same, other]) = study()?.owner(owner)?;
                     let origin = notes.guide_outcomes.row(owner, key, e.edit.basis_turn)?;
                     let current = origin.method.as_ref()?;
                     let confirmed = if menu.source.is_some_and(|(t, _)| t == e.edit.basis_turn) {
@@ -236,7 +269,9 @@ impl RuntimeActor {
                         _ if !confirmed => Some("unconfirmed_sources"),
                         State::Counterexample => Some("counterexample"),
                         _ if other != 0 => Some("different_priorities"),
+                        _ if review.value.later_corrected != 0 => Some("read_first_corrected"),
                         State::Unused => Some("repeated_disuse"),
+                        _ if review.value.both_worked != 0 => Some("same_result_fewer_calls"),
                         _ if same != 0 => Some("duplicate"),
                         _ => None,
                     } {
@@ -248,6 +283,11 @@ impl RuntimeActor {
                         row["peers"] = json!({"equivalent":same,"different":other});
                     }
                     more["observations"] = json!(review.outcomes);
+                    if review.value != Default::default() {
+                        more["value"] = json!(review.value);
+                        more["value"]["list_and_edit_calls_at_least"] =
+                            json!(e.edit.revision.saturating_mul(2));
+                    }
                     more["private_claim"] = json!(&current.claim);
                 }
             }
@@ -302,6 +342,35 @@ mod tests {
                 "review",
             ] {
                 assert_eq!(parsed["rows"][i][field], row[field]);
+            }
+        }
+    }
+
+    #[test]
+    fn guide_method_review_keeps_dispositions_and_skip_controls_in_a_full_ring() {
+        let rows:Vec<_>=(0..8).map(|n|{
+            let mut v=json!({"row_index":n+15,"remember_method":{"correction":{"feedback_revision":u64::MAX}},
+                "checks":["read_together","trace_uses"]});
+            match n%3 {
+                0=> v["skip_method"]=json!(true),
+                1=> v["previous_decision"]=json!({"skipped":"already_covered"}),
+                _=>{v["retire_method"]=json!(true);v["revision"]=json!(u64::MAX);}
+            }
+            v
+        }).collect();
+        let details = vec![
+            json!({"private_claim":{"focus":"Term","when_quoted":"x".repeat(64),
+            "principle":"a".repeat(246),"counterexample":"b".repeat(246)},
+            "value":{"other_tasks_same_pages_and_names":32,"worked":20,"problems":12},
+            "matching_names":["Term","Value"]});
+            8
+        ];
+        let result = fit(rows.clone(), &details, &["Term"].into_iter().collect()).unwrap();
+        assert!(result.len() <= 3072);
+        let v: Value = serde_json::from_str(&result).unwrap();
+        for (i, row) in rows.iter().enumerate() {
+            for (key, expected) in row.as_object().unwrap() {
+                assert_eq!(&v["rows"][i][key], expected);
             }
         }
     }

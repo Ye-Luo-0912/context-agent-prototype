@@ -315,8 +315,12 @@ impl RuntimeActor {
             use crate::execution::task_notes::guide_outcomes::methods;
             guide::quoted_names(text, true).and_then(|terms| {
                 let names = terms.into_iter().map(methods::token).collect::<Vec<_>>();
-                methods::Study::new(owner, key, current, previous.clone())?
-                    .current(observed, &names, verifier)
+                methods::Study::new(owner, key, current, previous.clone())?.current(
+                    observed,
+                    &names,
+                    verifier,
+                    ContentDigest::sha256_bytes(text.as_bytes()),
+                )
             })
         } else {
             None

@@ -78,7 +78,7 @@ impl RuntimeActor {
         let can_manage = rounds >= 4
             && has_list(input)
             && self.checkpoint_store().is_some()
-            && owner_menu.is_some();
+            && owner_menu.is_some_and(|m| m.existing.is_some() || m.can_skip());
         let mut body = json!({"budget_basis":basis,"tool_rounds_at_most":rounds});
         let mut active = None;
         if let Some(review) = &offer.method {
@@ -86,6 +86,11 @@ impl RuntimeActor {
             body["sources"] = json!(review.contributors);
             body["observations"] = json!(review.outcomes);
             let mut exposure = review.exposure();
+            if let Some(usage) = &mut exposure
+                && !matches!(strategy, Strategy::RecheckDirect | Strategy::RecheckGuide)
+            {
+                usage.read_first = None;
+            }
             let mut hint = match review.state {
                 State::DifferentPriorities => {
                     "Past methods prioritize different checks. Decide from current evidence. Do not resolve by vote."
@@ -119,6 +124,9 @@ impl RuntimeActor {
                     exposure = None;
                 } else {
                     body["focus"] = json!(focus);
+                    if let Some(d) = usage.when_quoted {
+                        body["when_quoted"] = json!(names.iter().copied().find(|s| token(s) == d)?);
+                    }
                     body["check"] = json!(usage.check);
                     let transport = self.services.model_transport();
                     match usage.check {
@@ -130,9 +138,19 @@ impl RuntimeActor {
                             }) {
                                 return None;
                             }
-                            body["tool"] = json!(transport.model_tool_name("search.grep"));
-                            body["arguments"] = json!({"literal":true,"pattern":focus});
-                            hint = "If relevant, locate this name, then inspect the complete originals together. Distinguish actual callers from comments or definitions.";
+                            if usage.read_first.is_some() {
+                                body["start_with"] = json!("originals");
+                                hint = "Two replies to this question were rated useful on the same pages. One took fewer calls without search. Read known originals together first if still relevant. Check any decisive gap.";
+                            } else {
+                                body["tool"] = json!(transport.model_tool_name("search.grep"));
+                                body["arguments"] = json!({"literal":true,"pattern":focus});
+                                if review.value.current_read_corrected {
+                                    body["reason"] = json!("corrected_without_search");
+                                    hint = "A reply to this question without the search needed correction. If a caller could affect this answer, trace the actual uses. Decide from current evidence.";
+                                } else {
+                                    hint = "If relevant, locate this name, then inspect the complete originals together. Distinguish actual callers from comments or definitions.";
+                                }
+                            }
                         }
                         Kind::ReadTogether => {
                             body["tool"] = json!(transport.model_tool_name("fs.read"));
@@ -159,6 +177,7 @@ impl RuntimeActor {
                 active = Some((exposure, review.state));
             }
         } else if can_manage
+            && owner_menu?.can_skip()
             && let Some((turn_id, _)) = owner_menu?.source
             && let Some(row) = local.row(owner, offer.key, turn_id)
             && row.inputs == Some(offer.inputs)
@@ -168,7 +187,7 @@ impl RuntimeActor {
                 .is_some_and(|g| names.iter().any(|s| g.contains(token(s))))
         {
             body["optional"] = json!(
-                "You may turn an earlier correction or failed check into a conditional practice after reviewing the evidence. Skip if uncertain."
+                "Consider a reusable check only if it could change a later answer. Listing and editing each cost a call. You can decline this invitation after listing, or simply answer without bookkeeping."
             );
         } else {
             return None;

@@ -143,7 +143,8 @@ impl ActiveTurn {
     /// Recover a literal only from this task's own current question.
     pub(super) fn method_search_name(&self, owner: TaskId) -> Option<&str> {
         let usage = self.received_method(owner)?.exposure.as_ref()?;
-        if usage.check != agent_contracts::GuideMethodCheck::TraceUses {
+        if usage.check != agent_contracts::GuideMethodCheck::TraceUses || usage.read_first.is_some()
+        {
             return None;
         }
         guide::quoted_names(&self.turn_frame.user_message, true)?
@@ -254,6 +255,23 @@ impl RuntimeActor {
             let Some(term) = g.terms.iter().find(|x| x.digest == usage.focus) else {
                 return Some(ordinary);
             };
+            if usage.when_quoted.is_some_and(|d| !g.contains(d)) {
+                return Some(ordinary);
+            }
+            if let Some(pair) = usage.read_first.as_deref() {
+                if !uncovered
+                    && g.together
+                    && term.occurrences_in_files >= 2
+                    && super::super::outcomes::evidence_digest(&windows) == Some(pair.evidence)
+                {
+                    return Some(Choice {
+                        reason: "same_question_fewer_calls",
+                        action: "answer_if_supported",
+                        guidance: "These originals cover the same ranges as two earlier replies rated useful. One required fewer calls. Check each fact yourself. If supported, answer now. Resolve a decisive gap otherwise.",
+                    });
+                }
+                return Some(ordinary);
+            }
             use agent_contracts::GuideMethodCheck as Kind;
             match usage.check {
                 Kind::TraceUses => (

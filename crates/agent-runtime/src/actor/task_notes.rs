@@ -471,6 +471,7 @@ impl RuntimeActor {
             candidate,
             action,
             method,
+            skip_reason,
         } = &request
         {
             if !self.services.deliberate_guides()
@@ -489,6 +490,7 @@ impl RuntimeActor {
                 candidate,
                 *action,
                 method.as_deref(),
+                *skip_reason,
                 identity.operation_id,
             )?;
             return Ok(NoteChange::Learning(Box::new(change)));
@@ -1084,6 +1086,7 @@ async fn persist_task_note(
                     replies: sample.replies(),
                     trial: change.trial,
                     method: change.method,
+                    method_decision: change.method_decision,
                 })
                 .await;
         }
@@ -1140,6 +1143,12 @@ fn format_change_response(
                 "previous_visits":sample.visits, "previous_replies":sample.replies(),
                 "publication_changed":false, "notes_changed":false,"audit_history_preserved":true,
             });
+            if let Some(decision) = change.method_decision {
+                output.metadata["method_decision"] = serde_json::json!({
+                    "basis":decision.basis,"disposition":decision.disposition,
+                    "method_saved":false,"operator_feedback_changed":false,
+                });
+            }
             if let Some(method) = change.method {
                 let retired = change.action == agent_contracts::GuideLearningAction::RetireMethod;
                 output.metadata["method"] = serde_json::json!({

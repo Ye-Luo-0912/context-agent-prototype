@@ -17,7 +17,10 @@ async fn main() -> anyhow::Result<()> {
         .map(|s| s.parse::<usize>())
         .transpose()?
         .unwrap_or(1);
-    anyhow::ensure!((1..=8).contains(&count));
+    // A method cost cohort uses an author, two comparison tasks and
+    // eight independent repeats. Keep an explicit bound and verify the
+    // exact pre- and post-transition task counts below.
+    anyhow::ensure!((1..=11).contains(&count));
     let settings = Settings::load(std::path::Path::new(&profile))?;
     anyhow::ensure!(settings.workspace.canonicalize()? == std::env::current_dir()?.canonicalize()?);
     let session = NamedSession::inspect(&settings.workspace, &settings.state_dir, "cycle").await?;

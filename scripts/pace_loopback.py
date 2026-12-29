@@ -197,7 +197,7 @@ def checkpoint_rows(root, owner):
                 check(
                     r["owner"] == owner
                     and set(r) - {"closing", "extension", "suggestion", "inputs", "strategy", "feedback", "followup",
-                                  "check", "proposal", "trials", "grounding", "method", "method_use"}
+                                  "check", "proposal", "trials", "grounding", "method", "method_use", "method_decision"}
                     == {
                         "owner",
                         "turn",
@@ -221,15 +221,31 @@ def checkpoint_rows(root, owner):
                                   and len(t["digest"]) == 64 and type(t["traced"]) is bool
                                   and 0 < t["occurrences_in_files"] <= g["files"] for t in g["terms"]),
                           "unbounded method evidence")
+                if "method_decision" in r:
+                    decision = r["method_decision"]
+                    check(set(decision) == {"basis", "basis_turn", "id", "disposition"}
+                          and decision["basis_turn"] == r["turn"] and "method" not in r
+                          and "grounding" in r and (decision["disposition"] == "retired"
+                          or decision["disposition"] in [{"skipped": v} for v in
+                                  ("one_off", "uncertain", "costly", "already_covered")]), "invalid local decision")
                 if "method_use" in r:
                     use = r["method_use"]
-                    check(set(use) - {"after"} == {"ids", "focus", "check"} and len(use["focus"]) == 64
+                    if "read_first" in use:
+                        pair = use["read_first"]
+                        check(set(pair) == {"question", "reports", "evidence"}
+                              and pair["question"] == r["question"] and all(len(v) == 64 for v in pair.values())
+                              and use["check"] == "trace_uses" and len(use["ids"]) == 1, "unscoped comparison")
+                    check(set(use) - {"after", "when_quoted", "read_first"} == {"ids", "focus", "check"}
+                          and len(use["focus"]) == 64
+                          and ("when_quoted" not in use or len(use["when_quoted"]) == 64)
                           and ("after" not in use or len(use["after"]) == 64)
                           and 0 < len(set(use["ids"])) == len(use["ids"]) <= 8, "bad method exposure")
                 if "method" in r:
                     entry = r["method"]
                     check(set(entry) == {"claim", "stamp"} and "grounding" in r
-                          and set(entry["claim"]) == {"focus", "check", "principle", "counterexample"}
+                          and set(entry["claim"]) - {"when_quoted"} == {"focus", "check", "principle", "counterexample"}
+                          and ("when_quoted" in entry["claim"]) == ("when_quoted" in entry["stamp"])
+                          and ("when_quoted" not in entry["stamp"] or len(entry["stamp"]["when_quoted"]) == 64)
                           and entry["stamp"]["edit"]["basis_turn"] == r["turn"]
                           and entry["stamp"]["check"] == entry["claim"]["check"], "unbound private method")
                     # The only new free text is the explicitly saved owner's claim.

@@ -268,6 +268,8 @@ pub enum RuntimeEvent {
         trial: Option<crate::GuideTrialEdit>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         method: Option<crate::GuideMethodEdit>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        method_decision: Option<crate::GuideMethodDecision>,
     },
     /// 用户输入入账。`input.lifecycle` 区分 Applied（已 ingest）与
     /// Rejected（忙/非法，未 ingest）。事件名保留兼容；不是“一律成功”。

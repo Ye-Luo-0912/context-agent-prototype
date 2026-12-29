@@ -63,6 +63,7 @@ pub(crate) struct Change {
     pub action: GuideLearningAction,
     pub trial: Option<agent_contracts::GuideTrialEdit>,
     pub method: Option<agent_contracts::GuideMethodEdit>,
+    pub method_decision: Option<agent_contracts::GuideMethodDecision>,
     pub verify_check: Option<guide_outcomes::results::Check>,
     pub verify_inputs: Option<ContentDigest>,
     holds: Holds,
@@ -198,6 +199,36 @@ impl TaskNotes {
         rows
     }
 
+    pub(crate) fn prepare_skip(
+        &self,
+        sample: Sample,
+        menu: guide_outcomes::methods::Menu,
+        id: agent_contracts::OperationId,
+        reason: agent_contracts::GuideMethodSkipReason,
+    ) -> Option<Change> {
+        if !self.samples(sample.owner).contains(&sample)
+            || self.guide_learning.paused(sample.key)
+            || self.guide_outcomes.menu(sample.owner, sample.key, false)? != menu
+        {
+            return None;
+        }
+        let mut outcomes = self.guide_outcomes.clone();
+        let (decision, inputs, check) =
+            outcomes.skip_method(sample.owner, sample.key, menu, id, reason)?;
+        Some(Change {
+            sample,
+            action: GuideLearningAction::SkipMethod,
+            method_decision: Some(decision),
+            method: None,
+            trial: None,
+            verify_inputs: Some(inputs),
+            verify_check: check,
+            holds: self.guide_learning.clone(),
+            history: self.guide_history.clone(),
+            outcomes,
+        })
+    }
+
     pub(crate) fn prepare_method(
         &self,
         sample: Sample,
@@ -221,6 +252,7 @@ impl TaskNotes {
             sample,
             action,
             method: Some(edit.stamp),
+            method_decision: None,
             verify_inputs: edit.inputs,
             verify_check: edit.check,
             trial: None,
@@ -257,6 +289,7 @@ impl TaskNotes {
             sample,
             action,
             trial: Some(trial),
+            method_decision: None,
             method: None,
             verify_check: None,
             verify_inputs,
@@ -317,6 +350,7 @@ impl TaskNotes {
             action,
             trial: None,
             method: None,
+            method_decision: None,
             verify_check: None,
             verify_inputs: None,
             holds,
@@ -376,6 +410,7 @@ mod tests {
             grounding: None,
             method: None,
             method_use: None,
+            method_decision: None,
             inputs: None,
             check: None,
             followup: None,

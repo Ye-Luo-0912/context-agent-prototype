@@ -6,9 +6,12 @@ use agent_contracts::{
     GuideLearningAction as Action, GuideMethod, GuideMethodCheck as Kind, OperationId, ReplyResult,
 };
 
+mod value_tests;
+
 fn practice(check: Kind) -> GuideMethod {
     GuideMethod {
         focus: "lane".into(),
+        when_quoted: None,
         check,
         principle: "Compare the routing branch with the default.".into(),
         counterexample: "The caller can override the chosen lane.".into(),
@@ -81,6 +84,8 @@ fn attempt(q: &str, before: &[&Outcome]) -> Outcome {
     let check = before[0].method.as_ref().unwrap().stamp.check;
     row.method_use = Some(Box::new(Use {
         after: None,
+        when_quoted: None,
+        read_first: None,
         ids,
         focus: token("lane"),
         check,
@@ -123,6 +128,7 @@ fn evaluate(
         current.inputs?,
         &[token(name)],
         verifier.map(|v| (v.recipe, v.source)),
+        current.question,
     )
 }
 

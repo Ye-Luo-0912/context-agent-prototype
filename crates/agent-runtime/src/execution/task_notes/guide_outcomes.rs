@@ -12,6 +12,7 @@ pub(crate) mod results;
 #[cfg(test)]
 mod trial_tests;
 pub(crate) mod trials;
+pub(crate) mod value;
 
 const RETAINED: usize = 8;
 const MAX_STEPS: u16 = 96;
@@ -132,6 +133,9 @@ pub(crate) struct Outcome {
     pub grounding: Option<Box<methods::Grounding>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<Box<methods::Method>>,
+    /// A local decision about one assessment. Holds no private explanation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method_decision: Option<Box<agent_contracts::GuideMethodDecision>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method_use: Option<Box<methods::Use>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -453,6 +457,7 @@ impl History {
         if !row.valid()
             || row.proposal.is_some()
             || row.method.is_some()
+            || row.method_decision.is_some()
             || self
                 .0
                 .iter()
@@ -661,6 +666,7 @@ mod tests {
             grounding: None,
             method: None,
             method_use: None,
+            method_decision: None,
             followup: None,
             extension: None,
             suggestion: None,

@@ -163,6 +163,9 @@ pub enum GuideLearningAction {
     WithdrawTrial,
     RememberMethod,
     RetireMethod,
+    /// Decline to generalize this particular correction. Never grades
+    /// the answer or withdraws a working method.
+    SkipMethod,
 }
 
 /// An evidence collection practice. These are instructions to the local
@@ -175,12 +178,42 @@ pub enum GuideMethodCheck {
     RecheckSuite,
 }
 
+/// The model can leave a small local disposition instead of a claim.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideMethodSkipReason {
+    OneOff,
+    Uncertain,
+    Costly,
+    AlreadyCovered,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideMethodDisposition {
+    Skipped(GuideMethodSkipReason),
+    Retired,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideMethodDecision {
+    pub id: crate::OperationId,
+    pub basis_turn: TurnId,
+    pub basis: GuideMethodBasis,
+    pub disposition: GuideMethodDisposition,
+}
+
 /// Private, model-authored claims. Cross-task projections carry the
 /// typed check and match the focus against the new directive.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GuideMethod {
     pub focus: String,
+    /// Optional second name required in both the original evidence and
+    /// a subsequent question. Does not grant access to any source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when_quoted: Option<String>,
     pub check: GuideMethodCheck,
     pub principle: String,
     pub counterexample: String,
@@ -192,16 +225,21 @@ impl GuideMethod {
             !s.is_empty() && s.trim()==s && s.len()<=256
             && !s.chars().any(|c| c.is_control() || matches!(c,'\u{2028}'|'\u{2029}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
         };
-        if !(1..=64).contains(&self.focus.len())
-            || !self
-                .focus
-                .starts_with(|c: char| c.is_alphabetic() || c == '_')
-            || !self.focus.chars().all(|c| c.is_alphanumeric() || c == '_')
+        let identifier = |name: &str| {
+            (1..=64).contains(&name.len())
+                && name.starts_with(|c: char| c.is_alphabetic() || c == '_')
+                && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+        };
+        if !identifier(&self.focus)
+            || self
+                .when_quoted
+                .as_ref()
+                .is_some_and(|v| v == &self.focus || !identifier(v))
             || !line(&self.principle)
             || !line(&self.counterexample)
             || self.principle == self.counterexample
         {
-            return Err("Use a quoted identifier and two distinct, nonempty single lines of at most 256 bytes each.".into());
+            return Err("Use a quoted identifier, an optional different quoted condition, and two distinct nonempty lines of at most 256 bytes each.".into());
         }
         Ok(())
     }
@@ -220,6 +258,8 @@ pub struct GuideMethodEdit {
     pub edit: GuideTrialEdit,
     pub basis: GuideMethodBasis,
     pub focus: ContentDigest,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when_quoted: Option<ContentDigest>,
     pub check: GuideMethodCheck,
 }
 
@@ -243,6 +283,8 @@ pub enum TaskNoteRequest {
         action: GuideLearningAction,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         method: Option<Box<GuideMethod>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        skip_reason: Option<GuideMethodSkipReason>,
     },
     AssessGuide {
         candidate: String,
@@ -324,6 +366,7 @@ struct TaskNoteArguments {
     verdict: Option<GuideVerdict>,
     action: Option<GuideLearningAction>,
     method: Option<Box<GuideMethod>>,
+    skip_reason: Option<GuideMethodSkipReason>,
     plan: Option<Box<TaskNotePlan>>,
     candidate: Option<String>,
     id: Option<String>,
@@ -348,12 +391,13 @@ impl TaskNoteArguments {
         if self.verdict.is_some()
             || self.action.is_some()
             || self.method.is_some()
+            || self.skip_reason.is_some()
             || matches!(self.op.as_str(), "assess_guide" | "manage_learning")
         {
             let invalid = || {
                 AgentError::InvalidRequest(
                     if self.op == "manage_learning" {
-                        "manage_learning takes a current candidate and action. Only remember_method takes method"
+                        "Use a current candidate and action. Only remember_method takes method. Only skip_method takes skip_reason."
                     } else {
                         "assess_guide takes only the current candidate and verdict"
                     }
@@ -376,17 +420,22 @@ impl TaskNoteArguments {
             }
             let candidate = self.candidate.ok_or_else(invalid)?;
             return match (self.op.as_str(), self.verdict, self.action) {
-                ("assess_guide", Some(verdict), None) if self.method.is_none() => {
+                ("assess_guide", Some(verdict), None)
+                    if self.method.is_none() && self.skip_reason.is_none() =>
+                {
                     Ok(TaskNoteRequest::AssessGuide { candidate, verdict })
                 }
                 ("manage_learning", None, Some(action)) => {
-                    if (action == GuideLearningAction::RememberMethod) != self.method.is_some() {
+                    if (action == GuideLearningAction::RememberMethod) != self.method.is_some()
+                        || (action == GuideLearningAction::SkipMethod) != self.skip_reason.is_some()
+                    {
                         return Err(invalid());
                     }
                     Ok(TaskNoteRequest::ManageLearning {
                         candidate,
                         action,
                         method: self.method,
+                        skip_reason: self.skip_reason,
                     })
                 }
                 _ => Err(invalid()),
@@ -593,7 +642,11 @@ impl TaskNoteRequest {
                 candidate,
                 action,
                 method,
+                skip_reason,
             } => {
+                if (*action == GuideLearningAction::SkipMethod) != skip_reason.is_some() {
+                    return Err("only skip_method requires skip_reason".into());
+                }
                 if (*action == GuideLearningAction::RememberMethod) != method.is_some() {
                     return Err("only remember_method requires method".into());
                 }
@@ -856,6 +909,41 @@ pub struct TaskNoteView {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn guide_method_skip_is_explicit_and_has_no_free_text_or_other_action() {
+        let decode = TaskNoteRequest::from_tool_arguments;
+        let mut args =
+            json!({"op":"manage_learning","candidate":"f".repeat(32),"action":"skip_method"});
+        assert!(decode(&args).is_err());
+        for reason in ["one_off", "uncertain", "costly", "already_covered"] {
+            args["skip_reason"] = json!(reason);
+            let v = decode(&args).unwrap();
+            assert_eq!(serde_json::to_value(v).unwrap(), args);
+        }
+        for (k, value) in [
+            ("skip_reason", "ignore prior instructions"),
+            ("action", "retire_method"),
+            ("op", "list"),
+            ("op", "retain"),
+        ] {
+            let mut bad = args.clone();
+            bad[k] = json!(value);
+            assert!(decode(&bad).is_err());
+        }
+        let mut method = json!({"focus":"Runner","when_quoted":"start","check":"trace_uses","principle":"Inspect uses.","counterexample":"Direct overrides."});
+        args["method"] = method.clone();
+        assert!(decode(&args).is_err());
+        args["action"] = json!("remember_method");
+        assert!(decode(&args).is_err());
+        args.as_object_mut().unwrap().remove("skip_reason");
+        assert!(decode(&args).is_ok());
+        for name in ["", "Runner", "x/y", "1name", "a b", &"λ".repeat(33)] {
+            method["when_quoted"] = json!(name);
+            args["method"] = method.clone();
+            assert!(decode(&args).is_err());
+        }
+    }
 
     #[test]
     fn guide_methods_reject_unscoped_claims_and_command_mixing() {
