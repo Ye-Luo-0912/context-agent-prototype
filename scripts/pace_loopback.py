@@ -235,22 +235,47 @@ def checkpoint_rows(root, owner):
                         check(set(pair) == {"question", "reports", "evidence"}
                               and pair["question"] == r["question"] and all(len(v) == 64 for v in pair.values())
                               and use["check"] == "trace_uses" and len(use["ids"]) == 1, "unscoped comparison")
-                    check(set(use) - {"after", "when_quoted", "read_first"} == {"ids", "focus", "check"}
+                    if "scope" in use:
+                        check(len(use["scope"]) == 64 and "when_quoted" not in use, "invalid field scope")
+                    if "policy_since" in use:
+                        check(0 < use["policy_since"] and "scope" in use and use["check"] == "trace_uses"
+                              and len(use["ids"]) == 1, "unbound opt-in")
+                    if "related" in use:
+                        rel = use["related"]
+                        check(set(rel) == {"question", "evidence", "basis", "stage"}
+                              and rel["question"] == r["question"] and "policy_since" in use and "read_first" not in use
+                              and rel["stage"] in ("candidate", "supported") and len(use["ids"]) == 1
+                              and use["check"] == "trace_uses"
+                              and all(len(rel[k]) == 64 for k in ("question", "evidence", "basis")), "bad transfer receipt")
+                    check(set(use) - {"after", "when_quoted", "read_first", "scope", "related", "policy_since"} == {"ids", "focus", "check"}
                           and len(use["focus"]) == 64
                           and ("when_quoted" not in use or len(use["when_quoted"]) == 64)
                           and ("after" not in use or len(use["after"]) == 64)
                           and 0 < len(set(use["ids"])) == len(use["ids"]) <= 8, "bad method exposure")
                 if "method" in r:
                     entry = r["method"]
-                    check(set(entry) == {"claim", "stamp"} and "grounding" in r
-                          and set(entry["claim"]) - {"when_quoted"} == {"focus", "check", "principle", "counterexample"}
+                    if "control" in entry:
+                        control = entry["control"]
+                        check(set(control) - {"replaces"} == {"method_id", "id", "state", "revision"}
+                              and control["method_id"] == entry["stamp"]["edit"]["id"]
+                              and control["id"] != control["method_id"]
+                              and ("replaces" in control) == (control["revision"] > 1), "invalid method control")
+                    check(("cases" in entry["claim"]) == ("case_plan" in entry["stamp"]) == ("bindings" in entry),
+                          "missing case identity")
+                    if "bindings" in entry:
+                        check(1 <= len(entry["bindings"]) == len(entry["claim"]["cases"]) <= 3
+                              and len(entry["stamp"]["case_plan"]) == 64
+                              and all(set(b) - {"policy_since"} == {"scope", "born", "revision"} and len(b["scope"]) == 64
+                                      for b in entry["bindings"]), "invalid bindings")
+                    check(set(entry) - {"bindings", "control"} == {"claim", "stamp"} and "grounding" in r
+                          and set(entry["claim"]) - {"when_quoted", "cases"} == {"focus", "check", "principle", "counterexample"}
                           and ("when_quoted" in entry["claim"]) == ("when_quoted" in entry["stamp"])
                           and ("when_quoted" not in entry["stamp"] or len(entry["stamp"]["when_quoted"]) == 64)
                           and entry["stamp"]["edit"]["basis_turn"] == r["turn"]
                           and entry["stamp"]["check"] == entry["claim"]["check"], "unbound private method")
                     # The only new free text is the explicitly saved owner's claim.
                     # Keep checking all other fields, including its typed stamp.
-                    r = dict(r, method={"stamp": entry["stamp"]})
+                    r = dict(r, method={k: v for k, v in entry.items() if k != "claim"})
                 if "proposal" in r:
                     proposal = r["proposal"]
                     edit = proposal["edit"]
