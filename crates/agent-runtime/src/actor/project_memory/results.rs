@@ -19,7 +19,7 @@ pub(super) struct Offer {
     pub(super) trial: Option<Review>,
     pub(super) inputs: ContentDigest,
     pub(super) recipe: Option<String>,
-    pub(super) invitation: Option<[usize; 3]>,
+    pub(super) invitation: Option<crate::execution::task_notes::guide_outcomes::methods::Demand>,
 }
 
 pub(in crate::actor) struct Advice {

@@ -4,6 +4,7 @@ use agent_contracts::{GuideMethodCase, GuideMethodState as Status};
 
 mod purpose;
 mod reflection;
+mod stewardship;
 
 fn group(fields: &[&str], check: Kind, try_related: bool) -> GuideMethodCase {
     GuideMethodCase {

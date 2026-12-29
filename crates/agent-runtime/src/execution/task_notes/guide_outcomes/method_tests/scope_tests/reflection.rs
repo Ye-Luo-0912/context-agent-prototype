@@ -22,7 +22,7 @@ fn guide_method_keeping_an_assessment_neither_resets_nor_approves_its_results() 
     );
     let before = transfer(&rows, "new").value;
     let post = notes
-        .prepare_keep_method(sample, menu, OperationId::new(), seen.basis)
+        .prepare_keep_method(sample, menu, OperationId::new(), seen.basis, None)
         .unwrap();
     assert_eq!(post.verify_inputs, rows[0].inputs);
     assert!(post.method.is_none() && post.method_control.is_none());
@@ -30,7 +30,7 @@ fn guide_method_keeping_an_assessment_neither_resets_nor_approves_its_results() 
     post.install(&mut notes);
     assert!(
         notes
-            .prepare_keep_method(sample, menu, OperationId::new(), seen.basis)
+            .prepare_keep_method(sample, menu, OperationId::new(), seen.basis, None)
             .is_none()
     );
     rows[0] = notes.guide_outcomes.0[0].clone();
@@ -45,7 +45,7 @@ fn guide_method_keeping_an_assessment_neither_resets_nor_approves_its_results() 
     assert_ne!(again.basis, seen.basis);
     let menu = notes.guide_outcomes.menu(owner, key, false).unwrap();
     let post = notes
-        .prepare_keep_method(sample, menu, OperationId::new(), again.basis)
+        .prepare_keep_method(sample, menu, OperationId::new(), again.basis, None)
         .unwrap();
     assert_eq!(post.method_review.unwrap().replaces, Some(first.id));
     post.install(&mut notes);
@@ -55,7 +55,7 @@ fn guide_method_keeping_an_assessment_neither_resets_nor_approves_its_results() 
     assert_ne!(harm.basis, again.basis);
     let menu = notes.guide_outcomes.menu(owner, key, false).unwrap();
     notes
-        .prepare_keep_method(sample, menu, OperationId::new(), harm.basis)
+        .prepare_keep_method(sample, menu, OperationId::new(), harm.basis, None)
         .unwrap()
         .install(&mut notes);
     rows[0] = notes.guide_outcomes.0[0].clone();
@@ -90,7 +90,14 @@ fn guide_method_prioritizes_conflicts_and_does_not_wake_parked_contributions() {
     let current = stored.menu(owner, key, false).unwrap();
     assert!(
         stored
-            .keep_method(owner, key, current, OperationId::new(), digest("stale"))
+            .keep_method(
+                owner,
+                key,
+                current,
+                OperationId::new(),
+                digest("stale"),
+                None
+            )
             .is_none()
     );
 }

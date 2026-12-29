@@ -168,6 +168,10 @@ pub enum GuideLearningAction {
     RecheckMethod,
     /// Keep this version after reviewing its current, bounded evidence.
     KeepMethod,
+    /// Propose or withdraw a conditional reading strategy for two or
+    /// three independently evaluated cases of the same practice.
+    GeneralizeMethod,
+    WithdrawStrategy,
     /// Decline to generalize this particular correction. Never grades
     /// the answer or withdraws a working method.
     SkipMethod,
@@ -289,6 +293,54 @@ pub struct GuideMethodReview {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaces: Option<crate::OperationId>,
     pub basis: ContentDigest,
+    /// Wait for further independent reports on a favorable review.
+    /// Contrary evidence and changes of basis still take priority.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_after: Option<u8>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideStrategyGuard {
+    CallerOverride,
+    DifferentConditions,
+    VerificationRequired,
+}
+
+/// The text stays with the author. Another reader can receive the
+/// typed exception and the procedure, never the private explanation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideStrategy {
+    pub principle: String,
+    pub counterexample: String,
+    pub unless: GuideStrategyGuard,
+}
+
+impl GuideStrategy {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.principle == self.counterexample
+            || !method_line(&self.principle)
+            || !method_line(&self.counterexample)
+        {
+            return Err("Supply distinct nonempty single lines of at most 256 UTF-8 bytes for the shared principle and its counterexample.".into());
+        }
+        Ok(())
+    }
+}
+
+/// Only the runtime binds a generalization to the exact active controls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideStrategyEdit {
+    pub id: crate::OperationId,
+    pub method_id: crate::OperationId,
+    pub revision: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<crate::OperationId>,
+    pub basis: ContentDigest,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unless: Option<GuideStrategyGuard>,
 }
 
 /// Private, model-authored claims. Cross-task projections carry the
@@ -324,12 +376,17 @@ fn method_cases<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<GuideMetho
     Ok(cases)
 }
 
+fn method_line(s: &str) -> bool {
+    !s.is_empty()
+        && s.trim() == s
+        && s.len() <= 256
+        && !s.chars().any(|c| {
+            c.is_control()
+                || matches!(c,'\u{2028}'|'\u{2029}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
+        })
+}
 impl GuideMethod {
     pub fn validate(&self) -> Result<(), String> {
-        let line = |s: &str| {
-            !s.is_empty() && s.trim()==s && s.len()<=256
-            && !s.chars().any(|c| c.is_control() || matches!(c,'\u{2028}'|'\u{2029}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
-        };
         let identifier = |name: &str| {
             (1..=64).contains(&name.len())
                 && name.starts_with(|c: char| c.is_alphabetic() || c == '_')
@@ -340,8 +397,8 @@ impl GuideMethod {
                 .when_quoted
                 .as_ref()
                 .is_some_and(|v| v == &self.focus || !identifier(v))
-            || !line(&self.principle)
-            || !line(&self.counterexample)
+            || !method_line(&self.principle)
+            || !method_line(&self.counterexample)
             || self.principle == self.counterexample
         {
             return Err("Use a quoted identifier, an optional different quoted condition, and two distinct nonempty lines of at most 256 bytes each.".into());
@@ -440,6 +497,10 @@ pub enum TaskNoteRequest {
         method: Option<Box<GuideMethod>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         skip_reason: Option<GuideMethodSkipReason>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        review_after: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        strategy: Option<Box<GuideStrategy>>,
     },
     AssessGuide {
         candidate: String,
@@ -522,6 +583,8 @@ struct TaskNoteArguments {
     action: Option<GuideLearningAction>,
     method: Option<Box<GuideMethod>>,
     skip_reason: Option<GuideMethodSkipReason>,
+    review_after: Option<u8>,
+    strategy: Option<Box<GuideStrategy>>,
     plan: Option<Box<TaskNotePlan>>,
     candidate: Option<String>,
     id: Option<String>,
@@ -547,12 +610,14 @@ impl TaskNoteArguments {
             || self.action.is_some()
             || self.method.is_some()
             || self.skip_reason.is_some()
+            || self.review_after.is_some()
+            || self.strategy.is_some()
             || matches!(self.op.as_str(), "assess_guide" | "manage_learning")
         {
             let invalid = || {
                 AgentError::InvalidRequest(
                     if self.op == "manage_learning" {
-                        "Use a current candidate and action. Only remember_method takes method. Only skip_method takes skip_reason."
+                        "Use a current candidate and action. Match method to remember_method, skip_reason to skip_method, strategy to generalize_method and review_after to keep_method."
                     } else {
                         "assess_guide takes only the current candidate and verdict"
                     }
@@ -576,13 +641,21 @@ impl TaskNoteArguments {
             let candidate = self.candidate.ok_or_else(invalid)?;
             return match (self.op.as_str(), self.verdict, self.action) {
                 ("assess_guide", Some(verdict), None)
-                    if self.method.is_none() && self.skip_reason.is_none() =>
+                    if self.method.is_none()
+                        && self.skip_reason.is_none()
+                        && self.strategy.is_none()
+                        && self.review_after.is_none() =>
                 {
                     Ok(TaskNoteRequest::AssessGuide { candidate, verdict })
                 }
                 ("manage_learning", None, Some(action)) => {
                     if (action == GuideLearningAction::RememberMethod) != self.method.is_some()
                         || (action == GuideLearningAction::SkipMethod) != self.skip_reason.is_some()
+                        || (action == GuideLearningAction::GeneralizeMethod)
+                            != self.strategy.is_some()
+                        || self.review_after.is_some_and(|n| {
+                            action != GuideLearningAction::KeepMethod || !matches!(n, 2 | 4)
+                        })
                     {
                         return Err(invalid());
                     }
@@ -591,6 +664,8 @@ impl TaskNoteArguments {
                         action,
                         method: self.method,
                         skip_reason: self.skip_reason,
+                        review_after: self.review_after,
+                        strategy: self.strategy,
                     })
                 }
                 _ => Err(invalid()),
@@ -798,7 +873,20 @@ impl TaskNoteRequest {
                 action,
                 method,
                 skip_reason,
+                review_after,
+                strategy,
             } => {
+                if review_after.is_some_and(|n| {
+                    *action != GuideLearningAction::KeepMethod || !matches!(n, 2 | 4)
+                }) {
+                    return Err("Only keep_method can set review_after to 2 or 4.".into());
+                }
+                if (*action == GuideLearningAction::GeneralizeMethod) != strategy.is_some() {
+                    return Err("Only generalize_method requires strategy.".into());
+                }
+                if let Some(strategy) = strategy {
+                    strategy.validate()?;
+                }
                 if (*action == GuideLearningAction::SkipMethod) != skip_reason.is_some() {
                     return Err("only skip_method requires skip_reason".into());
                 }
@@ -1064,6 +1152,53 @@ pub struct TaskNoteView {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn guide_method_review_timing_and_strategy_are_scoped_to_their_actions() {
+        let read = TaskNoteRequest::from_tool_arguments;
+        let keep = json!({"op":"manage_learning","action":"keep_method","candidate":"a".repeat(32),"review_after":2});
+        let mut generalize = json!({"op":"manage_learning","action":"generalize_method","candidate":"b".repeat(32),
+            "strategy":{"principle":"Read the current definitions together.","counterexample":"An override may be outside these files.","unless":"caller_override"}});
+        let withdraw =
+            json!({"op":"manage_learning","action":"withdraw_strategy","candidate":"c".repeat(32)});
+        for valid in [&keep, &generalize, &withdraw] {
+            let decoded = read(valid).unwrap();
+            decoded.validate().unwrap();
+            assert_eq!(serde_json::to_value(decoded).unwrap(), *valid);
+        }
+        for n in [0, 1, 3, 5, 255] {
+            let mut bad = keep.clone();
+            bad["review_after"] = json!(n);
+            assert!(read(&bad).is_err());
+        }
+        for action in [
+            "pause_method",
+            "keep_method",
+            "withdraw_strategy",
+            "remember_method",
+            "forget",
+        ] {
+            let mut bad = generalize.clone();
+            bad["action"] = json!(action);
+            assert!(read(&bad).is_err());
+        }
+        for (field, value) in [
+            ("basis", json!("invented")),
+            ("unless", json!("approve")),
+            ("counterexample", json!("a\nb")),
+            ("principle", json!("界".repeat(86))),
+            (
+                "principle",
+                json!("An override may be outside these files."),
+            ),
+        ] {
+            let mut bad = generalize.clone();
+            bad["strategy"][field] = value;
+            assert!(read(&bad).is_err());
+        }
+        generalize["review_after"] = json!(4);
+        assert!(read(&generalize).is_err());
+    }
 
     #[test]
     fn guide_method_cases_are_exclusive_and_controls_are_not_replacements() {

@@ -150,6 +150,9 @@ pub(crate) struct ReviewCard {
     pub message: ModelMessage,
     pub quoted: Vec<GuideRange>,
     pub includes_claims: bool,
+    /// None for collection without a requested interpretation. This tracks
+    /// completeness of the visible report only, never its correctness.
+    pub complete_report: Option<bool>,
     pub answers: Option<CitedAnswers>,
 }
 
@@ -450,6 +453,8 @@ impl Targets<'_> {
             content = data.to_string();
         }
         Some(ReviewCard {
+            complete_report: (self.goal.intent != ResearchIntent::Collect)
+                .then(|| reviewed && included.iter().all(Option::is_some)),
             message: named("research_check", content),
             includes_claims: false,
             answers: None,

@@ -9,10 +9,15 @@ pub(crate) enum Reason {
     SourceWithdrawn,
     Counterexample,
     ShortcutCorrected,
+    BroaderEvidence,
+    StrategySuspended,
+    SupportChanged,
     CompetingChecks,
     DifferentGoals,
     RepeatedDisuse,
     Duplicate,
+    CombineCases,
+    StrategySupported,
     RepeatedSupport,
 }
 
@@ -24,6 +29,8 @@ pub(crate) struct Attention {
     case_index: Option<usize>,
     #[serde(skip)]
     pub basis: ContentDigest,
+    #[serde(skip)]
+    pub watch: Option<Vec<ContentDigest>>,
 }
 
 impl Review {
@@ -38,6 +45,8 @@ impl Review {
             || self.value.only_search_worked > 0
         {
             Some(Reason::ShortcutCorrected)
+        } else if self.expanded > 0 {
+            Some(Reason::BroaderEvidence)
         } else if j.different + j.callers + j.exception + j.verify >= 2 {
             Some(Reason::DifferentGoals)
         } else if self.state == State::Unused {
@@ -56,6 +65,7 @@ impl Study<'_> {
         mine: &[&Source],
         reviews: &[Review],
         [same, other]: [usize; 2],
+        strategy: &strategy::Summary,
     ) -> Option<Attention> {
         let first = *mine.first()?;
         let origin = self
@@ -77,12 +87,25 @@ impl Study<'_> {
         } else {
             None
         };
+        let change = match strategy.state {
+            Some(StrategyState::Available) => Some(Reason::CombineCases),
+            Some(StrategyState::Supported) => Some(Reason::StrategySupported),
+            Some(
+                StrategyState::EvidenceChanged
+                | StrategyState::Counterexample
+                | StrategyState::SearchRetained,
+            ) => Some(Reason::StrategySuspended),
+            _ => None,
+        };
         let (reason, case_index) = reviews
             .iter()
             .enumerate()
             .filter_map(|(i, r)| Some((r.reason()?, r.scope.map(|_| i))))
-            .chain(peer.map(|r| (r, None)))
-            .min()?;
+            .chain(peer.into_iter().chain(change).map(|r| (r, None)))
+            .min()
+            // Losing the last qualifying report can also remove the very
+            // reason that opened the review. Do not let that silence it.
+            .or_else(|| (!method.watched.is_empty()).then_some((Reason::SupportChanged, None)))?;
 
         // Keep the decisive counts beside the action even when details
         // for a crowded owner listing do not fit.
@@ -90,6 +113,12 @@ impl Study<'_> {
         use serde_json::json;
         let counts = match reason {
             Reason::SourceWithdrawn => json!({"active_basis":0}),
+            Reason::BroaderEvidence => json!({"expanded_tasks":r.expanded}),
+            Reason::SupportChanged => json!({"previous_tasks":method.watched.len()}),
+            Reason::CombineCases | Reason::StrategySupported | Reason::StrategySuspended => {
+                json!({"pairs":strategy.stats.pairs,"worked":strategy.stats.worked,
+                    "searched":strategy.stats.searched_worked,"corrections":strategy.stats.corrected})
+            }
             Reason::Counterexample => {
                 json!({"corrected":r.outcomes.corrected,"failed_checks":r.outcomes.failed})
             }
@@ -109,15 +138,24 @@ impl Study<'_> {
         // Include exact reports, withdrawals, competing versions and the
         // original basis. A change can keep aggregate counts identical.
         let mut facts = Vec::new();
-        for &r in &self.rows {
-            if !mine.iter().any(|s| s.grounded_response(r).is_some()) {
+        // Remember one position per participating task, not a copy of
+        // every answer. Walk newest to oldest within each retained history.
+        let mut watched = std::collections::BTreeSet::new();
+        let mut seen_owners = HashSet::new();
+        let mut old_owners = HashSet::new();
+        let mut earlier = Vec::new();
+        let mut new_owners = HashSet::new();
+        let mut alert = false;
+        for &r in self.rows.iter().rev() {
+            let expanded = mine.iter().any(|s| s.expanded(r));
+            if !expanded && !mine.iter().any(|s| s.grounded_response(r).is_some()) {
                 continue;
             }
             let usage = r.method_use.as_deref()?;
-            if usage.purpose.is_some() && usage.fit.is_none() {
+            if !expanded && usage.purpose.is_some() && usage.fit.is_none() {
                 continue;
             }
-            facts.push(ContentDigest::sha256_bytes(
+            let fact = ContentDigest::sha256_bytes(
                 serde_json::json!((
                     r.turn,
                     r.owner,
@@ -129,9 +167,34 @@ impl Study<'_> {
                 ))
                 .to_string()
                 .as_bytes(),
-            ));
+            );
+            facts.push(fact);
+            let boundary = ContentDigest::sha256_bytes(r.turn.0.as_bytes());
+            if seen_owners.insert(r.owner) {
+                watched.insert(boundary);
+            }
+            if method.watched.binary_search(&boundary).is_ok() {
+                old_owners.insert(r.owner);
+            }
+            if old_owners.contains(&r.owner) {
+                earlier.push(fact);
+            } else if expanded
+                || r.needs_correction()
+                || r.check.is_some_and(|c| !c.passed)
+                || usage.effective_fit().is_some_and(|f| f != Fit::Apply)
+                || r.feedback
+                    .is_some_and(|f| f.result == ReplyResult::Withdrawn)
+            {
+                alert = true;
+            } else if r.check.is_some_and(|c| c.passed)
+                || r.feedback.is_some_and(|f| f.result == ReplyResult::Worked)
+            {
+                new_owners.insert(r.owner);
+            }
         }
         facts.sort_unstable();
+        earlier.sort_unstable();
+        new_owners.retain(|id| !old_owners.contains(id));
         let mut peers = self
             .sources
             .iter()
@@ -140,34 +203,59 @@ impl Study<'_> {
             .collect::<Vec<_>>();
         peers.sort_unstable();
         peers.dedup();
-        let basis = ContentDigest::sha256_bytes(
-            serde_json::json!((
-                "method.review.v1",
-                first.stamp.edit.id,
-                origin.feedback,
-                origin.check,
-                reason,
-                case_index,
-                facts,
-                peers
-            ))
-            .to_string()
-            .as_bytes(),
-        );
-        if method.reviewed.as_ref().is_some_and(|k| k.basis == basis) {
-            return None;
+        let epoch = |facts: &[ContentDigest]| {
+            ContentDigest::sha256_bytes(
+                serde_json::json!((
+                    "method.review.v1",
+                    first.stamp.edit.id,
+                    origin.feedback,
+                    origin.check,
+                    reason,
+                    case_index,
+                    facts,
+                    &peers
+                ))
+                .to_string()
+                .as_bytes(),
+            )
+        };
+        let basis = epoch(&facts);
+        let deferrable = matches!(reason, Reason::RepeatedSupport | Reason::StrategySupported)
+            && !watched.is_empty();
+        if let Some(ack) = method.reviewed.as_ref() {
+            // Rebuild the earlier subset from the live reports. If one
+            // disappeared or changed its revision, wake immediately.
+            if ack.basis == basis
+                || (deferrable
+                    && !alert
+                    && ack
+                        .review_after
+                        .is_some_and(|n| new_owners.len() < usize::from(n))
+                    && ack.basis == epoch(&earlier))
+            {
+                return None;
+            }
         }
         Some(Attention {
             reason,
             counts,
             case_index,
             basis,
+            watch: deferrable.then(|| watched.into_iter().collect()),
         })
     }
 }
 
 impl Method {
     pub(super) fn valid_review(&self) -> bool {
+        let delayed = self.reviewed.as_ref().and_then(|k| k.review_after);
+        if delayed.is_some() == self.watched.is_empty()
+            || delayed.is_some_and(|n| !matches!(n, 2 | 4))
+            || self.watched.len() > OTHER_TASKS
+            || self.watched.windows(2).any(|w| w[0] >= w[1])
+        {
+            return false;
+        }
         self.reviewed.as_deref().is_none_or(|k| {
             k.method_id == self.stamp.edit.id
                 && !k.id.0.is_nil()
@@ -192,6 +280,7 @@ impl History {
         menu: Menu,
         id: OperationId,
         basis: ContentDigest,
+        delay: Option<(u8, Vec<ContentDigest>)>,
     ) -> Option<(Kept, ContentDigest, Option<Check>)> {
         if self.menu(owner, key, false)? != menu || menu.parked() {
             return None;
@@ -212,12 +301,14 @@ impl History {
             return None;
         }
         let ack = Kept {
+            review_after: delay.as_ref().map(|v| v.0),
             id,
             method_id: stamp.edit.id,
             basis,
             revision: previous.map_or(0, |k| k.revision).checked_add(1)?,
             replaces: menu.reviewed,
         };
+        method.watched = delay.map_or_else(Vec::new, |v| v.1);
         method.reviewed = Some(Box::new(ack));
         self.validate(Some(owner)).ok()?;
         Some((ack, inputs, receipt))

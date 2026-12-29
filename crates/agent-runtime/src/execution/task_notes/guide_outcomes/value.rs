@@ -112,6 +112,7 @@ impl Value {
         current: Option<ContentDigest>,
         policy_since: Option<u64>,
         compared: &mut HashSet<agent_contracts::TurnId>,
+        samples: &mut super::methods::Samples,
     ) -> Self {
         let mut related = super::related::Study::default();
         let mut cases: HashMap<ContentDigest, Cases<'a>> = HashMap::new();
@@ -229,6 +230,11 @@ impl Value {
                         .feedback
                         .is_some_and(|f| f.result == ReplyResult::Worked)
                     {
+                        if row.strategy == with.strategy && row.decisions < with.decisions {
+                            samples
+                                .savings
+                                .push((row.turn, with.decisions - row.decisions));
+                        }
                         value.later_worked += 1;
                         value.later_decisions_avoided +=
                             usize::from(with.decisions.saturating_sub(row.decisions));
@@ -243,6 +249,12 @@ impl Value {
                     .iter()
                     .all(|r| r.method_use.as_ref().and_then(|m| m.policy_since) == policy_since)
             {
+                if matches!(
+                    with.strategy,
+                    Some(Strategy::RecheckDirect | Strategy::RecheckGuide)
+                ) {
+                    samples.controls.push((pair, with.turn, without.turn));
+                }
                 related.control(pair, with, without);
             }
             if !blocked && Some(question) == current {
@@ -250,7 +262,7 @@ impl Value {
             }
         }
         if let Some(version) = policy_since {
-            value.related = related.resolve(current, version);
+            value.related = related.resolve(current, version, &mut samples.savings);
         }
         value
     }

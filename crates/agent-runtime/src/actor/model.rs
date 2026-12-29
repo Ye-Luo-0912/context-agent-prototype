@@ -3771,6 +3771,7 @@ impl RuntimeActor {
         let mut research_progress = None;
         let mut research_review = None;
         let mut admitted_quotes = None;
+        let mut child_report_complete = None;
         let mut cited_answers = None;
         let mut independent_findings = false;
         let (research_included, research_findings) = if let Some(packet) =
@@ -4019,6 +4020,7 @@ impl RuntimeActor {
                 {
                     independent_findings = card.includes_claims;
                     cited_answers = card.answers;
+                    child_report_complete = card.complete_report;
                     admitted_quotes = Some(card.quoted);
                     reply_sources.bind_research_revisions(turn.research.delegated_revisions());
                 }
@@ -4649,6 +4651,28 @@ impl RuntimeActor {
             if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
                 compared = stamp;
             }
+        }
+        // A late, priced description of this parent's actual evidence.
+        // It cannot buy a tool, reserve a child, or change completion.
+        if self.services.deliberate_guides()
+            && !settlement_projection_diagnostics
+            && materialized.required_misses.is_empty()
+            && let Some(status) = self.investigation_status(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+                task_view.as_ref(),
+                progress_view.as_ref(),
+                admitted_quotes
+                    .as_deref()
+                    .map(|q| (q, child_report_complete)),
+                method_signal.as_deref(),
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(status, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         if let Some(room) = wire.as_ref() {
             let body_bytes = room.body_bytes;

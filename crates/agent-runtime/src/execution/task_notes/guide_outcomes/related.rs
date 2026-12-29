@@ -25,11 +25,23 @@ pub(crate) struct Offer {
     pub evidence: ContentDigest,
     pub basis: ContentDigest,
     pub stage: Stage,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generalized: Option<Generalized>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Generalized {
+    pub id: agent_contracts::OperationId,
+    pub unless: agent_contracts::GuideStrategyGuard,
 }
 
 impl Offer {
     pub(super) fn valid_for(&self, row: &Outcome, seen: &Use) -> bool {
         self.question == row.question
+            && self.generalized.is_none_or(|g| {
+                !g.id.0.is_nil() && seen.purpose.is_some() && !seen.ids.contains(&g.id)
+            })
             && seen.read_first.is_none()
             && seen.ids.len() == 1
             && seen.scope.is_some()
@@ -63,6 +75,13 @@ pub(crate) struct Transfer {
 }
 
 impl Transfer {
+    pub(super) fn from_strategy(offer: Offer, stats: Stats) -> Self {
+        Self {
+            offer: Some(offer),
+            stats: Some(stats),
+            ..Default::default()
+        }
+    }
     pub(crate) fn stats(&self) -> Option<Stats> {
         self.stats
     }
@@ -107,7 +126,12 @@ impl<'a> Study<'a> {
         }
     }
 
-    pub(super) fn resolve(mut self, current: Option<ContentDigest>, policy_since: u64) -> Transfer {
+    pub(super) fn resolve(
+        mut self,
+        current: Option<ContentDigest>,
+        policy_since: u64,
+        savings: &mut Vec<(agent_contracts::TurnId, u16)>,
+    ) -> Transfer {
         let mut stats = Stats {
             pairs: self.controls.len(),
             corrected: self.adverse.len(),
@@ -143,7 +167,8 @@ impl<'a> Study<'a> {
             let Some(offer) = r.method_use.as_ref().and_then(|m| m.related.as_deref()) else {
                 continue;
             };
-            if r.evidence == first.evidence
+            if offer.generalized.is_none()
+                && r.evidence == first.evidence
                 && r.method_use.as_ref().and_then(|m| m.policy_since) == Some(policy_since)
                 && offer.evidence == first.evidence
                 && offer.basis == basis
@@ -165,12 +190,11 @@ impl<'a> Study<'a> {
             match route(r) {
                 Some(Path::Originals) => {
                     stats.read += 1;
-                    if good
-                        && r.closing == reference.closing
-                        && r.decisions < reference.decisions
-                        && read.insert(r.question)
-                    {
-                        stats.fewer_decisions += usize::from(reference.decisions - r.decisions);
+                    if good && r.closing == reference.closing && r.decisions < reference.decisions {
+                        savings.push((r.turn, reference.decisions - r.decisions));
+                        if read.insert(r.question) {
+                            stats.fewer_decisions += usize::from(reference.decisions - r.decisions);
+                        }
                     }
                 }
                 Some(Path::Search) => {
@@ -192,6 +216,7 @@ impl<'a> Study<'a> {
         {
             transfer.offer = Some(Offer {
                 question,
+                generalized: None,
                 evidence: first.evidence,
                 basis,
                 stage: if stats.worked >= 2 {

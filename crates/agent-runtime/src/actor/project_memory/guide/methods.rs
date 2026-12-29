@@ -19,6 +19,9 @@ pub(super) struct Allowed {
     pub menu: Menu,
     pub save: bool,
     pub keep: Option<ContentDigest>,
+    pub watch: Option<Vec<ContentDigest>>,
+    pub strategy: Option<methods::StrategyOffer>,
+    pub withdraw_strategy: bool,
     pause: bool,
     merge: Option<ContentDigest>,
     recheck: bool,
@@ -144,17 +147,34 @@ fn fit(
             return None;
         }
     }
+    // Show the author's exact scopes next to any invitation to generalize.
+    // Never crowd out a withdrawal for a private explanation.
     for i in order {
+        if details[i].get("generalize_method").is_some()
+            && let Some(claim) = details[i].get("private_claim")
+        {
+            listing["rows"][i]["private_claim"] = claim.clone();
+            if listing.to_string().len() > 3072 {
+                listing["rows"][i].as_object_mut()?.remove("private_claim");
+            }
+        }
         for field in [
+            "generalize_method",
             "keep_method",
+            "management",
+            "strategy_status",
             "matching_names",
             "cases",
             "selected_case",
             "related",
             "value",
             "observations",
+            "private_strategy",
             "private_claim",
         ] {
+            if field == "generalize_method" && listing["rows"][i].get("private_claim").is_none() {
+                continue;
+            }
             if let Some(value) = details[i].get(field) {
                 listing["rows"][i][field] = value.clone();
                 if listing.to_string().len() > 3072 {
@@ -191,6 +211,27 @@ impl RuntimeActor {
         }) {
             return;
         }
+        // Keep advanced parameters off ordinary requests. The rendered
+        // listing will narrow this surface again, row by row.
+        let mut watch = false;
+        let mut propose = false;
+        let mut withdraw = false;
+        for sample in notes.samples(owner) {
+            let Some(menu) = notes
+                .outcomes_for(sample.key)
+                .menu(owner, sample.key, false)
+            else {
+                continue;
+            };
+            if menu.existing.is_none() || menu.parked() {
+                continue;
+            }
+            if let Some(catalog) = self.owner_method_review(owner, sample.key) {
+                watch |= catalog.attention.is_some_and(|a| a.watch.is_some());
+                propose |= catalog.strategy.offer.is_some() && sample.state.is_none();
+                withdraw |= catalog.strategy.withdraw;
+            }
+        }
         let Some(actions) = properties["action"]["enum"].as_array_mut() else {
             return;
         };
@@ -203,6 +244,25 @@ impl RuntimeActor {
             json!(Action::RecheckMethod),
             json!(Action::KeepMethod),
         ]);
+        if propose {
+            actions.push(json!(Action::GeneralizeMethod));
+        }
+        if withdraw {
+            actions.push(json!(Action::WithdrawStrategy));
+        }
+        if watch {
+            properties["review_after"] = json!({"type":"integer","enum":[2,4],
+                "description":"Only on offered keep_method. Wait for this many new independent positive tasks. Changed evidence or concerns can wake earlier."});
+        }
+        if propose {
+            properties["strategy"] = json!({"type":"object","additionalProperties":false,
+            "description":"Only on generalize_method. For the listed same-purpose cases, try reading known originals before search. Give a common principle, a counterexample and a reason to check further. Private text, one line each, 256 UTF-8 bytes.",
+            "required":["unless","principle","counterexample"],"properties":{
+                "unless":{"type":"string","enum":["caller_override","different_conditions","verification_required"]},
+                "principle":{"type":"string","minLength":1,"maxLength":256},
+                "counterexample":{"type":"string","minLength":1,"maxLength":256}
+            }});
+        }
         properties["action"]["description"] = json!(
             "manage_learning alone with a guide_learning candidate. Only when offered, keep_method acknowledges this review without changing the practice or grading it."
         );
@@ -252,7 +312,7 @@ impl RuntimeActor {
         self.owner_method_review(owner, key)?.attention
     }
 
-    fn owner_method_review(
+    pub(in crate::actor) fn owner_method_review(
         &self,
         owner: TaskId,
         key: crate::execution::task_notes::observations::Key,
@@ -278,9 +338,17 @@ impl RuntimeActor {
         input: &ModelInput,
         offer: &mut Offer,
     ) -> Option<ModelMessage> {
-        if !input.tool_schemas.iter().any(enabled) {
-            return None;
-        }
+        let props = &input.tool_schemas.iter().find(|t| enabled(t))?.input_schema["properties"];
+        let actions = props["action"]["enum"].as_array()?;
+        let watch = props["review_after"]["enum"] == json!([2, 4]);
+        let propose = actions.contains(&json!(Action::GeneralizeMethod))
+            && props["strategy"]["properties"]["unless"]["enum"]
+                == json!([
+                    "caller_override",
+                    "different_conditions",
+                    "verification_required"
+                ]);
+        let withdraw = actions.contains(&json!(Action::WithdrawStrategy));
         let turn = self.state.turn.as_ref()?;
         let owner = self.state.task_id?;
         let notes = &turn.execution.task_notes;
@@ -309,6 +377,9 @@ impl RuntimeActor {
                 menu,
                 save: false,
                 keep: None,
+                watch: None,
+                strategy: None,
+                withdraw_strategy: false,
                 pause: false,
                 merge: None,
                 recheck: false,
@@ -361,9 +432,13 @@ impl RuntimeActor {
                                 .iter()
                                 .map(|s| methods::token(s))
                                 .collect::<Vec<_>>();
-                            let [others, worked, problems] = study.recurrence(source, &digests);
+                            let demand = study.recurrence(source, &digests);
+                            let [others, worked, problems] = demand.counts;
                             more["value"] = json!({"other_tasks_same_pages_and_names":others,
                                 "worked":worked,"problems":problems,"list_and_edit_calls":2});
+                            if demand.without_method.tasks > 0 {
+                                more["value"]["without_method"] = json!(demand.without_method);
+                            }
                         }
                     }
                 }
@@ -385,10 +460,44 @@ impl RuntimeActor {
                     use agent_contracts::GuideMethodState as Status;
                     use methods::State;
                     allowed.pause = !menu.parked();
+                    more["management"] = json!(catalog.accounting);
+                    if let Some(status) = catalog.strategy.state {
+                        more["strategy_status"] = json!({"state":status,"current_pairs":catalog.strategy.stats.pairs,
+                            "worked":catalog.strategy.stats.worked,"searched":catalog.strategy.stats.searched,
+                            "corrected":catalog.strategy.stats.corrected});
+                    }
+                    if let Some(claim) = current.principle() {
+                        more["private_strategy"] = json!(claim);
+                    }
+                    if !menu.parked() && catalog.strategy.withdraw && withdraw {
+                        allowed.withdraw_strategy = true;
+                        row["withdraw_strategy"] = json!(true);
+                    }
                     if confirmed && catalog.basis_active {
+                        if propose
+                            && !menu.parked()
+                            && sample.state.is_none()
+                            && let Some(control) = catalog.strategy.offer
+                        {
+                            let cases = current
+                                .claim
+                                .cases
+                                .iter()
+                                .enumerate()
+                                .filter_map(|(i, c)| c.try_related.then_some(i))
+                                .collect::<Vec<_>>();
+                            more["generalize_method"] = json!({"cases":cases,"independent_pairs":catalog.strategy.stats.pairs,
+                                "purpose":current.claim.cases.get(*cases.first()?)?.purpose,
+                                "comparison":"Both paths worked on identical originals. Skipping one search took fewer decisions."});
+                            allowed.strategy = Some(control);
+                        }
                         if let Some(attention) = catalog.attention {
                             more["keep_method"] = json!(attention);
                             allowed.keep = Some(attention.basis);
+                            if watch && let Some(ids) = attention.watch {
+                                more["keep_method"]["review_after"] = json!([2, 4]);
+                                allowed.watch = Some(ids);
+                            }
                         }
                         allowed.recheck = menu.parked();
                         if !menu.parked() && sample.state.is_none() {
@@ -418,6 +527,7 @@ impl RuntimeActor {
                             })
                         }
                         State::Counterexample => Some("counterexample"),
+                        _ if catalog.accounting.expanded_tasks > 0 => Some("broader_evidence"),
                         _ if review.value.related.has_correction() => Some("related_corrected"),
                         _ if review.value.related.prefer_search => Some("search_retained"),
                         _ if other != 0 => Some("different_priorities"),
@@ -438,7 +548,7 @@ impl RuntimeActor {
                     if review.value != Default::default() {
                         more["value"] = json!(review.value);
                         more["value"]["list_and_edit_calls_at_least"] =
-                            json!(e.edit.revision.saturating_mul(2));
+                            json!(catalog.accounting.min_management_rounds);
                     }
                     more["private_claim"] = json!(&current.claim);
                 }
@@ -455,8 +565,18 @@ impl RuntimeActor {
         // concern survived the same bounded listing the reader sees.
         let rendered: Value = serde_json::from_str(&content).ok()?;
         for (index, entry) in menus.iter_mut().enumerate() {
-            if rendered["rows"][index].get("keep_method").is_none() {
+            let r = &rendered["rows"][index];
+            if r.get("keep_method").is_none() {
                 entry.keep = None;
+            }
+            if r["keep_method"]["review_after"] != json!([2, 4]) {
+                entry.watch = None;
+            }
+            if r.get("generalize_method").is_none() {
+                entry.strategy = None;
+            }
+            if r["withdraw_strategy"] != true {
+                entry.withdraw_strategy = false;
             }
         }
         let mut message = ModelMessage::user(content);
@@ -550,6 +670,38 @@ mod tests {
                 "review",
             ] {
                 assert_eq!(v["rows"][i][k], src[k]);
+            }
+        }
+    }
+
+    #[test]
+    fn guide_method_withdrawal_survives_pressure_and_hidden_scopes_cannot_be_combined() {
+        let rows = (0..8)
+            .map(|i| {
+                json!({
+                    "row_index":i,"revision":u64::MAX,"pause_method":true,"retire_method":true,
+                    "withdraw_strategy":true,"checks":["trace_uses","read_together"],
+                    "remember_method":{"correction":{"feedback_revision":u64::MAX}},
+                    "review":"different_priorities","state":"different_priorities",
+                    "peers":{"different":32,"equivalent":0}
+                })
+            })
+            .collect::<Vec<_>>();
+        let details = (0..8)
+            .map(|i| {
+                json!({"private_claim":{"focus":format!("Identifier{i}"),
+            "principle":"\"".repeat(256),"counterexample":"\\".repeat(256)},
+            "generalize_method":{"independent_pairs":2,"cases":[0,1]},
+            "management":{"min_management_rounds":6,"later_decisions_saved":0}})
+            })
+            .collect::<Vec<_>>();
+        let body = fit(rows, &details, &["Identifier7"].into_iter().collect()).unwrap();
+        assert!(body.len() <= 3072);
+        let parsed: Value = serde_json::from_str(&body).unwrap();
+        for (i, row) in parsed["rows"].as_array().unwrap().iter().enumerate() {
+            assert_eq!(row["withdraw_strategy"], true);
+            if row.get("generalize_method").is_some() {
+                assert_eq!(row["private_claim"], details[i]["private_claim"]);
             }
         }
     }

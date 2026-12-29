@@ -448,10 +448,7 @@ impl ActiveTurn {
     pub(in crate::actor) fn prepare_learning_control(
         &self,
         owner: TaskId,
-        candidate: &str,
-        action: GuideLearningAction,
-        method: Option<&agent_contracts::GuideMethod>,
-        skip_reason: Option<agent_contracts::GuideMethodSkipReason>,
+        request: &agent_contracts::TaskNoteRequest,
         operation_id: OperationId,
     ) -> AgentResult<Change> {
         let missing = || {
@@ -460,6 +457,20 @@ impl ActiveTurn {
                     .into(),
             )
         };
+        let agent_contracts::TaskNoteRequest::ManageLearning {
+            candidate,
+            action,
+            method,
+            skip_reason,
+            review_after,
+            strategy,
+        } = request
+        else {
+            return Err(missing());
+        };
+        request.validate().map_err(AgentError::InvalidRequest)?;
+        let (candidate, action, method, skip_reason) =
+            (candidate.as_str(), *action, method.as_deref(), *skip_reason);
         let offer = self
             .project_recall
             .learning_controls
@@ -492,6 +503,8 @@ impl ActiveTurn {
                 | GuideLearningAction::RetireMethod
                 | GuideLearningAction::SkipMethod
                 | GuideLearningAction::KeepMethod
+                | GuideLearningAction::GeneralizeMethod
+                | GuideLearningAction::WithdrawStrategy
                 | GuideLearningAction::PauseMethod
                 | GuideLearningAction::MergeMethod
                 | GuideLearningAction::RecheckMethod
@@ -526,6 +539,26 @@ impl ActiveTurn {
                     .prepare_method_control(*sample, *menu, operation_id, state)
                     .ok_or_else(missing);
             }
+            if matches!(
+                action,
+                GuideLearningAction::GeneralizeMethod | GuideLearningAction::WithdrawStrategy
+            ) {
+                let proposal = if action == GuideLearningAction::GeneralizeMethod {
+                    Some((
+                        allowed.strategy.ok_or_else(missing)?,
+                        strategy.as_deref().ok_or_else(missing)?,
+                    ))
+                } else if allowed.withdraw_strategy {
+                    None
+                } else {
+                    return Err(missing());
+                };
+                return self
+                    .execution
+                    .task_notes
+                    .prepare_strategy(*sample, *menu, operation_id, proposal)
+                    .ok_or_else(missing);
+            }
             if action == GuideLearningAction::KeepMethod {
                 if method.is_some() || skip_reason.is_some() {
                     return Err(missing());
@@ -538,6 +571,10 @@ impl ActiveTurn {
                         *menu,
                         operation_id,
                         allowed.keep.ok_or_else(missing)?,
+                        match review_after {
+                            Some(n) => Some((*n, allowed.watch.clone().ok_or_else(missing)?)),
+                            None => None,
+                        },
                     )
                     .ok_or_else(missing);
             }

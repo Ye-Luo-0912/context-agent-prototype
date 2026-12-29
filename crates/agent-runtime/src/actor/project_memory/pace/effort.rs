@@ -15,6 +15,20 @@ pub(super) struct Choice {
     pub guidance: &'static str,
 }
 
+fn guard_hint(guard: agent_contracts::GuideStrategyGuard) -> &'static str {
+    use agent_contracts::GuideStrategyGuard::*;
+    match guard {
+        CallerOverride => {
+            "Compare real callers with these defaults. If an override could matter, trace it. Answer from the originals only when supported."
+        }
+        DifferentConditions => {
+            "Check the branch conditions for this request. Resolve any difference before relying on a pattern from another case."
+        }
+        VerificationRequired => {
+            "Determine whether the request needs verification. Check the authorized current result or state the gap. Similar readings cannot confirm execution."
+        }
+    }
+}
 fn decide(
     strategy: Strategy,
     trial: Option<State>,
@@ -339,9 +353,17 @@ impl RuntimeActor {
                             reason: if term.traced {
                                 "uses_checked"
                             } else {
-                                "related_reports"
+                                if test.generalized.is_some() {
+                                    "supported_principle"
+                                } else {
+                                    "related_reports"
+                                }
                             },
-                            guidance: "Verify the current purpose and exceptions. Answer if supported. Trace actual callers if a difference matters.",
+                            guidance: if let Some(g) = test.generalized {
+                                guard_hint(g.unless)
+                            } else {
+                                "Verify the current purpose and exceptions. Answer if supported. Trace actual callers if a difference matters."
+                            },
                         });
                     }
                     if actions >= 2
@@ -353,8 +375,16 @@ impl RuntimeActor {
                     {
                         return Some(Choice {
                             action: "weigh_transfer",
-                            reason: "related_question",
-                            guidance: "Do the same facts answer this different question? If yes, answer from the originals. If the purpose or override differs, inspect actual callers.",
+                            reason: if test.generalized.is_some() {
+                                "proposed_principle"
+                            } else {
+                                "related_question"
+                            },
+                            guidance: if let Some(g) = test.generalized {
+                                guard_hint(g.unless)
+                            } else {
+                                "Do the same facts answer this different question? If yes, answer from the originals. If the purpose or override differs, inspect actual callers."
+                            },
                         });
                     }
                     return Some(ordinary);

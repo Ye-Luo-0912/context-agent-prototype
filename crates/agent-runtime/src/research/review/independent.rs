@@ -323,6 +323,7 @@ impl ResearchCoverage {
             }
         }
         ReviewCard {
+            complete_report: Some(false),
             message: named("research_check", data.to_string()),
             quoted,
             includes_claims: false,
@@ -399,13 +400,12 @@ impl Targets<'_> {
         loop {
             let cited = !claims.is_empty() && claims.iter().all(Option::is_some);
             data["all_targets_cited"] = json!(cited);
-            data["report_complete"] = json!(
-                cited
-                    && no_failed_reads
-                    && parsed.as_ref().is_some_and(|r| !r.missing_open
-                        && r.open.is_empty()
-                        && r.claims.len() == claims.len())
-            );
+            let complete = cited
+                && no_failed_reads
+                && parsed.as_ref().is_some_and(|r| {
+                    !r.missing_open && r.open.is_empty() && r.claims.len() == claims.len()
+                });
+            data["report_complete"] = json!(complete);
             if let Some(r) = &parsed {
                 let missing = r.claims.len() - claims.iter().flatten().count();
                 let unshown = r.open.len() - open.as_ref().map_or(0, Vec::len);
@@ -423,17 +423,14 @@ impl Targets<'_> {
                     .as_ref()
                     .and_then(|report| report.answers.as_ref())
                     .and_then(|answers| CitedAnswers::bind(answers, &claims));
-                if cited
-                    && no_failed_reads
+                if complete
                     && open.is_some()
-                    && parsed.as_ref().is_some_and(|r| {
-                        !r.missing_open && r.open.is_empty() && r.claims.len() == claims.len()
-                    })
                     && let Some(a) = answers.as_mut()
                 {
                     a.bind_draft(&content);
                 }
                 return Some(ReviewCard {
+                    complete_report: Some(complete),
                     message: named("research_check", content),
                     quoted: goals
                         .iter()

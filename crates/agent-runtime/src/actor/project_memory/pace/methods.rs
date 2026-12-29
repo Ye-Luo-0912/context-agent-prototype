@@ -7,6 +7,62 @@ use crate::execution::body_cache::compact_whole_read;
 use crate::execution::task_notes::guide_outcomes::methods::{Grounding, Term, token};
 use std::collections::BTreeMap;
 
+/// The additional file must actually be a hit from the immediately
+/// preceding, fully visible scan. A path mentioned in a line or metadata
+/// about a file visited by the scanner cannot stand in for a match.
+pub(in crate::actor::project_memory) fn additional_hit(
+    steps: &[TurnFrameStep],
+    input: &ModelInput,
+    earlier: &[FileBodyWindow],
+    focus: ContentDigest,
+) -> Option<()> {
+    let [
+        ..,
+        TurnFrameStep::AssistantToolCalls { calls: search, .. },
+        scan,
+        TurnFrameStep::AssistantToolCalls { calls: batch, .. },
+        TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            disposition: ToolResultDisposition::PersistObservation,
+            ..
+        },
+    ] = steps
+    else {
+        return None;
+    };
+    let ([query], [read]) = (search.as_slice(), batch.as_slice()) else {
+        return None;
+    };
+    let name = query.arguments["pattern"].as_str()?;
+    if query.name != "search.grep"
+        || query.arguments["literal"] != true
+        || token(name) != focus
+        || read.name != "fs.read"
+        || read.id != output.call_id
+        || !output.ok
+        || output.artifact_ref.is_some()
+        || output.model_content.len() > 32 * 1024
+    {
+        return None;
+    }
+    let (result, observed) = sources::visible_search_result(steps, query, scan, input)?;
+    let proof = sources::searched(result, observed, &query.arguments)?;
+    let hits = sources::matches(
+        proof,
+        &result.model_content,
+        result.metadata["returned"].as_u64()?,
+    )?;
+    let page = admitted_file_window(output, facts)?;
+    if earlier.iter().any(|w| w.path == page.path) || !hits.contains(page.path.as_str()) {
+        return None;
+    }
+    let body = compact_whole_read(&page, &output.model_content)?;
+    (guide::has_word(&body, name)
+        && proof.files.get(&page.path) == Some(&ContentDigest::sha256_bytes(body.as_bytes())))
+    .then_some(())
+}
+
 fn traced(
     steps: &[TurnFrameStep],
     input: &ModelInput,

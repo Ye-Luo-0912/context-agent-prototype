@@ -92,6 +92,7 @@ fn attempt(q: &str, before: &[&Outcome]) -> Outcome {
         purpose: None,
         fit: None,
         after_read: None,
+        expanded: None,
         when_quoted: None,
         read_first: None,
         ids,

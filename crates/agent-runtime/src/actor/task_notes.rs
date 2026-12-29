@@ -467,13 +467,7 @@ impl RuntimeActor {
                 ));
             }
         }
-        if let TaskNoteRequest::ManageLearning {
-            candidate,
-            action,
-            method,
-            skip_reason,
-        } = &request
-        {
+        if let TaskNoteRequest::ManageLearning { .. } = &request {
             if !self.services.deliberate_guides()
                 || self.checkpoint_store().is_none()
                 || identity.generation != self.state.generation
@@ -485,14 +479,18 @@ impl RuntimeActor {
             let owner = identity
                 .task_id
                 .ok_or_else(|| AgentError::InvalidRequest("missing task".into()))?;
-            let change = turn.prepare_learning_control(
-                owner,
-                candidate,
-                *action,
-                method.as_deref(),
-                *skip_reason,
-                identity.operation_id,
-            )?;
+            let change = turn.prepare_learning_control(owner, &request, identity.operation_id)?;
+            if let Some(edit) = change.strategy
+                && edit.unless.is_some()
+                && !self
+                    .owner_method_review(owner, change.sample.key)
+                    .and_then(|v| v.strategy.offer)
+                    .is_some_and(|o| o.method_id == edit.method_id && o.basis == edit.basis)
+            {
+                return Err(AgentError::InvalidRequest(
+                    "The independent comparisons changed. List again before generalizing.".into(),
+                ));
+            }
             if let Some(review) = change.method_review
                 && self
                     .current_method_attention(owner, change.sample.key)
@@ -1107,6 +1105,7 @@ async fn persist_task_note(
                     method_decision: change.method_decision,
                     method_control: change.method_control.map(Box::new),
                     method_review: change.method_review.map(Box::new),
+                    strategy: change.strategy.map(Box::new),
                 })
                 .await;
         }
@@ -1173,11 +1172,20 @@ fn format_change_response(
                 output.metadata["session_eligible"] =
                     serde_json::json!(active && sample.state.is_none());
             }
+            if let Some(edit) = change.strategy {
+                output.metadata["strategy"] = serde_json::json!({"revision":edit.revision,"withdrawn":edit.unless.is_none(),
+                    "unless":edit.unless,"other_tasks_changed":false,"operator_feedback_changed":false});
+                output.metadata["session_eligible"] =
+                    serde_json::json!(edit.unless.is_some() && sample.state.is_none());
+            }
             if let Some(review) = change.method_review {
                 output.metadata["method_review"] = serde_json::json!({
                     "revision":review.revision, "kept":true, "method_changed":false,
                     "operator_feedback_changed":false,"other_tasks_changed":false
                 });
+                if let Some(n) = review.review_after {
+                    output.metadata["method_review"]["review_after"] = serde_json::json!(n);
+                }
                 output.metadata["session_eligible"] = serde_json::json!(sample.state.is_none());
             }
             if let Some(decision) = change.method_decision {

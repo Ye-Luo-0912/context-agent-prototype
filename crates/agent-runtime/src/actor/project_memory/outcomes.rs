@@ -9,7 +9,7 @@ use crate::execution::task_notes::{
 use agent_contracts::{FileBodyWindow, ResourceFreshness};
 
 use crate::execution::task_notes::guide_outcomes::methods::{
-    Fit, Grounding, State as MethodState, Use,
+    Expansion, Fit, Grounding, State as MethodState, Use,
 };
 use crate::execution::task_notes::guide_outcomes::results::Strategy;
 
@@ -53,6 +53,7 @@ pub(super) struct Trace {
     read_fit: Option<Fit>,
     reconsider: bool,
     after_read: Option<Fit>,
+    expansion: Option<Box<Expansion>>,
     grounding: Option<Box<Grounding>>,
     observed: Option<ContentDigest>,
     trial_state: Option<crate::execution::task_notes::guide_outcomes::trials::State>,
@@ -181,6 +182,46 @@ impl ActiveTurn {
         serde_json::from_value(serde_json::Value::String(first.into())).ok()
     }
 
+    fn pending_expansion(&self, owner: TaskId, input: &ModelInput) -> Option<Box<Expansion>> {
+        let usage = self.received_method(owner)?.exposure.as_ref()?;
+        let trace = self.project_recall.comparison.as_ref()?;
+        let exception = trace.after_read?;
+        let prior = trace.grounding.as_deref()?;
+        if trace.decisions != 3
+            || trace.read_fit != Some(Fit::Apply)
+            || trace.through.checked_add(2) != Some(self.turn_frame.steps.len())
+            || !usage.supports_judgment(prior)
+            || !prior
+                .terms
+                .iter()
+                .any(|t| t.digest == usage.focus && t.traced)
+        {
+            return None;
+        }
+        let inputs = crate::execution::task_notes::guide_outcomes::results::inputs(
+            trace
+                .pages
+                .iter()
+                .map(|w| (w.path.as_str(), w.revision.as_deref().unwrap_or_default())),
+        )?;
+        if Some(inputs) != trace.observed {
+            return None;
+        }
+        super::pace::methods::additional_hit(
+            self.turn_frame
+                .steps
+                .get(self.project_recall.lesson_start..)?,
+            input,
+            &trace.pages,
+            usage.focus,
+        )?;
+        Some(Box::new(Expansion {
+            exception,
+            inputs,
+            evidence: evidence_digest(&trace.pages)?,
+        }))
+    }
+
     fn pending_exception(&self, owner: TaskId) -> Option<Fit> {
         let usage = self.received_method(owner)?.exposure.as_ref()?;
         let trace = self.project_recall.comparison.as_ref()?;
@@ -263,6 +304,7 @@ impl ActiveTurn {
         } = delivered;
         let fit = self.pending_fit(owner);
         let exception = self.pending_exception(owner);
+        let expansion = self.pending_expansion(owner, input);
         let recall = &mut self.project_recall;
         let current = self.execution.directive_revision;
         let end = self.turn_frame.steps.len();
@@ -320,6 +362,7 @@ impl ActiveTurn {
                 read_fit: None,
                 reconsider: false,
                 after_read: None,
+                expansion: None,
                 grounding: None,
                 observed: recall.result_offer.as_ref().map(|o| o.inputs),
                 trial_state: recall
@@ -364,6 +407,9 @@ impl ActiveTurn {
             fit == Some(Fit::Apply) && super::methods::reconsideration_offered(input);
         if exception.is_some() {
             trace.after_read = exception;
+        }
+        if expansion.is_some() {
+            trace.expansion = expansion;
         }
         trace.fit_available = trace.method.as_ref().and_then(|m| m.exposure.as_ref())
             .is_some_and(|m| m.purpose.is_some())
@@ -711,7 +757,7 @@ impl ActiveTurn {
                 }
             }
         }
-        self.execution.task_notes.guide_outcomes.record(Outcome {
+        let mut row = Outcome {
             check: trace.check.map(|(_, v)| v),
             feedback: None,
             strategy: trace.strategy,
@@ -740,6 +786,16 @@ impl ActiveTurn {
                 reviews,
                 submitted: trace.submitted,
             }),
-        });
+        };
+        if let Some(expansion) = trace.expansion
+            && row
+                .method_use
+                .as_deref()
+                .is_some_and(|m| expansion.valid_for(&row, m))
+            && let Some(m) = row.method_use.as_mut()
+        {
+            m.expanded = Some(expansion);
+        }
+        self.execution.task_notes.guide_outcomes.record(row);
     }
 }

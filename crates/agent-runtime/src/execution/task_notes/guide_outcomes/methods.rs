@@ -17,11 +17,16 @@ use std::collections::HashSet;
 
 mod organization;
 mod reflection;
+mod returns;
+mod strategy;
 use agent_contracts::GuideMethodPurpose as Purpose;
 pub(crate) use reflection::Attention;
+pub(super) use returns::Samples;
+pub(crate) use returns::{Accounting, Demand};
+pub(crate) use strategy::{StrategyOffer, StrategyState};
 mod judgment;
 use agent_contracts::{GuideMethodControl as Control, GuideMethodState as Status};
-pub(crate) use judgment::{Fit, Judgments};
+pub(crate) use judgment::{Expansion, Fit, Judgments};
 pub(crate) use organization::{OwnerReview, signature};
 const MAX_METHODS: usize = 8;
 
@@ -93,6 +98,13 @@ pub(crate) struct Method {
     control: Option<Box<Control>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reviewed: Option<Box<agent_contracts::GuideMethodReview>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    watched: Vec<ContentDigest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    strategy: Option<Box<strategy::Proposal>>,
+    /// Earlier non-authoring edits whose latest marker has been replaced.
+    #[serde(default, skip_serializing_if = "returns::zero")]
+    prior_actions: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,6 +135,10 @@ pub(crate) struct Use {
     /// One exception to an initial acceptance after seeing the originals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after_read: Option<Fit>,
+    /// A verified challenge reached beyond the original input set.
+    /// Excluded from all comparable savings and adoption counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expanded: Option<Box<Expansion>>,
     pub focus: ContentDigest,
     pub check: Kind,
 }
@@ -233,6 +249,8 @@ pub(crate) struct Menu {
     pub decision: Option<Decision>,
     pub control: Option<Control>,
     reviewed: Option<OperationId>,
+    strategy: Option<OperationId>,
+    pub delayed: bool,
 }
 
 impl Menu {
@@ -263,6 +281,11 @@ impl History {
                 }
                 if let Some(c) = &m.control
                     && !ids.insert(c.id)
+                {
+                    return false;
+                }
+                if let Some(plan) = &m.strategy
+                    && !ids.insert(plan.edit.id)
                 {
                     return false;
                 }
@@ -300,6 +323,8 @@ impl History {
             decision: None,
             control: None,
             reviewed: None,
+            strategy: None,
+            delayed: false,
         };
         for r in self
             .0
@@ -311,6 +336,8 @@ impl History {
                 m.existing = Some(method.stamp);
                 m.control = method.control.as_deref().copied();
                 m.reviewed = method.reviewed.as_ref().map(|r| r.id);
+                m.delayed = !method.watched.is_empty();
+                m.strategy = method.strategy.as_ref().map(|s| s.edit.id);
             }
             if !paused
                 && m.source.is_none()
@@ -422,7 +449,11 @@ impl History {
                     focus,
                     check: rule.check,
                 };
-                update = Some(Method::create(stamp, rule, r.method.as_deref()));
+                let previous = menu
+                    .existing
+                    .and_then(|e| self.row(owner, key, e.edit.basis_turn))
+                    .and_then(|r| r.method.as_deref());
+                update = Some(Method::create(stamp, rule, previous));
                 Mutation {
                     stamp,
                     inputs: Some(r.inputs?),
@@ -509,6 +540,9 @@ pub(crate) struct Review {
     pub purpose: Option<Purpose>,
     focus: ContentDigest,
     pub value: super::value::Value,
+    pub required_strategy: Option<Strategy>,
+    pub expanded: usize,
+    samples: returns::Samples,
     scope: Option<ContentDigest>,
     pub(crate) kind: Kind,
     policy_since: Option<u64>,
@@ -534,6 +568,7 @@ impl Review {
             purpose: self.purpose,
             fit: None,
             after_read: None,
+            expanded: None,
             check: self.kind,
         })
     }
@@ -546,9 +581,11 @@ struct Source {
     purpose: Option<Purpose>,
     owner: TaskId,
     inputs: ContentDigest,
+    evidence: ContentDigest,
     check: Option<Check>,
     active: bool,
     basis_active: bool,
+    has_strategy: bool,
     scope: Option<ContentDigest>,
     kind: Kind,
     born: OperationId,
@@ -565,8 +602,10 @@ impl Source {
             purpose: None,
             owner: r.owner,
             inputs: r.inputs?,
+            evidence: r.evidence,
             check: r.check,
             basis_active,
+            has_strategy: r.method.as_ref()?.principle().is_some(),
             active: basis_active
                 && r.method
                     .as_ref()?
@@ -728,14 +767,14 @@ impl<'a> Study<'a> {
 
     /// Only count other tasks that read the same complete evidence for
     /// every requested name. A single owner cannot manufacture recurrence.
-    pub(crate) fn recurrence(&self, source: &Outcome, names: &[ContentDigest]) -> [usize; 3] {
+    pub(crate) fn recurrence(&self, source: &Outcome, names: &[ContentDigest]) -> Demand {
         if names.is_empty()
             || !source
                 .grounding
                 .as_ref()
                 .is_some_and(|g| names.iter().all(|n| g.contains(*n)))
         {
-            return [0; 3];
+            return Demand::default();
         }
         let mut tasks = std::collections::HashMap::new();
         for &r in &self.rows {
@@ -759,14 +798,28 @@ impl<'a> Study<'a> {
             } else {
                 0
             };
-            let state = tasks.entry(r.owner).or_insert(0);
+            let (state, only) = tasks.entry(r.owner).or_insert((0, Some(r)));
+            if only.is_some_and(|prev| prev.turn != r.turn) {
+                *only = None;
+            }
             *state = severity.max(*state);
         }
-        [
-            tasks.len(),
-            tasks.values().filter(|&&x| x == 1).count(),
-            tasks.values().filter(|&&x| x == 2).count(),
-        ]
+        let mut demand = Demand::default();
+        demand.counts[0] = tasks.len();
+        for (severity, one) in tasks.into_values() {
+            if severity != 0 {
+                demand.counts[severity] += 1;
+            }
+            if let Some(r) = one
+                && source
+                    .grounding
+                    .as_deref()
+                    .is_some_and(|g| g.terms.len() == names.len())
+            {
+                demand.without_method.count(r, severity == 2, names.len());
+            }
+        }
+        demand
     }
 
     /// Give the owner a reason to spend (or avoid spending) two calls
@@ -780,7 +833,7 @@ impl<'a> Study<'a> {
         inputs: ContentDigest,
         names: &[ContentDigest],
         verifier: Option<(ContentDigest, ContentDigest)>,
-    ) -> Option<[usize; 3]> {
+    ) -> Option<Demand> {
         let menu = history.menu(owner, key, false)?;
         if !menu.can_skip() {
             return None;
@@ -856,6 +909,23 @@ impl<'a> Study<'a> {
                 review.state = State::CompareOnly;
             }
         }
+        // Only a live, separately authored strategy can compare cases.
+        // An exact suggestion or a within-case comparison takes priority.
+        if let [s] = sources.as_slice()
+            && s.has_strategy
+            && s.owner != self.reader
+            && s.policy_since.is_some()
+            && review.value.read_first.is_none()
+            && review.value.related.offer.is_none()
+            && let Some(summary) = self.owner(s.owner, names).map(|o| o.strategy)
+        {
+            if let Some((transfer, expected)) = summary.exposure(question, self.reader) {
+                review.value.related = transfer;
+                review.required_strategy = Some(expected);
+            } else if summary.state == Some(StrategyState::BroaderEvidence) {
+                review.expanded = summary.expanded;
+            }
+        }
         // An already reported question (including the original failure)
         // cannot count as a new question for a cross-question trial.
         if review.value.related.offer.is_some()
@@ -884,6 +954,9 @@ impl<'a> Study<'a> {
             contributors: sources.len(),
             outcomes: Outcomes::default(),
             value: Default::default(),
+            required_strategy: None,
+            expanded: 0,
+            samples: Default::default(),
             kind: base.kind,
             policy_since: base.policy_since.filter(|_| sources.len() == 1),
             scope: base.scope,
@@ -912,7 +985,23 @@ impl<'a> Study<'a> {
                 question,
                 base.policy_since,
                 &mut compared,
+                &mut review.samples,
             );
+        }
+        if let [source] = sources
+            && source.purpose.is_some()
+        {
+            review.expanded = self
+                .rows
+                .iter()
+                .filter(|r| source.expanded(r))
+                .map(|r| r.owner)
+                .collect::<HashSet<_>>()
+                .len();
+            if review.expanded > 0 {
+                review.value.read_first = None;
+                review.value.related.offer = None;
+            }
         }
         let mut selected = std::collections::HashMap::new();
         let mut adoptions = Vec::new();

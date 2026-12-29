@@ -68,6 +68,7 @@ pub(super) struct Binding {
 
 impl Method {
     pub(super) fn create(stamp: Edit, claim: &GuideMethod, previous: Option<&Method>) -> Self {
+        let prior_actions = previous.map_or(0, Method::non_author_actions);
         let previous = previous.filter(|m| {
             m.stamp.focus == stamp.focus
                 && m.stamp.basis == stamp.basis
@@ -110,12 +111,16 @@ impl Method {
             bindings,
             control: None,
             reviewed: None,
+            watched: Vec::new(),
+            strategy: None,
+            prior_actions,
         }
     }
 
     pub(super) fn valid_structure(&self, row: &Outcome) -> bool {
         let id = self.stamp.edit;
         if !self.valid_review()
+            || !self.valid_strategy()
             || self.stamp.case_plan != plan(&self.claim)
             || self.claim.cases.len() != self.bindings.len()
             || (!self.bindings.is_empty() && row.check.is_some())
@@ -200,7 +205,7 @@ impl History {
         };
         let method = r.method.as_mut()?;
         method.control = Some(Box::new(c));
-        method.reviewed = None;
+        method.clear_review();
         self.validate(Some(owner)).ok()?;
         Some((c, inputs, check))
     }
@@ -218,6 +223,8 @@ pub(crate) struct CaseSummary {
     purpose: Option<Purpose>,
     #[serde(skip_serializing_if = "Option::is_none")]
     decisions: Option<Judgments>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    expanded_tasks: Option<usize>,
 }
 
 pub(crate) struct OwnerReview {
@@ -228,11 +235,15 @@ pub(crate) struct OwnerReview {
     pub matched: Option<usize>,
     pub basis_active: bool,
     pub attention: Option<Attention>,
+    pub accounting: Accounting,
+    pub strategy: strategy::Summary,
 }
 
 impl Source {
     fn same_plan(&self, peer: &Self) -> bool {
-        self.stamp.focus == peer.stamp.focus
+        !self.has_strategy
+            && !peer.has_strategy
+            && self.stamp.focus == peer.stamp.focus
             && self.stamp.when_quoted == peer.stamp.when_quoted
             && self.stamp.check == peer.stamp.check
             && self.stamp.case_plan == peer.stamp.case_plan
@@ -323,6 +334,7 @@ impl Study<'_> {
                     related: view.value.related.stats(),
                     purpose: s.purpose,
                     decisions: s.purpose.map(|_| view.judgments),
+                    expanded_tasks: (view.expanded > 0).then_some(view.expanded),
                 });
             }
             reviews.push(view);
@@ -372,9 +384,20 @@ impl Study<'_> {
                 })
             })
             .unwrap_or(0);
-        let attention = self.attention(&mine, &reviews, [same.len(), others.len()]);
+        let method = self
+            .rows
+            .iter()
+            .find(|r| r.owner == owner && r.turn == first.stamp.edit.basis_turn)?
+            .method
+            .as_deref()?;
+        let shared = self.shared_strategy(&mine, &reviews, method);
+        let strategy = shared.summary(method, same.len() + others.len() > 0);
+        let accounting = self.accounting(&mine, &reviews, method, &shared);
+        let attention = self.attention(&mine, &reviews, [same.len(), others.len()], &strategy);
         Some(OwnerReview {
             attention,
+            accounting,
+            strategy,
             review: reviews.swap_remove(select),
             overlaps: [same.len(), others.len()],
             cases,

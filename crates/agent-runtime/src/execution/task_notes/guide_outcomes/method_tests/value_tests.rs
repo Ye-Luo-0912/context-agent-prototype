@@ -47,7 +47,9 @@ fn guide_method_invitation_requires_matching_live_inputs_check_and_named_evidenc
     {
         let study = Study::new(owner, key, &h, std::iter::empty()).unwrap();
         assert_eq!(
-            study.invitation(owner, &h, key, inputs, &names, verifier),
+            study
+                .invitation(owner, &h, key, inputs, &names, verifier)
+                .map(|d| d.counts),
             Some([0, 0, 0])
         );
         assert!(
@@ -390,8 +392,8 @@ fn guide_method_condition_and_recurrence_require_both_names_on_same_version() {
             .is_none()
     );
     assert!(study.current(input, &both, None, digest("q")).is_some());
-    assert_eq!(study.recurrence(&h.0[0], &both), [1, 0, 1]);
-    assert_eq!(study.recurrence(&original, &both), [0, 0, 0]);
+    assert_eq!(study.recurrence(&h.0[0], &both).counts, [1, 0, 1]);
+    assert_eq!(study.recurrence(&original, &both).counts, [0, 0, 0]);
     original.evidence = digest("other scope");
-    assert_eq!(study.recurrence(&original, &both[..1]), [0, 0, 0]);
+    assert_eq!(study.recurrence(&original, &both[..1]).counts, [0, 0, 0]);
 }

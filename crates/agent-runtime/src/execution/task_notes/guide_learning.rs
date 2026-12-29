@@ -66,6 +66,7 @@ pub(crate) struct Change {
     pub method_decision: Option<agent_contracts::GuideMethodDecision>,
     pub method_control: Option<agent_contracts::GuideMethodControl>,
     pub method_review: Option<agent_contracts::GuideMethodReview>,
+    pub strategy: Option<agent_contracts::GuideStrategyEdit>,
     pub verify_check: Option<guide_outcomes::results::Check>,
     pub verify_inputs: Option<ContentDigest>,
     holds: Holds,
@@ -223,6 +224,7 @@ impl TaskNotes {
             method_decision: Some(decision),
             method_control: None,
             method_review: None,
+            strategy: None,
             method: None,
             trial: None,
             verify_inputs: Some(inputs),
@@ -239,13 +241,14 @@ impl TaskNotes {
         menu: guide_outcomes::methods::Menu,
         id: agent_contracts::OperationId,
         basis: ContentDigest,
+        delay: Option<(u8, Vec<ContentDigest>)>,
     ) -> Option<Change> {
         if !self.samples(sample.owner).contains(&sample) || self.guide_learning.paused(sample.key) {
             return None;
         }
         let mut outcomes = self.guide_outcomes.clone();
         let (review, inputs, check) =
-            outcomes.keep_method(sample.owner, sample.key, menu, id, basis)?;
+            outcomes.keep_method(sample.owner, sample.key, menu, id, basis, delay)?;
         Some(Change {
             sample,
             action: GuideLearningAction::KeepMethod,
@@ -254,8 +257,46 @@ impl TaskNotes {
             method_decision: None,
             method_control: None,
             method_review: Some(review),
+            strategy: None,
             verify_inputs: Some(inputs),
             verify_check: check,
+            holds: self.guide_learning.clone(),
+            history: self.guide_history.clone(),
+            outcomes,
+        })
+    }
+
+    pub(crate) fn prepare_strategy(
+        &self,
+        sample: Sample,
+        menu: guide_outcomes::methods::Menu,
+        id: agent_contracts::OperationId,
+        proposal: Option<(
+            guide_outcomes::methods::StrategyOffer,
+            &agent_contracts::GuideStrategy,
+        )>,
+    ) -> Option<Change> {
+        if !self.samples(sample.owner).contains(&sample) || self.guide_learning.paused(sample.key) {
+            return None;
+        }
+        let mut outcomes = self.guide_outcomes.clone();
+        let (strategy, verify_inputs) =
+            outcomes.change_strategy(sample.owner, sample.key, menu, id, proposal)?;
+        Some(Change {
+            sample,
+            action: if proposal.is_some() {
+                GuideLearningAction::GeneralizeMethod
+            } else {
+                GuideLearningAction::WithdrawStrategy
+            },
+            strategy: Some(strategy),
+            verify_inputs,
+            verify_check: None,
+            trial: None,
+            method: None,
+            method_decision: None,
+            method_control: None,
+            method_review: None,
             holds: self.guide_learning.clone(),
             history: self.guide_history.clone(),
             outcomes,
@@ -292,6 +333,7 @@ impl TaskNotes {
             method_decision: None,
             method_control: Some(control),
             method_review: None,
+            strategy: None,
             verify_inputs,
             verify_check,
             holds: self.guide_learning.clone(),
@@ -325,6 +367,7 @@ impl TaskNotes {
             method: Some(edit.stamp),
             method_control: None,
             method_review: None,
+            strategy: None,
             method_decision: None,
             verify_inputs: edit.inputs,
             verify_check: edit.check,
@@ -364,6 +407,7 @@ impl TaskNotes {
             trial: Some(trial),
             method_control: None,
             method_review: None,
+            strategy: None,
             method_decision: None,
             method: None,
             verify_check: None,
@@ -433,6 +477,7 @@ impl TaskNotes {
             outcomes,
             method_control: None,
             method_review: None,
+            strategy: None,
         })
     }
 }

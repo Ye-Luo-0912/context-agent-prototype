@@ -9,6 +9,7 @@ mod coverage;
 mod effort;
 pub(super) mod methods;
 mod sources;
+mod status;
 pub(super) use coverage::RecalledLines;
 
 struct Room {

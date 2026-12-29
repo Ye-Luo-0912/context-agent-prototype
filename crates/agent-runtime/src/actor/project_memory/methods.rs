@@ -197,7 +197,7 @@ impl RuntimeActor {
             return None;
         }
         let notes = &turn.execution.task_notes;
-        let attention = notes
+        let (attention, work) = notes
             .samples(owner)
             .iter()
             .filter_map(|s| {
@@ -206,14 +206,17 @@ impl RuntimeActor {
                 if menu.parked() {
                     return None;
                 }
-                self.current_method_attention(owner, s.key)
+                let catalog = self.owner_method_review(owner, s.key)?;
+                Some((catalog.attention?, catalog.accounting))
             })
-            .min_by_key(|a| a.reason)?;
+            .min_by_key(|(a, _)| a.reason)?;
         let content = json!({
             "reason":attention.reason,"counts":attention.counts,
+            "min_management_rounds":work.min_management_rounds,
+            "later_decisions_saved":work.later_decisions_saved,"later_tasks_faster":work.later_tasks_faster,
             "tool":self.services.model_transport().model_tool_name("task.notes"),
             "op":"list","tool_rounds_at_most":rounds, "budget_basis":basis,
-            "optional":"If useful, list to inspect this method. Consider a shared principle and its exceptions. Keep, revise, pause or retire one contribution. Prioritize the current task."
+            "optional":"Later differences exclude control runs. Weigh errors and future reuse against upkeep. List only if worth reviewing now."
         }).to_string();
         if content.len() > 512 {
             return None;
@@ -250,7 +253,9 @@ impl RuntimeActor {
         let can_manage = rounds >= 4
             && has_list(input)
             && self.checkpoint_store().is_some()
-            && owner_menu.is_some_and(|m| m.existing.is_some() || m.can_skip());
+            // The separate attention card can wake a delayed review on
+            // changed evidence. Do not invite the same upkeep here as well.
+            && owner_menu.is_some_and(|m| (m.existing.is_some() && !m.delayed) || m.can_skip());
         let mut body = json!({"budget_basis":basis,"tool_rounds_at_most":rounds});
         let mut active = None;
         if let Some(review) = &offer.method {
@@ -259,7 +264,10 @@ impl RuntimeActor {
             body["observations"] = json!(review.outcomes);
             let mut exposure = review.exposure();
             if let Some(usage) = &mut exposure
-                && !matches!(strategy, Strategy::RecheckDirect | Strategy::RecheckGuide)
+                && (!matches!(strategy, Strategy::RecheckDirect | Strategy::RecheckGuide)
+                    || review
+                        .required_strategy
+                        .is_some_and(|required| required != strategy))
             {
                 usage.read_first = None;
                 usage.related = None;
@@ -326,7 +334,14 @@ impl RuntimeActor {
                                 let stats = review.value.related.stats()?;
                                 body["related"] = json!({"stage":related.stage,"prior_pairs":stats.pairs,
                                     "worked":stats.worked,"searched":stats.searched});
-                                if related.stage == Stage::Supported {
+                                if let Some(shared) = related.generalized {
+                                    body["across_cases"] =
+                                        json!({"unless":shared.unless, "cases":stats.pairs});
+                                    if related.stage == Stage::Supported {
+                                        body["start_with"] = json!("originals");
+                                    }
+                                    hint = "Different field sets shared a purpose. Consider known originals first only if the purpose fits and the exception is absent. Verify gaps.";
+                                } else if related.stage == Stage::Supported {
                                     body["start_with"] = json!("originals");
                                     hint = "Other questions about these fields favored direct reading. Check how this one differs. Trace callers if an override or new requirement matters.";
                                 } else {
@@ -343,6 +358,9 @@ impl RuntimeActor {
                                 if review.state == State::CompareOnly {
                                     body["reason"] = json!("unpaired_repeat");
                                     hint = "The method is idle. A direct reply to this question was rated useful. Compare a search only if callers might matter. Otherwise just answer.";
+                                } else if review.expanded > 0 {
+                                    body["reason"] = json!("broader_evidence");
+                                    hint = "A later investigation followed a verified hit beyond these pages. Check the actual consumer before assuming the defaults cover this request.";
                                 } else if review.value.related.has_correction() {
                                     body["reason"] = json!("related_corrected");
                                     hint = "An answer without search on this field set needed correction. Recheck actual uses if relevant.";
@@ -383,13 +401,25 @@ impl RuntimeActor {
             }
         } else if can_manage
             && owner_menu?.can_skip()
-            && let Some([others, worked, problems]) = offer.invitation
+            && let Some(demand) = offer.invitation
         {
+            let [others, worked, problems] = demand.counts;
+            let prior = demand.without_method;
+            if prior.tasks > 0 {
+                body["without_method"] = json!(prior);
+            }
             body["same_pages_and_names"] =
                 json!({"others":others,"worked":worked,"problems":problems});
-            body["optional"] = json!(
-                "If reuse warrants two tool calls, list then save or decline. Otherwise just answer. Counts cover other retained tasks."
-            );
+            body["min_new_management_rounds"] = json!(2);
+            body["optional"] = json!(if problems > 0 {
+                "Another task had trouble on these pages. Compare the cause before saving a method. List only if reuse warrants the cost."
+            } else if prior.one_batch_worked >= 2 && prior.one_batch_worked == others {
+                "These tasks already succeeded in one batch without a recorded method. Consider skipping upkeep unless a recurring risk warrants it."
+            } else if worked >= 2 {
+                "Independent tasks revisited these pages. If there is a reusable check, list to compare the evidence. Ratings alone do not prove a saving."
+            } else {
+                "Little rated reuse so far. You can answer without saving or listing. If the correction matters, weigh its recurrence and cost."
+            });
         } else {
             return None;
         }
