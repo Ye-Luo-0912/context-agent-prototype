@@ -4,6 +4,9 @@
 use super::observations::Key;
 use super::*;
 #[cfg(test)]
+mod method_tests;
+pub(crate) mod methods;
+#[cfg(test)]
 mod result_tests;
 pub(crate) mod results;
 #[cfg(test)]
@@ -123,6 +126,14 @@ pub(crate) struct Outcome {
     /// Only IDs actually offered and consumed, never other tasks' text.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trials: Vec<agent_contracts::OperationId>,
+    /// Grounding contains digests and counts only. A written method's
+    /// private explanation belongs solely to its owning task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grounding: Option<Box<methods::Grounding>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<Box<methods::Method>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method_use: Option<Box<methods::Use>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggestion: Option<Suggestion>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -147,6 +158,7 @@ impl Outcome {
             })
             && self.searches < self.tools
             && self.valid_trial_fields()
+            && self.valid_method_fields()
             && (self.strategy.is_none() || self.inputs.is_some())
             && self
                 .feedback
@@ -427,6 +439,7 @@ impl History {
         let mut seen = HashSet::new();
         if self.0.len() > RETAINED
             || !self.valid_trial_bindings()
+            || !self.valid_method_bindings()
             || self.0.iter().any(|v| {
                 !v.valid() || owner.is_some_and(|id| id != v.owner) || !seen.insert(v.turn)
             })
@@ -439,6 +452,7 @@ impl History {
     pub(crate) fn record(&mut self, row: Outcome) {
         if !row.valid()
             || row.proposal.is_some()
+            || row.method.is_some()
             || self
                 .0
                 .iter()
@@ -456,9 +470,12 @@ impl History {
                 .0
                 .iter()
                 .enumerate()
-                .filter(|(_, r)| !r.needs_correction() && r.proposal.is_none())
+                .filter(|(_, r)| {
+                    !r.needs_correction() && r.proposal.is_none() && r.method.is_none()
+                })
                 .min_by_key(|(_, r)| {
                     r.in_trial()
+                        || r.method_use.is_some()
                         || r.check.is_some_and(|c| !c.passed)
                         || r.feedback
                             .is_some_and(|f| f.result == agent_contracts::ReplyResult::Worked)
@@ -641,6 +658,9 @@ mod tests {
             strategy: None,
             proposal: None,
             trials: Vec::new(),
+            grounding: None,
+            method: None,
+            method_use: None,
             followup: None,
             extension: None,
             suggestion: None,

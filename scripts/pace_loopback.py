@@ -197,7 +197,7 @@ def checkpoint_rows(root, owner):
                 check(
                     r["owner"] == owner
                     and set(r) - {"closing", "extension", "suggestion", "inputs", "strategy", "feedback", "followup",
-                                  "check", "proposal", "trials"}
+                                  "check", "proposal", "trials", "grounding", "method", "method_use"}
                     == {
                         "owner",
                         "turn",
@@ -213,6 +213,28 @@ def checkpoint_rows(root, owner):
                     },
                     "checkpoint stored extra detail",
                 )
+                if "grounding" in r:
+                    g = r["grounding"]
+                    check(set(g) == {"files", "together", "terms"} and 2 <= g["files"] <= 4
+                          and 0 < len(g["terms"]) <= 8 and type(g["together"]) is bool
+                          and all(set(t) == {"digest", "occurrences_in_files", "traced"}
+                                  and len(t["digest"]) == 64 and type(t["traced"]) is bool
+                                  and 0 < t["occurrences_in_files"] <= g["files"] for t in g["terms"]),
+                          "unbounded method evidence")
+                if "method_use" in r:
+                    use = r["method_use"]
+                    check(set(use) - {"after"} == {"ids", "focus", "check"} and len(use["focus"]) == 64
+                          and ("after" not in use or len(use["after"]) == 64)
+                          and 0 < len(set(use["ids"])) == len(use["ids"]) <= 8, "bad method exposure")
+                if "method" in r:
+                    entry = r["method"]
+                    check(set(entry) == {"claim", "stamp"} and "grounding" in r
+                          and set(entry["claim"]) == {"focus", "check", "principle", "counterexample"}
+                          and entry["stamp"]["edit"]["basis_turn"] == r["turn"]
+                          and entry["stamp"]["check"] == entry["claim"]["check"], "unbound private method")
+                    # The only new free text is the explicitly saved owner's claim.
+                    # Keep checking all other fields, including its typed stamp.
+                    r = dict(r, method={"stamp": entry["stamp"]})
                 if "proposal" in r:
                     proposal = r["proposal"]
                     edit = proposal["edit"]

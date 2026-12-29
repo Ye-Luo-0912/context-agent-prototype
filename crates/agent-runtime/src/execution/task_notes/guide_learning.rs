@@ -62,6 +62,8 @@ pub(crate) struct Change {
     pub sample: Sample,
     pub action: GuideLearningAction,
     pub trial: Option<agent_contracts::GuideTrialEdit>,
+    pub method: Option<agent_contracts::GuideMethodEdit>,
+    pub verify_check: Option<guide_outcomes::results::Check>,
     pub verify_inputs: Option<ContentDigest>,
     holds: Holds,
     history: guide_history::History,
@@ -196,6 +198,38 @@ impl TaskNotes {
         rows
     }
 
+    pub(crate) fn prepare_method(
+        &self,
+        sample: Sample,
+        action: GuideLearningAction,
+        menu: guide_outcomes::methods::Menu,
+        id: agent_contracts::OperationId,
+        claim: Option<&agent_contracts::GuideMethod>,
+    ) -> Option<Change> {
+        if !self.samples(sample.owner).contains(&sample)
+            || self.guide_outcomes.menu(
+                sample.owner,
+                sample.key,
+                self.guide_learning.paused(sample.key),
+            )? != menu
+        {
+            return None;
+        }
+        let mut outcomes = self.guide_outcomes.clone();
+        let edit = outcomes.edit_method(sample.owner, sample.key, menu, id, action, claim)?;
+        Some(Change {
+            sample,
+            action,
+            method: Some(edit.stamp),
+            verify_inputs: edit.inputs,
+            verify_check: edit.check,
+            trial: None,
+            holds: self.guide_learning.clone(),
+            history: self.guide_history.clone(),
+            outcomes,
+        })
+    }
+
     pub(crate) fn prepare_trial(
         &self,
         sample: Sample,
@@ -223,6 +257,8 @@ impl TaskNotes {
             sample,
             action,
             trial: Some(trial),
+            method: None,
+            verify_check: None,
             verify_inputs,
             holds: self.guide_learning.clone(),
             history: self.guide_history.clone(),
@@ -280,6 +316,8 @@ impl TaskNotes {
             sample,
             action,
             trial: None,
+            method: None,
+            verify_check: None,
             verify_inputs: None,
             holds,
             history,
@@ -335,6 +373,9 @@ mod tests {
             strategy: None,
             proposal: None,
             trials: Vec::new(),
+            grounding: None,
+            method: None,
+            method_use: None,
             inputs: None,
             check: None,
             followup: None,

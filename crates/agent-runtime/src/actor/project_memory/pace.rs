@@ -7,6 +7,7 @@ use serde_json::json;
 mod after_search;
 mod coverage;
 mod effort;
+pub(super) mod methods;
 mod sources;
 pub(super) use coverage::RecalledLines;
 

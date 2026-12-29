@@ -10,6 +10,7 @@ use serde_json::json;
 pub(in crate::actor) mod controls;
 pub(super) mod discovery;
 pub(in crate::actor) mod management;
+mod methods;
 pub(in crate::actor) mod renew;
 pub(super) mod usage;
 mod visibility;

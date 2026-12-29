@@ -92,7 +92,8 @@ pub(in crate::actor) struct Offer {
     revision: u64,
     through: usize,
     consumed: bool,
-    rows: Vec<(String, Sample)>,
+    pub(super) rows: Vec<(String, Sample)>,
+    pub(super) methods: Option<super::methods::Seal>,
     trials: Vec<TrialOption>,
     basic: Option<String>,
     settled: Option<(ToolOperationIdentity, u64)>,
@@ -345,6 +346,7 @@ impl RuntimeActor {
                 through: turn.turn_frame.steps.len(),
                 consumed: false,
                 rows: offered,
+                methods: None,
                 trials,
                 basic,
                 settled: None,
@@ -424,6 +426,12 @@ impl ActiveTurn {
                 })
             })
             .map(|mut offer| {
+                offer.methods = offer.methods.filter(|s| {
+                    input.current_state_frame.iter().any(|m| {
+                        m.name.as_deref() == Some("method_review")
+                            && ContentDigest::sha256_bytes(m.content.as_bytes()) == s.digest
+                    })
+                });
                 offer.operation = Some(operation);
                 offer
             });
@@ -442,6 +450,7 @@ impl ActiveTurn {
         owner: TaskId,
         candidate: &str,
         action: GuideLearningAction,
+        method: Option<&agent_contracts::GuideMethod>,
         operation_id: OperationId,
     ) -> AgentResult<Change> {
         let missing = || {
@@ -475,6 +484,28 @@ impl ActiveTurn {
         let (index, (_, sample)) = matches.next().ok_or_else(missing)?;
         if matches.next().is_some() {
             return Err(missing());
+        }
+        if matches!(
+            action,
+            GuideLearningAction::RememberMethod | GuideLearningAction::RetireMethod
+        ) {
+            let (_, menu, allow_save) = offer
+                .methods
+                .as_ref()
+                .and_then(|s| s.menus.iter().find(|(i, _, _)| *i == index))
+                .ok_or_else(missing)?;
+            if !self
+                .tool_surface
+                .as_ref()
+                .is_some_and(|s| s.specs.iter().any(super::methods::enabled))
+            {
+                return Err(missing());
+            }
+            if action == GuideLearningAction::RememberMethod && !*allow_save {
+                return Err(missing());
+            }
+            return self.execution.task_notes.prepare_method(*sample,action,*menu,operation_id,method)
+                .ok_or_else(||AgentError::InvalidRequest("Choose an available method and a name from the failed delivery. A revision must change the evidence, focus or check.".into()));
         }
         if trials::ACTIONS.contains(&action) {
             let entry = offer

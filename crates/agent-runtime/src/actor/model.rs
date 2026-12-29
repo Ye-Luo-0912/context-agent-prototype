@@ -2081,6 +2081,7 @@ impl RuntimeActor {
                                 .map(|a| serde_json::json!(a)),
                         );
                     }
+                    self.add_method_surface(properties);
                     properties["id"]["description"] = serde_json::json!(
                         "Stable note ID. List by ID to recheck sources or omit for summaries."
                     );
@@ -4122,6 +4123,20 @@ impl RuntimeActor {
                     }
                 }
             }
+            if let Some(offer) = controls.as_mut()
+                && let Some(message) =
+                    Box::pin(self.method_listing(&final_inputs.actual.input, offer)).await
+            {
+                let priced = final_inputs.price_state_note(
+                    message,
+                    extra_note_limit,
+                    wire.as_ref(),
+                    |input| self.closeout_body_bytes(input),
+                );
+                // stage_controls binds the extra authority only when the
+                // exact card survives packing beside its original listing.
+                final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            }
             // Expose cost only in spare space after the actual handoff,
             // evidence and conflict check. Recompute on every parent pack.
             if research_included
@@ -4536,6 +4551,20 @@ impl RuntimeActor {
                     |input| self.closeout_body_bytes(input),
                 );
                 final_inputs.append_priced_state_note(cheaper, extra_note_limit, wire.as_mut());
+            }
+        }
+        let mut method_signal = None;
+        if lead_shown
+            && let Some(strategy) = strategy
+            && let Some((notice, signal)) =
+                self.working_method(&final_inputs.actual.input, strategy)
+        {
+            let priced =
+                final_inputs.price_state_note(notice, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                method_signal = signal;
             }
         }
         // Price optional reflection only after the actual checked handoff
@@ -5113,8 +5142,11 @@ impl RuntimeActor {
                 owner,
                 operation_id,
                 &input,
-                lead_shown,
-                strategy,
+                project_memory::RouteLead {
+                    shown: lead_shown,
+                    strategy,
+                    method: method_signal,
+                },
                 self.services.verification_recipe_probes(),
             );
             turn.research.stage_excerpts(

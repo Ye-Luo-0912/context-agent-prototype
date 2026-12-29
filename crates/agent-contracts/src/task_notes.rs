@@ -161,6 +161,66 @@ pub enum GuideLearningAction {
     TestGuideSame,
     TestGuideRelated,
     WithdrawTrial,
+    RememberMethod,
+    RetireMethod,
+}
+
+/// An evidence collection practice. These are instructions to the local
+/// learning control only. None of these values grants a tool operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideMethodCheck {
+    TraceUses,
+    ReadTogether,
+    RecheckSuite,
+}
+
+/// Private, model-authored claims. Cross-task projections carry the
+/// typed check and match the focus against the new directive.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideMethod {
+    pub focus: String,
+    pub check: GuideMethodCheck,
+    pub principle: String,
+    pub counterexample: String,
+}
+
+impl GuideMethod {
+    pub fn validate(&self) -> Result<(), String> {
+        let line = |s: &str| {
+            !s.is_empty() && s.trim()==s && s.len()<=256
+            && !s.chars().any(|c| c.is_control() || matches!(c,'\u{2028}'|'\u{2029}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
+        };
+        if !(1..=64).contains(&self.focus.len())
+            || !self
+                .focus
+                .starts_with(|c: char| c.is_alphabetic() || c == '_')
+            || !self.focus.chars().all(|c| c.is_alphanumeric() || c == '_')
+            || !line(&self.principle)
+            || !line(&self.counterexample)
+            || self.principle == self.counterexample
+        {
+            return Err("Use a quoted identifier and two distinct, nonempty single lines of at most 256 bytes each.".into());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideMethodBasis {
+    Correction { feedback_revision: u64 },
+    FailedCheck,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideMethodEdit {
+    pub edit: GuideTrialEdit,
+    pub basis: GuideMethodBasis,
+    pub focus: ContentDigest,
+    pub check: GuideMethodCheck,
 }
 
 /// An admitted local edit, linked to the committed reply it used.
@@ -181,6 +241,8 @@ pub enum TaskNoteRequest {
     ManageLearning {
         candidate: String,
         action: GuideLearningAction,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        method: Option<Box<GuideMethod>>,
     },
     AssessGuide {
         candidate: String,
@@ -261,6 +323,7 @@ struct TaskNoteArguments {
     reply: Option<String>,
     verdict: Option<GuideVerdict>,
     action: Option<GuideLearningAction>,
+    method: Option<Box<GuideMethod>>,
     plan: Option<Box<TaskNotePlan>>,
     candidate: Option<String>,
     id: Option<String>,
@@ -284,12 +347,13 @@ impl TaskNoteArguments {
         }
         if self.verdict.is_some()
             || self.action.is_some()
+            || self.method.is_some()
             || matches!(self.op.as_str(), "assess_guide" | "manage_learning")
         {
             let invalid = || {
                 AgentError::InvalidRequest(
                     if self.op == "manage_learning" {
-                        "manage_learning takes only the current candidate and action"
+                        "manage_learning takes a current candidate and action. Only remember_method takes method"
                     } else {
                         "assess_guide takes only the current candidate and verdict"
                     }
@@ -312,11 +376,18 @@ impl TaskNoteArguments {
             }
             let candidate = self.candidate.ok_or_else(invalid)?;
             return match (self.op.as_str(), self.verdict, self.action) {
-                ("assess_guide", Some(verdict), None) => {
+                ("assess_guide", Some(verdict), None) if self.method.is_none() => {
                     Ok(TaskNoteRequest::AssessGuide { candidate, verdict })
                 }
                 ("manage_learning", None, Some(action)) => {
-                    Ok(TaskNoteRequest::ManageLearning { candidate, action })
+                    if (action == GuideLearningAction::RememberMethod) != self.method.is_some() {
+                        return Err(invalid());
+                    }
+                    Ok(TaskNoteRequest::ManageLearning {
+                        candidate,
+                        action,
+                        method: self.method,
+                    })
                 }
                 _ => Err(invalid()),
             };
@@ -518,7 +589,17 @@ impl TaskNoteRequest {
 
     pub fn validate(&self) -> Result<(), String> {
         match self {
-            Self::ManageLearning { candidate, .. } => {
+            Self::ManageLearning {
+                candidate,
+                action,
+                method,
+            } => {
+                if (*action == GuideLearningAction::RememberMethod) != method.is_some() {
+                    return Err("only remember_method requires method".into());
+                }
+                if let Some(method) = method {
+                    method.validate()?;
+                }
                 if candidate.len() != 32 || !candidate.bytes().all(|b| b.is_ascii_hexdigit()) {
                     return Err("manage_learning requires the exact offered candidate".into());
                 }
@@ -775,6 +856,46 @@ pub struct TaskNoteView {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn guide_methods_reject_unscoped_claims_and_command_mixing() {
+        let decode = TaskNoteRequest::from_tool_arguments;
+        let mut request = json!({"op":"manage_learning","candidate":"c".repeat(32),"action":"remember_method",
+            "method":{"focus":"Dispatcher","check":"trace_uses","principle":"Inspect the caller.","counterexample":"The default may be bypassed."}});
+        assert_eq!(
+            serde_json::to_value(decode(&request).unwrap()).unwrap(),
+            request
+        );
+        for (k, value) in [
+            ("focus", "a/b"),
+            ("check", "execute"),
+            ("principle", " bad"),
+            ("counterexample", "line\nline"),
+            ("extra", "new"),
+        ] {
+            let mut bad = request.clone();
+            bad["method"][k] = json!(value);
+            assert!(decode(&bad).is_err());
+        }
+        let mut bad = request.clone();
+        bad["method"]["principle"] = json!("认".repeat(86));
+        assert!(decode(&bad).is_err());
+        for (k, value) in [
+            ("action", "retire_method"),
+            ("action", "local"),
+            ("op", "list"),
+            ("op", "assess_guide"),
+            ("reply", "done"),
+        ] {
+            let mut bad = request.clone();
+            bad[k] = json!(value);
+            assert!(decode(&bad).is_err());
+        }
+        request.as_object_mut().unwrap().remove("method");
+        assert!(decode(&request).is_err());
+        request["action"] = json!("retire_method");
+        assert!(decode(&request).is_ok());
+    }
 
     #[test]
     fn learning_actions_have_an_exclusive_shape_and_allow_nullable_adapters() {

@@ -467,7 +467,12 @@ impl RuntimeActor {
                 ));
             }
         }
-        if let TaskNoteRequest::ManageLearning { candidate, action } = &request {
+        if let TaskNoteRequest::ManageLearning {
+            candidate,
+            action,
+            method,
+        } = &request
+        {
             if !self.services.deliberate_guides()
                 || self.checkpoint_store().is_none()
                 || identity.generation != self.state.generation
@@ -479,8 +484,13 @@ impl RuntimeActor {
             let owner = identity
                 .task_id
                 .ok_or_else(|| AgentError::InvalidRequest("missing task".into()))?;
-            let change =
-                turn.prepare_learning_control(owner, candidate, *action, identity.operation_id)?;
+            let change = turn.prepare_learning_control(
+                owner,
+                candidate,
+                *action,
+                method.as_deref(),
+                identity.operation_id,
+            )?;
             return Ok(NoteChange::Learning(Box::new(change)));
         }
         if let TaskNoteRequest::AssessGuide { candidate, verdict } = &request {
@@ -674,12 +684,17 @@ impl RuntimeActor {
             let verify = async {
                 let change = match &change {
                     NoteChange::Learning(edit) => {
+                        if let Some(expected) = edit.verify_check
+                            && !super::project_memory::current_check(&services, expected).await
+                        {
+                            return Err(AgentError::InvalidRequest("The failed check needs the same registered recipe and project inputs.".into()));
+                        }
                         if let Some(expected) = edit.verify_inputs
                             && management::confirmed_inputs(&services, edit.sample.key).await
                                 != Some(expected)
                         {
                             return Err(AgentError::InvalidRequest(
-                                "The trial needs the same published guide and confirmed source versions. Recheck the originals.".into(),
+                                "Learning needs the same published guide and confirmed source versions. Recheck the originals.".into(),
                             ));
                         }
                         return Ok(());
@@ -1068,6 +1083,7 @@ async fn persist_task_note(
                     visits: sample.visits,
                     replies: sample.replies(),
                     trial: change.trial,
+                    method: change.method,
                 })
                 .await;
         }
@@ -1124,6 +1140,19 @@ fn format_change_response(
                 "previous_visits":sample.visits, "previous_replies":sample.replies(),
                 "publication_changed":false, "notes_changed":false,"audit_history_preserved":true,
             });
+            if let Some(method) = change.method {
+                let retired = change.action == agent_contracts::GuideLearningAction::RetireMethod;
+                output.metadata["method"] = serde_json::json!({
+                    "revision":method.edit.revision, "revised":!retired && method.edit.replaces.is_some(),
+                    "retired":retired, "check":method.check, "basis":method.basis, "private_claim":true
+                });
+                output.metadata["paused"] = serde_json::json!(matches!(
+                    sample.state,
+                    Some(crate::execution::task_notes::guide_learning::State::Paused)
+                ));
+                output.metadata["session_eligible"] =
+                    serde_json::json!(sample.state.is_none() && !retired);
+            }
             if let Some(edit) = change.trial {
                 output.metadata["trial"] = serde_json::json!({
                     "revision":edit.revision, "revised":edit.replaces.is_some(),

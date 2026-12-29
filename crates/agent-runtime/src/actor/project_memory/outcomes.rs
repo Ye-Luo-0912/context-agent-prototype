@@ -8,6 +8,22 @@ use crate::execution::task_notes::{
 };
 use agent_contracts::{FileBodyWindow, ResourceFreshness};
 
+use crate::execution::task_notes::guide_outcomes::methods::{Grounding, State as MethodState, Use};
+use crate::execution::task_notes::guide_outcomes::results::Strategy;
+
+pub(in crate::actor) struct MethodSignal {
+    pub digest: ContentDigest,
+    pub exposure: Option<Use>,
+    pub state: MethodState,
+    pub recipe: Option<String>,
+}
+
+pub(in crate::actor) struct RouteLead {
+    pub shown: bool,
+    pub strategy: Option<Strategy>,
+    pub method: Option<Box<MethodSignal>>,
+}
+
 pub(super) struct Trace {
     owner: TaskId,
     key: Key,
@@ -29,6 +45,8 @@ pub(super) struct Trace {
     )>,
     strategy: Option<crate::execution::task_notes::guide_outcomes::results::Strategy>,
     trials: Vec<OperationId>,
+    method: Option<Box<MethodSignal>>,
+    grounding: Option<Box<Grounding>>,
     observed: Option<ContentDigest>,
     trial_state: Option<crate::execution::task_notes::guide_outcomes::trials::State>,
 }
@@ -103,6 +121,11 @@ impl ActiveTurn {
         Some((t.strategy?, t.observed?, t.trial_state))
     }
 
+    pub(super) fn received_method(&self, owner: TaskId) -> Option<&MethodSignal> {
+        self.received_strategy(owner)?;
+        self.project_recall.comparison.as_ref()?.method.as_deref()
+    }
+
     pub(super) fn guide_correction_seen(&self, owner: TaskId, key: Key) -> bool {
         use crate::execution::task_notes::guide_outcomes::results::Strategy;
         self.project_recall.comparison.as_ref().is_some_and(|t| {
@@ -137,10 +160,14 @@ impl ActiveTurn {
         owner: TaskId,
         op: OperationId,
         input: &ModelInput,
-        lead: bool,
-        strategy: Option<crate::execution::task_notes::guide_outcomes::results::Strategy>,
+        delivered: RouteLead,
         probes: Option<&[agent_contracts::VerificationProbe]>,
     ) {
+        let RouteLead {
+            shown: lead,
+            strategy,
+            method,
+        } = delivered;
         let recall = &mut self.project_recall;
         let current = self.execution.directive_revision;
         let end = self.turn_frame.steps.len();
@@ -188,6 +215,13 @@ impl ActiveTurn {
                 submitted: false,
                 original_through: None,
                 check: None,
+                method: method.filter(|h| {
+                    input.current_state_frame.iter().any(|m| {
+                        m.name.as_deref() == Some("working_method")
+                            && ContentDigest::sha256_bytes(m.content.as_bytes()) == h.digest
+                    })
+                }),
+                grounding: None,
                 observed: recall.result_offer.as_ref().map(|o| o.inputs),
                 trial_state: recall
                     .result_offer
@@ -256,6 +290,17 @@ impl ActiveTurn {
                 }
             }
         }
+        trace.grounding = super::pace::methods::grounding(
+            &self.turn_frame.steps[self.project_recall.lesson_start..],
+            input,
+            &trace.pages,
+            trace
+                .method
+                .as_ref()
+                .and_then(|m| m.exposure.as_ref())
+                .filter(|m| m.check == agent_contracts::GuideMethodCheck::TraceUses)
+                .map(|m| m.focus),
+        );
     }
 
     pub(super) fn consume_route(&mut self, op: OperationId) {
@@ -272,6 +317,12 @@ impl ActiveTurn {
         t.decisions = t.decisions.saturating_add(1);
         t.pages
             .retain(|w| self.view_usage.pressure.previous().contains(w));
+        if t.grounding
+            .as_ref()
+            .is_some_and(|g| usize::from(g.files) != t.pages.len())
+        {
+            t.grounding = None;
+        }
         if t.original_through.is_none()
             && self
                 .project_recall
@@ -526,6 +577,9 @@ impl ActiveTurn {
             strategy: trace.strategy,
             proposal: None,
             trials: trace.trials,
+            method: None,
+            method_use: trace.method.and_then(|m| m.exposure).map(Box::new),
+            grounding: trace.grounding,
             inputs,
             followup,
             suggestion,

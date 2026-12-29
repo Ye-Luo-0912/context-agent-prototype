@@ -12,12 +12,13 @@ use agent_contracts::{GuideResultView, ReplyResult};
 use serde_json::{Value, json};
 
 pub(super) struct Offer {
-    owner: TaskId,
-    key: Key,
-    results: Results,
+    pub(super) owner: TaskId,
+    pub(super) key: Key,
+    pub(super) results: Results,
+    pub(super) method: Option<crate::execution::task_notes::guide_outcomes::methods::Review>,
     pub(super) trial: Option<Review>,
     pub(super) inputs: ContentDigest,
-    recipe: Option<String>,
+    pub(super) recipe: Option<String>,
 }
 
 pub(in crate::actor) struct Advice {
@@ -302,20 +303,7 @@ impl RuntimeActor {
             && std::iter::once(current)
                 .chain(previous.clone().map(|(_, h)| h))
                 .any(|h| h.has_check(key, observed, identity))
-            && let Some(root) = self
-                .services
-                .verification_source_root()
-                .map(std::path::Path::to_owned)
-            && let Ok(Ok(Ok(digest))) = tokio::time::timeout(
-                std::time::Duration::from_millis(150),
-                tokio::task::spawn_blocking(move || {
-                    agent_workspace::Workspace::verification_source_digest(
-                        &root,
-                        agent_contracts::VerificationSourceScope::Project,
-                    )
-                }),
-            )
-            .await
+            && let Some(digest) = super::methods::project_digest(&self.services).await
         {
             recipe = Some(p.recipe_id.clone());
             verifier = Some((identity, digest));
@@ -323,6 +311,16 @@ impl RuntimeActor {
         // A reported problem or a matching native failure always has
         // priority over a prediction about cost.
         let results = current.results(owner, key, observed, verifier, previous.clone());
+        let method = if results.is_some() {
+            use crate::execution::task_notes::guide_outcomes::methods;
+            guide::quoted_names(text, true).and_then(|terms| {
+                let names = terms.into_iter().map(methods::token).collect::<Vec<_>>();
+                methods::Study::new(owner, key, current, previous.clone())?
+                    .current(observed, &names, verifier)
+            })
+        } else {
+            None
+        };
         let trial = if results.is_none() {
             let study = Study::new(owner, key, current, previous);
             Some(study.for_question(ContentDigest::sha256_bytes(text.as_bytes()), observed)?)
@@ -333,6 +331,7 @@ impl RuntimeActor {
             owner,
             key,
             trial,
+            method,
             inputs: observed,
             results: results.unwrap_or_default(),
             recipe,

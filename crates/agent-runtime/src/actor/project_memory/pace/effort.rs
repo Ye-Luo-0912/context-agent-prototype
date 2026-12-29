@@ -71,6 +71,74 @@ fn decide(
     })
 }
 
+/// Re-evaluate the next action after seeing the originals. Missing
+/// evidence and the last reply reservation override historical popularity.
+fn adapt(
+    mut ordinary: Choice,
+    state: crate::execution::task_notes::guide_outcomes::methods::State,
+    goal: Option<agent_contracts::GuideMethodCheck>,
+    fulfilled: bool,
+    available: bool,
+    strategy: Strategy,
+) -> Choice {
+    use crate::execution::task_notes::guide_outcomes::methods::State as Practice;
+    use agent_contracts::GuideMethodCheck as Kind;
+    if ordinary.action == "check_gap" {
+        return ordinary;
+    }
+    match state {
+        Practice::Counterexample => {
+            ordinary.reason = "method_counterexample";
+            return ordinary;
+        }
+        Practice::DifferentPriorities => {
+            ordinary.reason = "different_methods";
+            return ordinary;
+        }
+        Practice::Unused => {
+            ordinary.reason = "unused_method";
+            if ordinary.action == "independent_if_needed" {
+                ordinary.action = "compare_sources";
+                ordinary.guidance = "The older check was not observed on repeated occasions. Review current facts and state remaining gaps. Prior disuse alone is not a reason to delegate.";
+            }
+            return ordinary;
+        }
+        Practice::SourceWithdrawn => return ordinary,
+        _ => {}
+    }
+    if !fulfilled && available {
+        match goal {
+            Some(Kind::TraceUses) => {
+                return Choice {
+                    reason: "missing_use_check",
+                    action: "inspect_uses",
+                    guidance: "If a caller could change the answer, check actual uses of the named symbol. Do not infer callers from a definition alone. Otherwise answer with limits.",
+                };
+            }
+            Some(Kind::RecheckSuite) => {
+                return Choice {
+                    reason: "previous_failed_check",
+                    action: "consider_named_check",
+                    guidance: "Compare the expected behavior first. If the current task needs the named check and it is authorized, use its actual receipt. Otherwise leave it unverified.",
+                };
+            }
+            _ => {}
+        }
+    }
+    if fulfilled
+        && state == Practice::Supported
+        && !strategy.about_test()
+        && strategy != Strategy::RecheckBoth
+    {
+        return Choice {
+            reason: "reported_method_evidence",
+            action: "answer_if_supported",
+            guidance: "The selected evidence is now visible. Check every requested fact. Answer if supported, or resolve a specific gap. Earlier reports are not current proof.",
+        };
+    }
+    ordinary
+}
+
 impl RuntimeActor {
     /// Only invoked for the first fully visible, current native batch of
     /// originals. Match the exact versions even when a guide was bypassed.
@@ -110,13 +178,125 @@ impl RuntimeActor {
                         .as_array()
                         .is_some_and(|options| options.iter().any(|v| v == "independent"))
             });
-        decide(strategy, trial, actions, uncovered, independent)
+        let ordinary = decide(strategy, trial, actions, uncovered, independent)?;
+        let Some(signal) = turn.received_method(self.state.task_id?) else {
+            return Some(ordinary);
+        };
+        let goal = signal.exposure.as_ref().map(|u| u.check);
+        let (fulfilled, available) = if let Some(usage) = signal.exposure.as_ref() {
+            let Some(g) = super::methods::grounding(
+                turn.turn_frame
+                    .steps
+                    .get(turn.project_recall.lesson_start..)?,
+                input,
+                &windows,
+                Some(usage.focus),
+            ) else {
+                return Some(ordinary);
+            };
+            let Some(term) = g.terms.iter().find(|x| x.digest == usage.focus) else {
+                return Some(ordinary);
+            };
+            use agent_contracts::GuideMethodCheck as Kind;
+            match usage.check {
+                Kind::TraceUses => (
+                    term.traced,
+                    input.tool_schemas.iter().any(|s| {
+                        s.name == "search.grep"
+                            && s.risk == ToolRisk::ReadOnly
+                            && s.input_schema["properties"].get("literal").is_some()
+                    }),
+                ),
+                Kind::ReadTogether => (g.together, true),
+                Kind::RecheckSuite => (
+                    false,
+                    input.tool_schemas.iter().any(|s| {
+                        s.name == "verify.run"
+                            && s.input_schema["properties"]["recipe_id"]["enum"]
+                                .as_array()
+                                .is_some_and(|ids| {
+                                    ids.iter().any(|id| {
+                                        signal.recipe.as_deref().is_some_and(|recipe| id == recipe)
+                                    })
+                                })
+                    }),
+                ),
+            }
+        } else {
+            (false, false)
+        };
+        Some(adapt(
+            ordinary,
+            signal.state,
+            goal,
+            fulfilled,
+            available,
+            strategy,
+        ))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn guide_method_effort_favors_visible_gaps_and_observed_results_over_popularity() {
+        use crate::execution::task_notes::guide_outcomes::methods::State as Practice;
+        use agent_contracts::GuideMethodCheck as Kind;
+        let decide_again = |state, done, allowed, missing| {
+            let original = decide(Strategy::RecheckGuide, None, 5, missing, true).unwrap();
+            adapt(
+                original,
+                state,
+                Some(Kind::TraceUses),
+                done,
+                allowed,
+                Strategy::RecheckGuide,
+            )
+            .action
+        };
+        assert_eq!(
+            decide_again(Practice::Proposed, false, true, false),
+            "inspect_uses"
+        );
+        assert_eq!(
+            decide_again(Practice::Proposed, false, false, false),
+            "independent_if_needed"
+        );
+        assert_eq!(
+            decide_again(Practice::Supported, true, true, true),
+            "check_gap"
+        );
+        assert_eq!(
+            decide_again(Practice::Supported, true, true, false),
+            "answer_if_supported"
+        );
+        for state in [Practice::Counterexample, Practice::DifferentPriorities] {
+            assert_eq!(
+                decide_again(state, true, true, false),
+                "independent_if_needed"
+            );
+            let last = decide(Strategy::RecheckGuide, None, 1, false, false).unwrap();
+            assert_eq!(
+                adapt(last, state, None, false, false, Strategy::RecheckGuide).action,
+                "last_check"
+            );
+        }
+        let check = decide(Strategy::RecheckTest, None, 1, false, false).unwrap();
+        assert_eq!(
+            adapt(
+                check,
+                Practice::Observed,
+                Some(Kind::RecheckSuite),
+                false,
+                true,
+                Strategy::RecheckTest
+            )
+            .action,
+            "consider_named_check"
+        );
+    }
+
     #[test]
     fn guide_effort_preserves_the_reply_and_never_invents_a_child_slot() {
         let strategy = Strategy::RecheckGuide;

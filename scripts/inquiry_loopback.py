@@ -113,6 +113,8 @@ DELEGATE = ("research_request", {"question": QUESTION, "paths": PATHS, "max_deci
 CHILD_REPORT = "dock/units.py:2 rounds up. Check the entry conditions separately."
 CARDS = {
     "guide_learning",
+    "method_review",
+    "working_method",
     "source_recheck",
     "guide_alternative",
     "guide_maintenance",
