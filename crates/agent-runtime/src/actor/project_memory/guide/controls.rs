@@ -47,7 +47,7 @@ fn fit_trials(
         next.as_object_mut()?.remove("local_results");
     }
     if next.to_string().len() > 3072 {
-        // Up to 24 rows can coexist (holds, visits and outcomes). List
+        // Up to 26 rows, including two independent reviews. List
         // each action name once with its exact zero-based row indices.
         next["optional"] = json!(
             "Use one action alone with the row candidate. Local, pause, forget and resume affect only this task's contributions."
@@ -58,6 +58,12 @@ fn fit_trials(
         });
         if next.to_string().len() > 3072 {
             next.as_object_mut()?.remove("withdraw_trial");
+        }
+        if next.to_string().len() > 3072 {
+            // Keep every address, review count and action even when
+            // revision numbers occupy all twenty decimal digits.
+            next["optional"] = json!("One action with the row candidate.");
+            next["route_trials"].as_object_mut()?.remove("optional");
         }
         return (next.to_string().len() <= 3072).then_some(next);
     }
@@ -276,7 +282,11 @@ impl RuntimeActor {
         let mut rows = Vec::new();
         let mut offered = Vec::new();
         let mut results = Vec::new();
+        let mut independent = Vec::new();
         for sample in samples {
+            if sample.independent > 0 {
+                independent.push((rows.len(), sample.independent));
+            }
             let candidate = management::fresh_token();
             let key = sample.key;
             let state = sample
@@ -312,6 +322,10 @@ impl RuntimeActor {
             "op":"manage_learning",
             "optional":"Use one action and candidate alone now. Local limits these statistics to this task. Pause hides them and stops recording. Forget drops them and stays paused. Resume lets this session use retained and future samples. Notes, publications and audit history stay intact."
         });
+        if !independent.is_empty() {
+            listing["independent_replies"] =
+                json!({"columns":["row_index","count"],"rows":independent});
+        }
         // Do not lose a management action to make room for statistics.
         if !results.is_empty() {
             listing["local_results"] = json!({
@@ -629,7 +643,7 @@ mod tests {
 
     #[test]
     fn guide_trial_listing_never_hides_the_last_candidate_or_adds_an_action() {
-        for total in [8usize, 16, 24] {
+        for total in [8usize, 16, 24, 26] {
             let rows: Vec<_> = (0..total)
                 .map(|i| {
                     json!([
@@ -643,11 +657,15 @@ mod tests {
                     ])
                 })
                 .collect();
-            let basic = json!({
+            let mut basic = json!({
                 "columns":["memory_prefix","revision","learning","visits","via_guide","direct","candidate"],
                 "rows":rows,"tool":"task_notes","op":"manage_learning","optional":"x".repeat(280),
                 "local_results": {"columns":"x".repeat(140),"rows":[[1,0,1,0,0]]}
             });
+            if total == 26 {
+                basic["independent_replies"] =
+                    json!({"columns":["row_index","count"],"rows":[[16,1],[17,1]]});
+            }
             let details:Vec<_>=(total-8..total).map(|i| {
                 let mut actions=trials::ACTIONS.to_vec();
                 actions.remove(i%4);
@@ -679,7 +697,8 @@ mod tests {
                     );
                 }
             }
-            if total == 24 {
+            assert_eq!(shown["independent_replies"], basic["independent_replies"]);
+            if total >= 24 {
                 assert!(trials["rows_by_action"].is_object());
             }
         }

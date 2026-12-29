@@ -50,6 +50,24 @@ fn has_list(input: &ModelInput) -> bool {
     })
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Calibration {
+    pub profile: ContentDigest,
+    pub experience: crate::execution::task_notes::guide_outcomes::methods::calibration::Experience,
+    pub mode: agent_contracts::EffortGuidance,
+}
+
+const FORECASTS: [&str; 3] = ["originals", "check", "independent"];
+
+pub(super) fn forecast_offered(input: &ModelInput) -> bool {
+    input.tool_schemas.iter().any(|s| {
+        s.name == "fs.read"
+            && s.risk == ToolRisk::ReadOnly
+            && s.input_schema["properties"]["method_fit"]["enum"] == json!(FIT_OPTIONS)
+            && s.input_schema["properties"]["read_expectation"]["enum"] == json!(FORECASTS)
+    })
+}
+
 const FIT_OPTIONS: [&str; 6] = [
     "apply",
     "different",
@@ -175,6 +193,20 @@ impl RuntimeActor {
                 "type":"string","enum":FIT_OPTIONS,
                 "description":"Optional on one read in the first batch. Compare working_method.purpose with this request. Only apply accepts. No grade or action."
             }));
+            // A forecast is possible only before the very first tool. Do
+            // not pay for it on every later read, search and draft review.
+            if offered
+                && turn
+                    .project_recall
+                    .result_offer
+                    .as_ref()
+                    .is_some_and(|o| o.owner == owner && o.calibration.is_some())
+            {
+                props.insert("read_expectation".into(), json!({
+                    "type":"string","enum":FORECASTS,
+                    "description":"Optional with method_fit=apply on that read. Predict sufficient originals, further check or independent review. Reassess later."
+                }));
+            }
         }
     }
 
@@ -258,6 +290,7 @@ impl RuntimeActor {
             && owner_menu.is_some_and(|m| (m.existing.is_some() && !m.delayed) || m.can_skip());
         let mut body = json!({"budget_basis":basis,"tool_rounds_at_most":rounds});
         let mut active = None;
+        let mut calibration = None;
         if let Some(review) = &offer.method {
             body["state"] = json!(review.state);
             body["sources"] = json!(review.contributors);
@@ -271,6 +304,20 @@ impl RuntimeActor {
             {
                 usage.read_first = None;
                 usage.related = None;
+            }
+            let caution = offer
+                .calibration
+                .filter(|c| c.experience.needs_caution() && forecast_offered(input));
+            if let Some(m) = exposure.as_mut()
+                && caution.is_some()
+            {
+                // A scoped exception suppresses a shortcut for this profile.
+                // Do not mutate the shared practice or erase its exception.
+                if let Some(shared) = m.related.as_deref().and_then(|r| r.generalized) {
+                    body["unless"] = json!(shared.unless);
+                }
+                m.read_first = None;
+                m.related = None;
             }
             let mut hint = match review.state {
                 State::DifferentPriorities => {
@@ -395,7 +442,84 @@ impl RuntimeActor {
                     }
                 }
             }
+            if let Some(c) = caution
+                && exposure.is_some()
+                && review.expanded == 0
+            {
+                let e = c.experience;
+                body["reason"] = json!("prior_gap");
+                hint = if e.independent_corrected > 0 {
+                    "An answer with independent review still needed correction. Verify the interpretation against the current originals."
+                } else if e.checked_corrected > 0 {
+                    "An extra check did not settle a prior answer. Separate a missing fact from a disputed interpretation before choosing a review."
+                } else {
+                    "A reply on this setup needed correction or wider evidence. Check the actual conditions before stopping."
+                };
+            }
+            // A prior correction alone does not prove a missing caller.
+            // Require a rated wider read on this profile and exact case.
+            // Do not copy the old path or manufacture an extra tool.
+            if let Some(c) = caution
+                && c.experience.expanded > 0
+                && exposure.as_ref().is_some_and(|m| {
+                    m.check == Kind::TraceUses
+                        && matches!(
+                            m.purpose,
+                            Some(
+                                agent_contracts::GuideMethodPurpose::Behavior
+                                    | agent_contracts::GuideMethodPurpose::Callers
+                                    | agent_contracts::GuideMethodPurpose::Exception
+                            )
+                        )
+                })
+                && body.get("arguments").is_some()
+                && rounds >= 2
+            {
+                body["start_with"] = json!("search");
+                hint = "A past search reached a caller outside the known pages. If an override matters, search first, then read relevant matches together. Confirm current behavior.";
+            }
             body["optional"] = json!(hint);
+            if body.get("limited").is_none()
+                && let Some(c) = offer.calibration
+                && (exposure.is_none() || forecast_offered(input))
+            {
+                let e = c.experience;
+                if exposure.is_some() {
+                    body["forecast"] = json!("read_expectation");
+                }
+                if e != Default::default() {
+                    body["same_profile"] = json!(e);
+                }
+                let familiar = exposure.as_ref().is_some_and(|m| {
+                    use crate::execution::task_notes::guide_outcomes::related::Stage;
+                    m.check == Kind::ReadTogether
+                        || m.read_first.is_some()
+                        || m.related
+                            .as_deref()
+                            .is_some_and(|r| r.stage == Stage::Supported)
+                });
+                use agent_contracts::GuideMethodPurpose as Purpose;
+                if e.can_shorten
+                    && matches!(
+                        review.purpose,
+                        Some(Purpose::Definition | Purpose::Behavior)
+                    )
+                    && familiar
+                    && c.mode == agent_contracts::EffortGuidance::Adaptive
+                    && review.expanded == 0
+                    && !review.value.related.has_correction()
+                    && !review.value.current_read_corrected
+                    && !review.value.related.prefer_search
+                    && strategy != Strategy::RecheckBoth
+                {
+                    body.as_object_mut()?.remove("observations");
+                    body.as_object_mut()?.remove("sources");
+                    body["optional"] = json!(
+                        "Check the purpose, actual branch and exceptions. Stop if supported."
+                    );
+                }
+                calibration = Some(c);
+            }
             if body.get("limited").is_none() {
                 active = Some((exposure, review.state));
             }
@@ -426,11 +550,21 @@ impl RuntimeActor {
         if can_manage {
             body["review"] = json!({"tool":self.services.model_transport().model_tool_name("task.notes"),"op":"list"});
         }
-        if body.get("purpose").is_some() && body.to_string().len() > 768 {
+        if (body.get("purpose").is_some() || calibration.is_some()) && body.to_string().len() > 768
+        {
             body.as_object_mut()?.remove("observations");
         }
         if body.to_string().len() > 768 {
             body.as_object_mut()?.remove("review");
+        }
+        if body.to_string().len() > 768
+            && let Some(c) = calibration
+        {
+            // Never evict the underlying practice to make room for statistics.
+            body.as_object_mut()?.remove("same_profile");
+            if c.experience.needs_caution() {
+                body["prior_gap"] = json!(true);
+            }
         }
         let content = body.to_string();
         if content.len() > 768 {
@@ -439,6 +573,7 @@ impl RuntimeActor {
         let signal = active.map(|(exposure, state)| {
             Box::new(MethodSignal {
                 exposure,
+                calibration,
                 related_problem: offer
                     .method
                     .as_ref()

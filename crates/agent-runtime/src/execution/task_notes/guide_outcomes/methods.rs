@@ -24,6 +24,7 @@ pub(crate) use reflection::Attention;
 pub(super) use returns::Samples;
 pub(crate) use returns::{Accounting, Demand};
 pub(crate) use strategy::{StrategyOffer, StrategyState};
+pub(crate) mod calibration;
 mod judgment;
 use agent_contracts::{GuideMethodControl as Control, GuideMethodState as Status};
 pub(crate) use judgment::{Expansion, Fit, Judgments};
@@ -139,6 +140,9 @@ pub(crate) struct Use {
     /// Excluded from all comparable savings and adoption counts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expanded: Option<Box<Expansion>>,
+    /// Optional first-packet decision, scoped to the configured profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forecast: Option<Box<calibration::Forecast>>,
     pub focus: ContentDigest,
     pub check: Kind,
 }
@@ -202,6 +206,7 @@ impl Outcome {
             })
             && self.method_use.as_deref().is_none_or(|m| {
                 m.valid_fit(self)
+                    && (m.forecast.is_none() || self.effort().is_some())
                     && m.when_quoted != Some(m.focus)
                     && (m.scope.is_none()
                         || (m.when_quoted.is_none() && m.check != Kind::RecheckSuite))
@@ -569,6 +574,7 @@ impl Review {
             fit: None,
             after_read: None,
             expanded: None,
+            forecast: None,
             check: self.kind,
         })
     }

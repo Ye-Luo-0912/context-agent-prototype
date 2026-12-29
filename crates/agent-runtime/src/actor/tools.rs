@@ -1858,6 +1858,15 @@ impl RuntimeActor {
                             .consumed(windows, turn.turn_frame.steps.len());
                         turn.consume_review_focus(completion.operation.operation_id);
                         turn.consume_learning(completion.operation.operation_id);
+                        if self.services.effort_profile().is_some() {
+                            turn.project_recall.prior_parent_cache = super::research::parent_cache(
+                                completion.operation.operation_id,
+                                &usage,
+                            )
+                            .map(|(input, cached)| {
+                                (turn.execution.directive_revision, input, cached)
+                            });
+                        }
                         if turn.project_recall.lesson_pending.take()
                             == Some(completion.operation.operation_id)
                         {

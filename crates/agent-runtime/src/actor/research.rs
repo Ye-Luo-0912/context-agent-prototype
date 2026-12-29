@@ -9,6 +9,10 @@ use agent_contracts::{
     ResearchStopReason,
 };
 
+pub(super) fn parent_cache(operation: OperationId, usage: &ModelUsage) -> Option<(u64, u64)> {
+    spend::Observed::single_cache(operation, usage)
+}
+
 const MAX_CHILD_OUTPUT_TOKENS: usize = 768;
 const LOCAL_WORK_TIMEOUT: Duration = Duration::from_secs(2);
 mod spend;
@@ -151,6 +155,45 @@ impl ResearchState {
     pub(super) fn excerpts_received(&self, revision: u64) -> bool {
         self.reply_basis.consumed == Some((revision, HandoffView::AllTargetExcerpts))
             && self.parent_targets().is_some()
+    }
+
+    /// The first parent packet after a real independent request must
+    /// carry the complete checked handoff. A restored handoff, missing
+    /// spend receipt or unmatched revision cannot earn comparison credit.
+    pub(super) fn reviewed_decisions(
+        &self,
+        revision: u64,
+        through: usize,
+        pages: &[agent_contracts::FileBodyWindow],
+    ) -> Option<u16> {
+        if self.independent_at != Some((revision, through.checked_sub(1)?))
+            || !self.excerpts_received(revision)
+            || self.decisions < 2
+            || self.cost.for_turn(self.decisions).is_none()
+        {
+            return None;
+        }
+        let (goal, coverage) = self.parent_targets()?;
+        if goal.intent != agent_contracts::ResearchIntent::Independent || goal.targets.is_empty() {
+            return None;
+        }
+        let versions = coverage
+            .revisions()
+            .collect::<std::collections::BTreeMap<_, _>>();
+        if versions.is_empty()
+            || goal.targets.iter().any(|t| !versions.contains_key(&t.path))
+            || versions.iter().any(|(path, rev)| {
+                !pages.iter().any(|w| {
+                    w.complete
+                        && w.covers_file
+                        && w.path == *path
+                        && w.revision.as_ref() == Some(rev)
+                })
+            })
+        {
+            return None;
+        }
+        u16::try_from(self.decisions).ok()
     }
 
     pub(super) fn handoff_received(&self, revision: u64) -> bool {

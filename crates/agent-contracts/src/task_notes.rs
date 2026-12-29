@@ -127,6 +127,45 @@ pub enum ReplyResult {
     Withdrawn,
 }
 
+/// Operator preference. Never inferred from a reply, forecast or grade.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum EffortGuidance {
+    #[default]
+    Off,
+    Adaptive,
+    Detailed,
+}
+
+/// Optional prediction on an initial read. Neither a command nor a grade.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideExpectation {
+    Originals,
+    Check,
+    Independent,
+}
+
+/// Actual evidence acquired by the parent before committing its reply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideInvestigation {
+    Originals,
+    Search,
+    Verification,
+    Expanded,
+    Independent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideEffort {
+    pub expected: GuideExpectation,
+    pub observed: GuideInvestigation,
+    /// Includes the reply and any ordinary draft reviews.
+    pub parent_decisions: u16,
+    pub child_decisions: u16,
+}
+
 /// A bounded operator view. No earlier question, response, or file names
 /// are needed to locate a committed turn and review its result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,6 +176,8 @@ pub struct GuideResultView {
     pub guide_revision: u64,
     pub used_guide: bool,
     pub read_followup: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<GuideEffort>,
     /// Observed recipe exit only. This is independent of the operator's report.
     pub check_passed: Option<bool>,
     /// Existing reports may be withdrawn while paused.

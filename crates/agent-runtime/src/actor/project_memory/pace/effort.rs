@@ -192,6 +192,78 @@ fn reassess(fit: Option<Fit>, can_trace: bool, ordinary: Choice) -> Choice {
     }
 }
 
+/// Reconsider a forecast only *after* confirming the original pages in
+/// this packet. A review can challenge reasoning, never supply an
+/// unobserved caller or turn an old check into current verification.
+fn calibrate(
+    prior: crate::execution::task_notes::guide_outcomes::methods::calibration::Experience,
+    expected: Option<agent_contracts::GuideExpectation>,
+    actions: usize,
+    independent: bool,
+    trace: bool,
+) -> Option<Choice> {
+    use agent_contracts::GuideExpectation as Expect;
+    if prior.independent_corrected > 0 && expected == Some(Expect::Independent) {
+        return Some(Choice {
+            reason: "review_needed_correction",
+            action: "compare_sources",
+            guidance: "An independently reviewed answer still needed correction. Check the actual branch yourself. Report any uncertainty.",
+        });
+    }
+    if (prior.expanded > 0 || prior.originals_corrected > 0) && trace && actions >= 2 {
+        return Some(Choice {
+            reason: if prior.expanded > 0 {
+                "broader_read_seen"
+            } else {
+                "originals_needed_correction"
+            },
+            action: "inspect_uses",
+            guidance: "Earlier answers on this setup needed wider evidence or correction. Check whether a real caller changes this answer. Trace only a decisive gap.",
+        });
+    }
+    if expected == Some(Expect::Independent) || prior.checked_corrected > 0 {
+        if actions >= 3 && independent && prior.independent_corrected == 0 {
+            return Some(Choice {
+                reason: if prior.checked_corrected > 0 {
+                    "check_needed_correction"
+                } else {
+                    "review_forecast"
+                },
+                action: "independent_if_needed",
+                guidance: "Reassess the disputed inference first. For a material ambiguity, consider a neutral independent question on the authorized sources. Otherwise answer if supported.",
+            });
+        }
+        return Some(Choice {
+            reason: "review_limited",
+            action: "compare_sources",
+            guidance: "Compare the decisive conditions directly. Preserve the reply and identify any unresolved inference.",
+        });
+    }
+    if prior.originals_corrected > 0 || prior.expanded > 0 || prior.independent_corrected > 0 {
+        return Some(Choice {
+            reason: "prior_gap",
+            action: "compare_sources",
+            guidance: "Check the exceptional condition against the current facts. Keep time to answer. Identify any remaining gap.",
+        });
+    }
+    if expected == Some(Expect::Check) {
+        return Some(if trace && actions >= 2 {
+            Choice {
+                reason: "check_forecast",
+                action: "inspect_uses",
+                guidance: "You expected an extra check. If a caller still matters, trace its actual behavior. Otherwise answer from the current evidence.",
+            }
+        } else {
+            Choice {
+                reason: "check_forecast",
+                action: "compare_sources",
+                guidance: "Reconsider whether a further check would change the conclusion. Check only a specific missing fact or state the limit.",
+            }
+        });
+    }
+    None
+}
+
 impl ActiveTurn {
     /// Recover a literal only from this task's own current question.
     pub(super) fn method_search_name(&self, owner: TaskId) -> Option<&str> {
@@ -328,16 +400,47 @@ impl RuntimeActor {
                         return Some(ordinary);
                     }
                     let fit = turn.pending_fit(self.state.task_id?);
+                    let can_trace = !term.traced
+                        && actions >= 2
+                        && usage.check == agent_contracts::GuideMethodCheck::TraceUses
+                        && input.tool_schemas.iter().any(|t| {
+                            t.name == "search.grep"
+                                && t.risk == ToolRisk::ReadOnly
+                                && t.input_schema["properties"].get("literal").is_some()
+                        });
                     if fit != Some(Fit::Apply) {
-                        let can_trace = !term.traced
-                            && actions >= 2
-                            && usage.check == agent_contracts::GuideMethodCheck::TraceUses
-                            && input.tool_schemas.iter().any(|t| {
-                                t.name == "search.grep"
-                                    && t.risk == ToolRisk::ReadOnly
-                                    && t.input_schema["properties"].get("literal").is_some()
-                            });
                         return Some(reassess(fit, can_trace, ordinary));
+                    }
+                    use agent_contracts::GuideMethodPurpose as Purpose;
+                    if signal.calibration.is_some() {
+                        if usage.purpose == Some(Purpose::Verification) {
+                            return Some(reassess(Some(Fit::Verify), false, ordinary));
+                        }
+                        if usage.purpose == Some(Purpose::Callers) && !term.traced {
+                            return Some(reassess(Some(Fit::TraceCallers), can_trace, ordinary));
+                        }
+                    }
+                    let expectation = turn
+                        .pending_forecast(self.state.task_id?)
+                        .map(|p| p.expected);
+                    if matches!(usage.purpose, Some(Purpose::Definition|Purpose::Behavior))
+                        && signal.calibration.is_some_and(|c|c.experience.reconsider_check)
+                        && signal.state==crate::execution::task_notes::guide_outcomes::methods::State::Supported
+                        && usage.check==agent_contracts::GuideMethodCheck::ReadTogether
+                        && expectation==Some(agent_contracts::GuideExpectation::Check)
+                        && !strategy.about_test() && strategy!=Strategy::RecheckBoth {
+                        return Some(Choice{
+                            reason:"reconsider_check",action:"answer_if_supported",
+                            guidance:"Earlier readers on this setup expected more checks but delivered useful replies from the originals. Verify each requested fact. Stop if supported, or check a decisive gap."
+                        });
+                    }
+                    if let Some(c) = signal.calibration
+                        && !term.traced
+                        && !strategy.about_test()
+                        && let Some(advice) =
+                            calibrate(c.experience, expectation, actions, independent, can_trace)
+                    {
+                        return Some(advice);
                     }
                 }
                 if let Some(test) = usage.related.as_deref() {
@@ -457,6 +560,48 @@ impl RuntimeActor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn guide_calibration_reserves_reply_and_challenges_disputed_review() {
+        use crate::execution::task_notes::guide_outcomes::methods::calibration::Experience;
+        use agent_contracts::GuideExpectation as Expect;
+        let mut e = Experience::default();
+        assert!(calibrate(e, None, 4, true, true).is_none());
+        let expected = Some(Expect::Independent);
+        for (actions, allowed) in [(2, true), (5, false)] {
+            assert_eq!(
+                calibrate(e, expected, actions, allowed, true)
+                    .unwrap()
+                    .reason,
+                "review_limited"
+            );
+        }
+        assert_eq!(
+            calibrate(e, expected, 3, true, true).unwrap().action,
+            "independent_if_needed"
+        );
+        e.originals_corrected = 1;
+        assert_eq!(
+            calibrate(e, expected, 3, true, true).unwrap().action,
+            "inspect_uses"
+        );
+        assert_eq!(
+            calibrate(e, Some(Expect::Originals), 1, false, true)
+                .unwrap()
+                .action,
+            "compare_sources"
+        );
+        e.independent_corrected = 1;
+        assert_eq!(
+            calibrate(e, expected, 5, true, false).unwrap().reason,
+            "review_needed_correction"
+        );
+        e.checked_corrected = 1;
+        assert_ne!(
+            calibrate(e, None, 5, true, false).unwrap().action,
+            "independent_if_needed"
+        );
+    }
+
     #[test]
     fn guide_method_effort_favors_visible_gaps_and_observed_results_over_popularity() {
         use crate::execution::task_notes::guide_outcomes::methods::State as Practice;

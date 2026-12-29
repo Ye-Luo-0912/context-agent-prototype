@@ -46,25 +46,81 @@ fn room(local: usize, feedback: Option<agent_contracts::CumulativeBudgetFeedback
 }
 
 impl RuntimeActor {
+    /// Optional, separately priced context. Only the earlier parent
+    /// dispatch has cache measurements. A pack estimate is neither a
+    /// provider limit nor a forecast about the next request.
+    pub(in crate::actor) fn cost_context(
+        &self,
+        note: &ModelMessage,
+        headroom: usize,
+    ) -> Option<ModelMessage> {
+        self.services.effort_profile()?;
+        let turn = self.state.turn.as_ref()?;
+        let rev = turn.execution.directive_revision;
+        if turn.project_recall.directive_revision != Some(rev) {
+            return None;
+        }
+        let mut data: serde_json::Value = serde_json::from_str(&note.content).ok()?;
+        // Delivery costs matter at a real decision boundary even when a
+        // counterexample has suspended the method (and its forecast).
+        let cap = match note.name.as_deref()? {
+            "evidence_pace"
+                if data.get("whole_files_in_last_batch").is_some()
+                    || data.get("effort").is_some()
+                    || data.get("uncovered_targets").is_some() =>
+            {
+                768
+            }
+            "investigation_status" => 640,
+            _ => return None,
+        };
+        let mut cost = json!({"pack_tokens_left_est_before_hint":headroom,"parent_reserve":self.parent_reserve()});
+        if let Some((_, total, cached)) = turn
+            .project_recall
+            .prior_parent_cache
+            .filter(|v| v.0 == rev)
+        {
+            cost["previous_parent_input"] = json!({"total":total,"cached":cached});
+        }
+        data["space"] = cost;
+        if data.to_string().len() > cap {
+            data["space"]
+                .as_object_mut()?
+                .remove("previous_parent_input");
+        }
+        let content = data.to_string();
+        (content.len() <= cap).then(|| ModelMessage {
+            content,
+            ..note.clone()
+        })
+    }
+
+    fn available_room(&self) -> Option<Room> {
+        let local = self
+            .decision_round_limit()
+            .saturating_sub(self.research_decisions_used());
+        let mut r = room(
+            local,
+            self.services.model_transport().cumulative_budget_feedback(),
+        )?;
+        if self.services.effort_profile().is_some() {
+            r.actions = r
+                .actions
+                .saturating_sub(self.parent_reserve().saturating_sub(1));
+        }
+        Some(r)
+    }
     pub(in crate::actor) fn trial_room(&self) -> Option<(usize, &'static str)> {
         if !self.inspection_context(true) {
             return None;
         }
-        let local = self
-            .decision_round_limit()
-            .saturating_sub(self.research_decisions_used());
-        let feedback = self.services.model_transport().cumulative_budget_feedback();
-        room(local, feedback).map(|r| (r.actions, r.basis))
+        self.available_room().map(|r| (r.actions, r.basis))
     }
 
     /// A lookup is useful only when a read and a reply can still follow it.
     pub(super) fn can_follow_lookup(&self) -> bool {
-        room(
-            self.decision_round_limit()
-                .saturating_sub(self.research_decisions_used()),
-            self.services.model_transport().cumulative_budget_feedback(),
-        )
-        .is_some_and(|budget| budget.actions >= 2)
+        self.available_room()
+            .is_some_and(|budget| budget.actions >= 2)
     }
 
     fn ready_choice(
@@ -115,11 +171,7 @@ impl RuntimeActor {
         {
             return None;
         }
-        let room = room(
-            self.decision_round_limit()
-                .saturating_sub(self.research_decisions_used()),
-            self.services.model_transport().cumulative_budget_feedback(),
-        )?;
+        let room = self.available_room()?;
         if room.actions == 0 {
             return None;
         }

@@ -46,6 +46,27 @@ pub(crate) struct Feedback {
 }
 
 impl Feedback {
+    /// A report never overwrites a later operator decision, including
+    /// withdrawal. All classes of retained answers share these rules.
+    pub(crate) fn revised(
+        current: Option<Self>,
+        expected: u64,
+        result: ReplyResult,
+        paused: bool,
+    ) -> Option<Self> {
+        if current.map_or(0, |f| f.revision) != expected
+            || current.is_some_and(|f| f.result == result)
+            || (current.is_none() && result == ReplyResult::Withdrawn)
+            || (result != ReplyResult::Withdrawn && paused)
+        {
+            return None;
+        }
+        Some(Self {
+            revision: expected.checked_add(1)?,
+            result,
+        })
+    }
+
     pub(super) fn valid(self) -> bool {
         self.revision > 0 && (self.result != ReplyResult::Withdrawn || self.revision > 1)
     }
@@ -127,6 +148,7 @@ impl Outcome {
             guide_revision: self.key.revision,
             used_guide: self.route == Route::Guide,
             read_followup: self.followup.is_some(),
+            effort: self.effort(),
             check_passed: self.check.map(|c| c.passed),
             learning_paused: holds.paused(self.key),
             feedback_revision: self.feedback.map_or(0, |f| f.revision),
@@ -217,17 +239,10 @@ impl History {
             .iter_mut()
             .find(|r| r.turn == turn && r.owner == owner && r.inputs.is_some())
             .ok_or_else(unavailable)?;
-        let current = row.feedback;
-        if current.map_or(0, |f| f.revision) != expected
-            || current.is_some_and(|f| f.result == result)
-            || (current.is_none() && result == ReplyResult::Withdrawn)
-            || (result != ReplyResult::Withdrawn && holds.paused(row.key))
-        {
-            return Err(unavailable());
-        }
-        let revision = expected.checked_add(1).ok_or_else(unavailable)?;
-        row.feedback = Some(Feedback { revision, result });
-        Ok((next, revision))
+        let feedback = Feedback::revised(row.feedback, expected, result, holds.paused(row.key))
+            .ok_or_else(unavailable)?;
+        row.feedback = Some(feedback);
+        Ok((next, feedback.revision))
     }
 
     /// One vote per contributing task and route. A reported problem

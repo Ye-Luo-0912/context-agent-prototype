@@ -8,6 +8,7 @@ use crate::execution::task_notes::{
 };
 use agent_contracts::{FileBodyWindow, ResourceFreshness};
 
+use crate::execution::task_notes::guide_outcomes::methods::calibration::{Forecast, Reviewed};
 use crate::execution::task_notes::guide_outcomes::methods::{
     Expansion, Fit, Grounding, State as MethodState, Use,
 };
@@ -16,6 +17,7 @@ use crate::execution::task_notes::guide_outcomes::results::Strategy;
 pub(in crate::actor) struct MethodSignal {
     pub digest: ContentDigest,
     pub exposure: Option<Use>,
+    pub(super) calibration: Option<super::methods::Calibration>,
     pub related_problem: bool,
     pub state: MethodState,
     pub recipe: Option<String>,
@@ -25,6 +27,7 @@ pub(in crate::actor) struct RouteLead {
     pub shown: bool,
     pub strategy: Option<Strategy>,
     pub method: Option<Box<MethodSignal>>,
+    pub complete_independent: bool,
 }
 
 pub(super) struct Trace {
@@ -50,6 +53,9 @@ pub(super) struct Trace {
     trials: Vec<OperationId>,
     method: Option<Box<MethodSignal>>,
     fit_available: bool,
+    forecast: Option<Forecast>,
+    staged_review: bool,
+    child_decisions: Option<u16>,
     read_fit: Option<Fit>,
     reconsider: bool,
     after_read: Option<Fit>,
@@ -182,6 +188,38 @@ impl ActiveTurn {
         serde_json::from_value(serde_json::Value::String(first.into())).ok()
     }
 
+    /// This prediction must precede all observations, on the exact
+    /// initial read that accepted the method. A late annotation after a
+    /// search cannot turn acquired knowledge into foresight.
+    pub(super) fn pending_forecast(&self, owner: TaskId) -> Option<Forecast> {
+        let trace = self.project_recall.comparison.as_ref()?;
+        if trace.decisions != 1
+            || trace.through != self.project_recall.lesson_start
+            || self.pending_fit(owner) != Some(Fit::Apply)
+        {
+            return None;
+        }
+        let profile = self.received_method(owner)?.calibration?.profile;
+        let TurnFrameStep::AssistantToolCalls { calls, .. } =
+            self.turn_frame.steps.get(trace.through)?
+        else {
+            return None;
+        };
+        let mut selected = calls
+            .iter()
+            .filter(|c| c.arguments.get("read_expectation").is_some());
+        let call = selected.next()?;
+        if selected.next().is_some() || call.arguments["method_fit"] != "apply" {
+            return None;
+        }
+        let expected = match call.arguments["read_expectation"].as_str()? {
+            "originals" => agent_contracts::GuideExpectation::Originals,
+            "check" => agent_contracts::GuideExpectation::Check,
+            "independent" => agent_contracts::GuideExpectation::Independent,
+            _ => return None,
+        };
+        Some(Forecast { profile, expected })
+    }
     fn pending_expansion(&self, owner: TaskId, input: &ModelInput) -> Option<Box<Expansion>> {
         let usage = self.received_method(owner)?.exposure.as_ref()?;
         let trace = self.project_recall.comparison.as_ref()?;
@@ -299,10 +337,12 @@ impl ActiveTurn {
     ) {
         let RouteLead {
             shown: lead,
+            complete_independent,
             strategy,
             method,
         } = delivered;
         let fit = self.pending_fit(owner);
+        let forecast = self.pending_forecast(owner);
         let exception = self.pending_exception(owner);
         let expansion = self.pending_expansion(owner, input);
         let recall = &mut self.project_recall;
@@ -359,6 +399,9 @@ impl ActiveTurn {
                     })
                 }),
                 fit_available: false,
+                forecast: None,
+                staged_review: false,
+                child_decisions: None,
                 read_fit: None,
                 reconsider: false,
                 after_read: None,
@@ -396,6 +439,23 @@ impl ActiveTurn {
         {
             self.project_recall.comparison = None;
             return;
+        }
+        trace.staged_review = complete_independent
+            && trace.decisions == 2
+            && trace.forecast.is_some()
+            && trace.through.checked_add(2) == Some(end)
+            && input
+                .current_state_frame
+                .iter()
+                .any(|m| m.name.as_deref() == Some("research_check"));
+        if trace.decisions == 0
+            && !super::methods::forecast_offered(input)
+            && let Some(m) = trace.method.as_mut()
+        {
+            m.calibration = None;
+        }
+        if trace.decisions == 1 {
+            trace.forecast = forecast;
         }
         if let Some(check) = checked {
             trace.check = Some((end - 1, check));
@@ -480,6 +540,32 @@ impl ActiveTurn {
             .is_some_and(|g| usize::from(g.files) != t.pages.len())
         {
             t.grounding = None;
+        }
+        if t.decisions == 2 && t.forecast.is_some() {
+            let original = crate::execution::task_notes::guide_outcomes::results::inputs(
+                t.pages
+                    .iter()
+                    .map(|w| (w.path.as_str(), w.revision.as_deref().unwrap_or_default())),
+            );
+            if original.is_none()
+                || original != t.observed
+                || !t
+                    .method
+                    .as_ref()
+                    .and_then(|m| m.exposure.as_ref())
+                    .is_some_and(|m| {
+                        t.grounding
+                            .as_deref()
+                            .is_some_and(|g| m.supports_judgment(g))
+                    })
+            {
+                t.forecast = None;
+            }
+        }
+        if t.staged_review {
+            t.child_decisions = self
+                .research
+                .reviewed_decisions(t.revision, t.through, &t.pages);
         }
         if t.original_through.is_none()
             && self
@@ -572,6 +658,7 @@ impl ActiveTurn {
         let mut calls = 0u16;
         let mut searches = 0u16;
         let mut lookups = 0;
+        let mut reviewed = false;
         let mut reads = 0usize;
         let mut seen = std::collections::BTreeSet::new();
         let mut pending = std::collections::BTreeMap::new();
@@ -609,6 +696,15 @@ impl ActiveTurn {
                                     && trace.check.is_some_and(|(at, _)| {
                                         at == self.project_recall.lesson_start + i + 1
                                     }) => {}
+                            agent_contracts::RESEARCH_REQUEST_TOOL
+                                if batch.len() == 1
+                                    && batches == 2
+                                    && trace.child_decisions.is_some()
+                                    && i == reads + 1
+                                    && reads == trace.pages.len() =>
+                            {
+                                reviewed = true
+                            }
                             "fs.read" => reads += 1,
                             "fs.list" | "search.grep" => searches += 1,
                             PROJECT_MEMORY_TOOL if c.arguments["op"] == "search" => lookups += 1,
@@ -757,6 +853,35 @@ impl ActiveTurn {
                 }
             }
         }
+        if reviewed {
+            // Keep this separate even if a later check disqualifies it.
+            // It must never fall back into ordinary "direct" results.
+            if let (Some(child_decisions), Some(forecast), Some(m), Some(inputs)) = (
+                trace.child_decisions,
+                trace.forecast,
+                method_use.as_deref(),
+                inputs,
+            ) && batches == 2
+                && calls as usize == reads + 1
+                && route == Route::Direct
+                && m.fit == Some(Fit::Apply)
+                && m.after_read.is_none()
+                && let Some(case) = m.review_binding(inputs, evidence)
+            {
+                self.execution.task_notes.guide_reviews.record(Reviewed {
+                    owner: trace.owner,
+                    key: trace.key,
+                    turn: self.turn_id,
+                    question: trace.question,
+                    case,
+                    forecast,
+                    parent_decisions: trace.decisions,
+                    child_decisions,
+                    feedback: None,
+                });
+            }
+            return;
+        }
         let mut row = Outcome {
             check: trace.check.map(|(_, v)| v),
             feedback: None,
@@ -795,6 +920,12 @@ impl ActiveTurn {
             && let Some(m) = row.method_use.as_mut()
         {
             m.expanded = Some(expansion);
+        }
+        if let Some(forecast) = trace.forecast
+            && forecast.observed(&row).is_some()
+            && let Some(m) = row.method_use.as_mut()
+        {
+            m.forecast = Some(Box::new(forecast));
         }
         self.execution.task_notes.guide_outcomes.record(row);
     }

@@ -55,6 +55,8 @@ pub(super) struct ProjectRecall {
     directive_offer: Option<(usize, ProjectMemoryMatch)>,
     alternate_lead: bool,
     result_offer: Option<Box<results::Offer>>,
+    /// Ephemeral acknowledgement of the last parent packet only.
+    pub(super) prior_parent_cache: Option<(u64, u64, u64)>,
     lesson_start: usize,
     pub(super) lesson_pending: Option<OperationId>,
     pub(super) lesson_seen: bool,

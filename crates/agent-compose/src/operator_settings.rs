@@ -174,6 +174,7 @@ fn provider_key(name: &str) -> bool {
                 | "FOCUS_AGENT_MEMORY_AUTONOMY"
                 | "FOCUS_AGENT_VERIFICATION_NOTES"
                 | "FOCUS_AGENT_DECISION_NOTES"
+                | "FOCUS_AGENT_EFFORT_GUIDANCE"
                 | "FOCUS_AGENT_REPLY_SOURCE_REFRESH"
                 | "FOCUS_AGENT_REPLY_SEARCH_REFRESH"
                 | "FOCUS_AGENT_COMPACT_BACKGROUND_READS"

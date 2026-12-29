@@ -1535,6 +1535,11 @@ async fn compose_runtime(
         .with_deliberate_guides(
             env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("deliberate"),
         )
+        .with_effort_guidance(match env.var("FOCUS_AGENT_EFFORT_GUIDANCE").as_deref() {
+            Ok("adaptive") => agent_contracts::EffortGuidance::Adaptive,
+            Ok("detailed") => agent_contracts::EffortGuidance::Detailed,
+            _ => agent_contracts::EffortGuidance::Off,
+        })
         .with_rule_candidates(env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("candidate"))
         .with_verification_notes(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("1"))
         .with_delayed_notes(env.var("FOCUS_AGENT_VERIFICATION_NOTES").as_deref() == Ok("reuse"))

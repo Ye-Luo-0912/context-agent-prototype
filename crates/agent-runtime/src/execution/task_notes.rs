@@ -321,6 +321,11 @@ pub struct TaskNotes {
     pub(crate) guide_learning: guide_learning::Holds,
     #[serde(default, skip_serializing_if = "guide_outcomes::History::is_empty")]
     pub(crate) guide_outcomes: guide_outcomes::History,
+    #[serde(
+        default,
+        skip_serializing_if = "guide_outcomes::methods::calibration::Reviews::is_empty"
+    )]
+    pub(crate) guide_reviews: guide_outcomes::methods::calibration::Reviews,
     #[serde(default, skip_serializing_if = "guide_history::Preferences::is_empty")]
     pub(crate) guide_preferences: guide_history::Preferences,
     #[serde(default, skip_serializing_if = "guide_history::History::is_empty")]
@@ -357,6 +362,7 @@ impl TaskNotes {
             && self.guide_learning.is_empty()
             && self.guide_preferences.is_empty()
             && self.guide_outcomes.is_empty()
+            && self.guide_reviews.is_empty()
     }
 
     pub(crate) fn attention(&self, note: &TaskNote) -> TaskNoteAttention {
@@ -804,6 +810,7 @@ impl TaskNotes {
         self.guide_history.validate(task)?;
         self.guide_preferences.validate(task)?;
         self.guide_outcomes.validate(task)?;
+        self.guide_reviews.validate(task, &self.guide_outcomes)?;
         self.validate_learning(task)?;
         self.rule_history.validate(task)?;
         if self.entries.len() > MAX_TASK_NOTES {

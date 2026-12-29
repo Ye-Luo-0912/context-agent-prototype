@@ -93,6 +93,7 @@ fn attempt(q: &str, before: &[&Outcome]) -> Outcome {
         fit: None,
         after_read: None,
         expanded: None,
+        forecast: None,
         when_quoted: None,
         read_first: None,
         ids,

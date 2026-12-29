@@ -185,6 +185,7 @@ pub struct RuntimeServices {
     transfer: bool,
     adaptive: bool,
     deliberate: bool,
+    effort_guidance: agent_contracts::EffortGuidance,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -450,6 +451,7 @@ impl RuntimeServices {
             transfer: false,
             adaptive: false,
             deliberate: false,
+            effort_guidance: agent_contracts::EffortGuidance::Off,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -1182,6 +1184,30 @@ impl RuntimeServices {
     pub fn with_deliberate_guides(mut self, enabled: bool) -> Self {
         self.deliberate = enabled;
         self
+    }
+
+    pub fn with_effort_guidance(mut self, preference: agent_contracts::EffortGuidance) -> Self {
+        self.effort_guidance = preference;
+        self
+    }
+
+    /// Bind learning to the configured, key-free serving profile. An
+    /// unprofiled adapter cannot pool unrelated models under an empty key.
+    pub(crate) fn effort_profile(
+        &self,
+    ) -> Option<(
+        agent_contracts::EffortGuidance,
+        agent_contracts::ContentDigest,
+    )> {
+        if self.effort_guidance == agent_contracts::EffortGuidance::Off || !self.deliberate_guides()
+        {
+            return None;
+        }
+        let digest = self
+            .provider_profile_digest()?
+            .parse::<agent_contracts::ContentDigest>()
+            .ok()?;
+        (digest.as_bytes() != &[0; 32]).then_some((self.effort_guidance, digest))
     }
 
     pub(crate) fn deliberate_guides(&self) -> bool {

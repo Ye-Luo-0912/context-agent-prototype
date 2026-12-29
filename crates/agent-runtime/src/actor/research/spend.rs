@@ -56,6 +56,15 @@ impl Observed {
         };
     }
 
+    /// One settled operation only. Never label a retry aggregate as
+    /// the prefix reuse of the immediately previous parent packet.
+    pub(super) fn single_cache(operation: OperationId, usage: &ModelUsage) -> Option<(u64, u64)> {
+        let mut meter = Self::default();
+        meter.observe(1, operation, usage);
+        let tokens = meter.for_turn(1)?;
+        (tokens.input > 0).then_some((tokens.input, tokens.cached_input?))
+    }
+
     pub(super) fn for_turn(&self, decisions: usize) -> Option<&Tokens> {
         (decisions > 0 && self.rounds == decisions).then_some(())?;
         self.total.as_ref()
@@ -95,6 +104,27 @@ mod tests {
             ..Default::default()
         }
     }
+    #[test]
+    fn guide_previous_parent_cache_requires_one_matched_complete_dispatch() {
+        let id = OperationId::new();
+        let mut u = usage(id);
+        assert_eq!(Observed::single_cache(id, &u), Some((120, 90)));
+        assert_eq!(Observed::single_cache(OperationId::new(), &u), None);
+        u.cached_input_tokens = Some(0);
+        assert_eq!(Observed::single_cache(id, &u), Some((120, 0)));
+        u.cache_miss_input_tokens = Some(110);
+        assert_eq!(Observed::single_cache(id, &u), None);
+        u.cache_miss_input_tokens = None;
+        u.cached_input_tokens = None;
+        assert_eq!(Observed::single_cache(id, &u), None);
+        u.cached_input_tokens = Some(80);
+        u.retries = 1;
+        assert_eq!(Observed::single_cache(id, &u), None);
+        u.retries = 0;
+        u.attempt_accounting.as_mut().unwrap().audit_incomplete = true;
+        assert_eq!(Observed::single_cache(id, &u), None);
+    }
+
     #[test]
     fn all_rounds_and_same_operation_required_for_a_total() {
         let a = OperationId::new();

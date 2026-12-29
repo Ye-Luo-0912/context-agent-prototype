@@ -1055,6 +1055,22 @@ impl FinalPackInputs {
         false
     }
 
+    /// Cost details never displace the underlying advice. Both versions
+    /// are checked against the same local and transport limits.
+    fn price_decision(
+        &mut self,
+        actor: &RuntimeActor,
+        note: ModelMessage,
+        limit: usize,
+        wire: Option<&RunInputRoom>,
+    ) -> Option<PricedStateNote> {
+        let left = limit.saturating_sub(self.actual.total.max(self.packed_total()));
+        let mut price = |v| self.price_state_note(v, limit, wire, |i| actor.closeout_body_bytes(i));
+        actor
+            .cost_context(&note, left)
+            .and_then(&mut price)
+            .or_else(|| price(note))
+    }
     /// Price an optional addition to the already chosen parent context.
     /// Probes never change the context committed to either diagnostic arm.
     fn price_state_note(
@@ -1070,7 +1086,20 @@ impl FinalPackInputs {
         }
         // A standalone message includes its own array framing and rounding.
         // For close fits, price it together with the existing messages.
-        let standalone = crate::budget::model_message_tokens(std::slice::from_ref(&message));
+        let one = std::slice::from_ref(&message);
+        let mut standalone = crate::budget::model_message_tokens(one);
+        // The fast check needs the same dense-text allowance as the final
+        // pack. Otherwise a hex identifier in a cue can pass this quote
+        // and fail on append, after the cheaper fallback was skipped.
+        if self.actual.block_pricing
+            || self
+                .counterfactual
+                .as_ref()
+                .is_some_and(|v| v.block_pricing)
+        {
+            standalone =
+                standalone.saturating_add(crate::prompt::context_blocks::density_reserve(one));
+        }
         if standalone > remaining {
             // The plaintext alone already excludes large candidates. The
             // note is an ordinary public user message with additional JSON framing.
@@ -4577,12 +4606,8 @@ impl RuntimeActor {
                 })
         {
             let first = advice.note.name.as_deref() == Some("evidence_pace");
-            let priced = final_inputs.price_state_note(
-                advice.note,
-                extra_note_limit,
-                wire.as_ref(),
-                |input| self.closeout_body_bytes(input),
-            );
+            let priced =
+                final_inputs.price_decision(self, advice.note, extra_note_limit, wire.as_ref());
             if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
                 reply_sources.bind_excerpt_revisions(
                     advice
@@ -4668,10 +4693,7 @@ impl RuntimeActor {
                 method_signal.as_deref(),
             )
         {
-            let priced =
-                final_inputs.price_state_note(status, extra_note_limit, wire.as_ref(), |input| {
-                    self.closeout_body_bytes(input)
-                });
+            let priced = final_inputs.price_decision(self, status, extra_note_limit, wire.as_ref());
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         if let Some(room) = wire.as_ref() {
@@ -5225,6 +5247,9 @@ impl RuntimeActor {
                 &input,
                 project_memory::RouteLead {
                     shown: lead_shown,
+                    complete_independent: research_included
+                        && independent_findings
+                        && child_report_complete == Some(true),
                     strategy,
                     method: method_signal,
                 },
@@ -7720,6 +7745,46 @@ mod failure_class_tests {
                 wire.unwrap().body_bytes,
                 measure(&inputs.actual.input).unwrap()
             );
+        }
+    }
+
+    /// A gap reminder can contain a long hexadecimal path. The initial
+    /// price must allow the same extra space for it as the final pack.
+    #[test]
+    fn guide_cost_detail_yields_to_dense_original_advice_in_either_view() {
+        let input = ModelInput {
+            turn_frame: TurnFrame::new("check the named evidence"),
+            ..Default::default()
+        };
+        let mut base = serde_json::json!({"uncovered_targets":[{"path":"7".repeat(96)}]});
+        let basic = ModelMessage::user(base.to_string());
+        base["space"] =
+            serde_json::json!({"pack_tokens_left_est_before_hint":120,"parent_reserve":2});
+        let detailed = ModelMessage::user(base.to_string());
+        for actual_dense in [true, false] {
+            let make = |dense| FinalPackView::priced(input.clone(), Default::default(), dense);
+            let mut inputs = FinalPackInputs {
+                actual: make(actual_dense),
+                counterfactual: Some(make(!actual_dense)),
+            };
+            let prior = inputs.actual.total.max(inputs.packed_total());
+            let ordinary =
+                prior + crate::budget::model_message_tokens(std::slice::from_ref(&detailed));
+            let mut expected = input.clone();
+            expected.current_state_frame.push(basic.clone());
+            let cap = pack_estimate(&expected, true);
+            assert!(ordinary <= cap);
+            let mut over = input.clone();
+            over.current_state_frame.push(detailed.clone());
+            assert!(pack_estimate(&over, true) > cap);
+            let priced = inputs
+                .price_state_note(detailed.clone(), cap, None, |_| None)
+                .or_else(|| inputs.price_state_note(basic.clone(), cap, None, |_| None));
+            assert!(inputs.append_priced_state_note(priced, cap, None));
+            for view in inputs.views_mut() {
+                assert_eq!(view.input.into_messages(), expected.into_messages());
+                assert_eq!(view.total, view.cost());
+            }
         }
     }
 

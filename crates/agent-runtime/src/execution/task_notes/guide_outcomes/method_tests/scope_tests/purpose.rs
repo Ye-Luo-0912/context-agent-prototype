@@ -2,6 +2,8 @@ use super::*;
 use crate::execution::task_notes::guide_outcomes::methods::Fit;
 use agent_contracts::GuideMethodPurpose as Purpose;
 
+mod calibration;
+
 fn declared() -> GuideMethod {
     let mut claim = plan();
     claim.cases[0].purpose = Some(Purpose::Behavior);

@@ -48,13 +48,14 @@ pub(crate) struct Sample {
     pub visits: u8,
     pub guide: u8,
     pub direct: u8,
+    pub independent: u8,
     pub results: [u8; 4],
     pub state: Option<State>,
 }
 
 impl Sample {
     pub(crate) fn replies(self) -> u8 {
-        self.guide + self.direct
+        self.guide + self.direct + self.independent
     }
 }
 
@@ -79,6 +80,9 @@ impl Change {
         notes.guide_learning = self.holds.clone();
         notes.guide_history = self.history.clone();
         notes.guide_outcomes = self.outcomes.clone();
+        if self.action == GuideLearningAction::Forget {
+            notes.guide_reviews.0.retain(|r| r.key != self.sample.key);
+        }
     }
 }
 
@@ -95,6 +99,7 @@ impl TaskNotes {
                 || seen.contains(&hold.key)
                 || hold.state == State::Forgotten
                     && (self.guide_history.0.iter().any(|v| v.key == hold.key)
+                        || self.guide_reviews.0.iter().any(|v| v.key == hold.key)
                         || self.guide_outcomes.0.iter().any(|v| v.key == hold.key))
             {
                 return Err("invalid guide learning control".into());
@@ -122,6 +127,12 @@ impl TaskNotes {
         }
     }
 
+    pub(crate) fn shared_reviews(
+        &self,
+        key: Key,
+    ) -> Option<&guide_outcomes::methods::calibration::Reviews> {
+        (!self.guide_learning.0.iter().any(|h| h.key == key)).then_some(&self.guide_reviews)
+    }
     pub(crate) fn visits_for(&self, key: Key) -> &guide_history::History {
         if self.guide_learning.paused(key) {
             &NO_VISITS
@@ -138,7 +149,8 @@ impl TaskNotes {
         }
     }
 
-    /// At most eight holds, eight replies and eight visits. Even a
+    /// At most eight holds, eight ordinary replies, two reviewed replies
+    /// and eight visits. Even a
     /// withdrawn publication can have local records to forget or resume.
     pub(crate) fn samples(&self, owner: TaskId) -> Vec<Sample> {
         let mut rows: Vec<Sample> = Vec::new();
@@ -150,6 +162,14 @@ impl TaskNotes {
             .map(|h| h.key)
             .chain(
                 self.guide_outcomes
+                    .0
+                    .iter()
+                    .rev()
+                    .filter(|v| v.owner == owner)
+                    .map(|v| v.key),
+            )
+            .chain(
+                self.guide_reviews
                     .0
                     .iter()
                     .rev()
@@ -192,6 +212,12 @@ impl TaskNotes {
                     .count() as u8,
                 guide: count(guide_outcomes::Route::Guide),
                 direct: count(guide_outcomes::Route::Direct),
+                independent: self
+                    .guide_reviews
+                    .0
+                    .iter()
+                    .filter(|v| v.owner == owner && v.key == key)
+                    .count() as u8,
                 results: if self.guide_learning.paused(key) {
                     [0; 4]
                 } else {

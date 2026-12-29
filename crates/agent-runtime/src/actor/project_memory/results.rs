@@ -15,6 +15,7 @@ pub(super) struct Offer {
     pub(super) owner: TaskId,
     pub(super) key: Key,
     pub(super) results: Results,
+    pub(super) calibration: Option<super::methods::Calibration>,
     pub(super) method: Option<crate::execution::task_notes::guide_outcomes::methods::Review>,
     pub(super) trial: Option<Review>,
     pub(super) inputs: ContentDigest,
@@ -204,7 +205,17 @@ impl RuntimeActor {
         owner: TaskId,
     ) -> AgentResult<Vec<GuideResultView>> {
         let notes = self.result_notes(owner)?;
-        Ok(notes.guide_outcomes.views(owner, &notes.guide_learning))
+        let mut views = notes.guide_outcomes.views(owner, &notes.guide_learning);
+        views.extend(
+            notes
+                .guide_reviews
+                .0
+                .iter()
+                .rev()
+                .filter(|r| r.owner == owner)
+                .map(|r| r.view(&notes.guide_learning)),
+        );
+        Ok(views)
     }
 
     pub(in crate::actor) async fn report_guide_result(
@@ -215,10 +226,37 @@ impl RuntimeActor {
         result: ReplyResult,
     ) -> AgentResult<u64> {
         let notes = self.result_notes(owner)?;
-        let (next, revision) =
+        let mut reviews = notes.guide_reviews.clone();
+        let (next, revision) = if let Some(row) = reviews
+            .0
+            .iter_mut()
+            .find(|r| r.owner == owner && r.turn == turn_id)
+        {
+            let unavailable = || {
+                AgentError::InvalidRequest(
+                    "independent result needs the retained reply and its current feedback revision"
+                        .into(),
+                )
+            };
+            notes
+                .guide_reviews
+                .validate(Some(owner), &notes.guide_outcomes)
+                .map_err(|_| unavailable())?;
+            let feedback =
+                crate::execution::task_notes::guide_outcomes::results::Feedback::revised(
+                    row.feedback,
+                    expected,
+                    result,
+                    notes.guide_learning.paused(row.key),
+                )
+                .ok_or_else(unavailable)?;
+            row.feedback = Some(feedback);
+            (notes.guide_outcomes.clone(), feedback.revision)
+        } else {
             notes
                 .guide_outcomes
-                .report(owner, turn_id, expected, result, &notes.guide_learning)?;
+                .report(owner, turn_id, expected, result, &notes.guide_learning)?
+        };
         if self.state.checkpoint_write_failed || self.state.pending_task_note.is_some() {
             return Err(AgentError::RecoveryRequired(
                 "settle the pending checkpoint first".into(),
@@ -233,13 +271,15 @@ impl RuntimeActor {
                 result,
             })
             .await?;
-        self.state
+        let notes = &mut self
+            .state
             .tasks
             .get_mut(owner)
             .expect("validated retained task")
             .resume
-            .task_notes
-            .guide_outcomes = next;
+            .task_notes;
+        notes.guide_outcomes = next;
+        notes.guide_reviews = reviews;
         self.accrue_checkpoint_debt(crate::checkpoint::CheckpointDebtReason::TaskNotesChanged);
         Ok(revision)
     }
@@ -314,6 +354,7 @@ impl RuntimeActor {
         let results = current.results(owner, key, observed, verifier, previous.clone());
         use crate::execution::task_notes::guide_outcomes::methods;
         let mut invitation = None;
+        let mut calibration = None;
         let mut method = None;
         if results
             .as_ref()
@@ -329,6 +370,31 @@ impl RuntimeActor {
                 verifier,
                 ContentDigest::sha256_bytes(text.as_bytes()),
             );
+            if let Some(review) = method.as_ref()
+                && let Some((mode, profile)) = self.services.effort_profile()
+                && self.checkpoint_store().is_some()
+                && !notes.guide_learning.paused(key)
+                && let Some(experience) = study.experience(
+                    review,
+                    key,
+                    profile,
+                    verifier,
+                    self.state
+                        .tasks
+                        .list_records()
+                        .iter()
+                        .rev()
+                        .filter(|t| t.id != owner)
+                        .take(32)
+                        .filter_map(|t| Some((t.id, t.resume.task_notes.shared_reviews(key)?))),
+                )
+            {
+                calibration = Some(super::methods::Calibration {
+                    profile,
+                    experience,
+                    mode,
+                });
+            }
             if method.is_none() {
                 invitation = study.invitation(owner, current, key, observed, &names, verifier);
             }
@@ -344,6 +410,7 @@ impl RuntimeActor {
             key,
             trial,
             method,
+            calibration,
             invitation,
             inputs: observed,
             results: results.unwrap_or_default(),
