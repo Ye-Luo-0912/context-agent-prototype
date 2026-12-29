@@ -373,6 +373,9 @@ impl RuntimeActor {
             "lookup":{"op":"search","query":record.memory_id,"limit":1},
             "optional":"A published project note may be relevant. To inspect it, call project.memory with lookup. Check source status and applicability before relying on the claim. Skip if unrelated."
         });
+        if basis == "directive" && recall.alternate_lead {
+            detail["via"] = serde_json::json!("alternate_focus");
+        }
         if self.services.transfer() {
             if entry.related_count > 1 {
                 // A single exact ID would conceal competing publications.

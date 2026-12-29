@@ -1459,8 +1459,19 @@ impl RuntimeActor {
                     if self.services.deliberate_guides() {
                         super::project_memory::project_tool_arguments(&mut frame);
                     }
-                    turn.reply_evidence
-                        .label_unconfirmed_file_reads(&mut frame, &turn.execution);
+                    let selected = self
+                        .services
+                        .range_views()
+                        .then(|| super::read_view::selected_ranges(turn))
+                        .flatten();
+                    turn.reply_evidence.label_unconfirmed_file_reads(
+                        &mut frame,
+                        &turn.execution,
+                        selected
+                            .as_ref()
+                            .map(|(_, v)| v.as_slice())
+                            .unwrap_or_default(),
+                    );
                     if self.services.memory_autonomy {
                         super::project_memory::project_memory_pages(
                             &mut frame,
@@ -1805,7 +1816,8 @@ impl RuntimeActor {
             });
         }
         let early_budget_refresh = self.services.deliberate_guides()
-            && self.services.research().is_some_and(|c| c.model_dispatch)
+            && (self.services.research().is_some_and(|c| c.model_dispatch)
+                || self.opening_method_check().is_some())
             && self
                 .services
                 .model_transport()
@@ -1815,8 +1827,9 @@ impl RuntimeActor {
                 })
             && self.closeout_body_bytes(&ModelInput::default()).is_some();
         if early_budget_refresh {
-            // The opening schema, scope message and Core-side admission
-            // should agree on whether only a read batch can still fit.
+            // Use the usual closeout refresh here so opening method
+            // choices and research scopes see the same settled budget as
+            // final pricing. This also covers a parent without a child.
             let _ = self.refresh_budget().await;
         }
         let research_slots = self.research_offer();
@@ -2128,6 +2141,7 @@ impl RuntimeActor {
                 spec,
                 self.services.named_views(),
                 self.services.resource_version_oracle().is_some(),
+                self.mixed_read_view(),
             );
         }
         if self.services.read_together()
@@ -2138,6 +2152,19 @@ impl RuntimeActor {
                 .find(|spec| spec.name == "fs.read")
         {
             super::read_view::offer_on_read(turn, spec, &self.services);
+        }
+        if self.services.deliberate_guides()
+            && let Some(spec) = candidates.specs.iter_mut().find(|s| s.name == "fs.read")
+        {
+            self.offer_method_fit(spec);
+        }
+        if self.services.deliberate_guides()
+            && let Some(spec) = candidates
+                .specs
+                .iter_mut()
+                .find(|s| s.name == "search.grep")
+        {
+            self.offer_method_exception(spec);
         }
         if self.services.context_choices
             && let Some(spec) = candidates
@@ -4456,6 +4483,7 @@ impl RuntimeActor {
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
+        let mut indexed_choice = false;
         if self.services.context_blocks
             && !mapped_reads
             && let Some(message) = crate::prompt::context_blocks::index(
@@ -4464,11 +4492,31 @@ impl RuntimeActor {
                 &final_inputs.actual.body_cache_stats.file_body_windows,
             )
         {
-            let priced =
-                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
-                    self.closeout_body_bytes(input)
-                });
-            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            if !read_hint_included
+                && let Some(choice) = self.indexed_read_choice(
+                    &message,
+                    &final_inputs.actual.input,
+                    &final_inputs.actual.body_cache_stats.file_body_windows,
+                )
+            {
+                let priced = final_inputs.price_state_note(
+                    choice,
+                    extra_note_limit,
+                    wire.as_ref(),
+                    |input| self.closeout_body_bytes(input),
+                );
+                indexed_choice =
+                    final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            }
+            if !indexed_choice {
+                let priced = final_inputs.price_state_note(
+                    message,
+                    extra_note_limit,
+                    wire.as_ref(),
+                    |input| self.closeout_body_bytes(input),
+                );
+                final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+            }
         }
         if self.services.named_views()
             && let Some(turn) = self.state.turn.as_ref()
@@ -4566,6 +4614,15 @@ impl RuntimeActor {
             if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
                 method_signal = signal;
             }
+        }
+        if self.services.deliberate_guides()
+            && let Some(notice) = self.method_attention(&final_inputs.actual.input)
+        {
+            let priced =
+                final_inputs.price_state_note(notice, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         // Price optional reflection only after the actual checked handoff
         // and any actionable coverage gaps. No extra decision is scheduled.
@@ -5188,6 +5245,9 @@ impl RuntimeActor {
         }
         if let Some(key) = watch_shown {
             turn.project_recall.watches_shown.push(key);
+        }
+        if indexed_choice {
+            turn.view_usage.pressure.indexed_revision = Some(turn.execution.directive_revision);
         }
         if self.services.read_together() {
             turn.view_usage

@@ -45,7 +45,7 @@ fn room(local: usize, feedback: Option<agent_contracts::CumulativeBudgetFeedback
 }
 
 impl RuntimeActor {
-    pub(super) fn trial_room(&self) -> Option<(usize, &'static str)> {
+    pub(in crate::actor) fn trial_room(&self) -> Option<(usize, &'static str)> {
         if !self.inspection_context(true) {
             return None;
         }

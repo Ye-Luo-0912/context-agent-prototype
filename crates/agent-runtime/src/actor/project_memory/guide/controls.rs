@@ -491,6 +491,7 @@ impl ActiveTurn {
             GuideLearningAction::RememberMethod
                 | GuideLearningAction::RetireMethod
                 | GuideLearningAction::SkipMethod
+                | GuideLearningAction::KeepMethod
                 | GuideLearningAction::PauseMethod
                 | GuideLearningAction::MergeMethod
                 | GuideLearningAction::RecheckMethod
@@ -523,6 +524,21 @@ impl ActiveTurn {
                     .execution
                     .task_notes
                     .prepare_method_control(*sample, *menu, operation_id, state)
+                    .ok_or_else(missing);
+            }
+            if action == GuideLearningAction::KeepMethod {
+                if method.is_some() || skip_reason.is_some() {
+                    return Err(missing());
+                }
+                return self
+                    .execution
+                    .task_notes
+                    .prepare_keep_method(
+                        *sample,
+                        *menu,
+                        operation_id,
+                        allowed.keep.ok_or_else(missing)?,
+                    )
                     .ok_or_else(missing);
             }
             if action == GuideLearningAction::SkipMethod {

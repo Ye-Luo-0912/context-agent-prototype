@@ -238,6 +238,8 @@ pub(in crate::actor) fn recheck_ranges(turn: &mut ActiveTurn, priority: &mut Vec
         return;
     };
     recheck(turn, priority, &windows);
+    let background = super::selection::background(turn);
+    recheck(turn, priority, &background);
 }
 
 pub(super) fn recheck(
@@ -278,6 +280,12 @@ impl RuntimeActor {
             return;
         };
         let (directive, _) = turn.verification_directives(task);
+        let background =
+            if self.mixed_read_view() && windows.iter().all(|w| current(&turn.execution, w)) {
+                super::selection::background(turn)
+            } else {
+                Vec::new()
+            };
         let mut protected = turn
             .execution
             .validation_source_paths(&task.anchor.validation_checks, turn.model_round);
@@ -288,6 +296,7 @@ impl RuntimeActor {
         let mut protect_prior = |prior: &FileBodyWindow| {
             if windows
                 .iter()
+                .chain(&background)
                 .any(|w| w.path == prior.path && w.revision != prior.revision)
                 && !protected.contains(&prior.path)
             {
@@ -348,6 +357,35 @@ impl RuntimeActor {
                 }
             }
         }
+        // A view can background optional bodies, never the sources of a
+        // prior lookup, an explicit task input, or a validation requirement.
+        let linked: HashSet<_> = if background.is_empty() {
+            HashSet::new()
+        } else {
+            turn.turn_frame
+                .steps
+                .iter()
+                .filter_map(|step| match step {
+                    TurnFrameStep::ToolResult {
+                        facts: Some(facts), ..
+                    } => Some(facts),
+                    _ => None,
+                })
+                .flat_map(|f| f.note_dependencies())
+                .flat_map(|n| &n.files)
+                .map(|w| w.path.as_str())
+                .collect()
+        };
+        let optional = |source: &FileBodyWindow| {
+            !opaque
+                && !protected.contains(&source.path)
+                && !path_exactly_in_directive(directive, &source.path)
+                && !path_exactly_in_directive(&task.anchor.next_action, &source.path)
+                && !turn.execution.task_notes.entries.iter().any(|n| {
+                    crate::execution::task_notes::source_paths(n).any(|p| p == source.path)
+                })
+        };
+        let mut considered = HashSet::new();
         for (i, step) in frame.steps[..batch].iter_mut().enumerate().rev() {
             let Some(source) = accepted_window(step) else {
                 continue;
@@ -356,6 +394,14 @@ impl RuntimeActor {
                 .iter()
                 .find(|w| w.path == source.path && w.revision == source.revision)
             else {
+                if i < selection_batch
+                    && background.contains(&source)
+                    && considered.insert(source.path.clone())
+                    && !linked.contains(source.path.as_str())
+                    && optional(&source)
+                {
+                    super::selection::project_reference(turn, step, &source);
+                }
                 continue;
             };
             let TurnFrameStep::ToolResult { output, .. } = step else {
@@ -371,14 +417,7 @@ impl RuntimeActor {
                 output.metadata["range_view_projected"] = json!(true);
                 continue;
             }
-            if opaque
-                || protected.contains(&source.path)
-                || path_exactly_in_directive(directive, &source.path)
-                || path_exactly_in_directive(&task.anchor.next_action, &source.path)
-                || turn.execution.task_notes.entries.iter().any(|n| {
-                    crate::execution::task_notes::source_paths(n).any(|p| p == source.path)
-                })
-            {
+            if !optional(&source) {
                 continue;
             }
             let retained = turn

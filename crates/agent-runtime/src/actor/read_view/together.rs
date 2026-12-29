@@ -17,6 +17,7 @@ pub(in crate::actor) struct Pressure {
     /// Only the preceding consumed parent request, never a packing preview.
     before: Vec<FileBodyWindow>,
     consumed_steps: usize,
+    pub(in crate::actor) indexed_revision: Option<u64>,
     pub(in crate::actor) refill_operation: Option<(agent_contracts::OperationId, u64)>,
     pub(super) held: Option<(u64, Vec<FileBodyWindow>)>,
     offered: bool,

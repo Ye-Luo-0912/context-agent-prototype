@@ -407,6 +407,45 @@ pub(in crate::actor::project_memory) async fn still_published(
         .is_ok_and(|h| h.key == key)
 }
 
+/// An authored alternate is only a way to locate the prior public head.
+/// The usual result offer will confirm all file revisions before display.
+pub(in crate::actor::project_memory) async fn alternate_entry(
+    services: &RuntimeServices,
+    key: Key,
+    name: &str,
+) -> Option<agent_workspace::ProjectMemoryMatch> {
+    let until = Instant::now() + std::time::Duration::from_millis(35);
+    // An empty discovery hint can also mean that several titles compete
+    // for one name. A private association cannot choose between them.
+    let workspace = services.project_memory_workspace()?;
+    let by_name =
+        tokio::time::timeout_at(until, workspace.search_project_notes(name.to_owned(), 1))
+            .await
+            .ok()?
+            .ok()?;
+    match (by_name.matching, by_name.matches.as_slice()) {
+        (0, []) => {}
+        (1, [only]) if only.memory_id == key.memory_id => {}
+        _ => return None,
+    }
+    let entry = head(services, key.memory_id, key.revision, until)
+        .await
+        .ok()?;
+    if entry.key != key || !(2..=MAX_TASK_NOTE_SOURCES).contains(&entry.files.len()) {
+        return None;
+    }
+    Some(agent_workspace::ProjectMemoryMatch {
+        record: agent_workspace::ProjectMemoryDiscovery {
+            memory_id: key.memory_id,
+            note_id: entry.id,
+            matching_observation_terms: vec![name.to_owned()],
+        },
+        related_count: 1,
+        guide_files: Some(entry.files.len()),
+        guide_revision: Some((key.revision, key.binding)),
+    })
+}
+
 /// Match the exact current head, not a similar symbol or a file which
 /// happened to be scanned. No text or line numbers leave the catalog here.
 pub(in crate::actor::project_memory) async fn guide_in_search(

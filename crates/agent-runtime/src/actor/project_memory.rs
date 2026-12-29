@@ -53,6 +53,7 @@ pub(super) struct ProjectRecall {
     available_until: usize,
     observation_offer: Option<(usize, ProjectMemoryMatch)>,
     directive_offer: Option<(usize, ProjectMemoryMatch)>,
+    alternate_lead: bool,
     result_offer: Option<Box<results::Offer>>,
     lesson_start: usize,
     pub(super) lesson_pending: Option<OperationId>,
@@ -81,6 +82,10 @@ pub(super) struct ProjectRecall {
 }
 
 impl ProjectRecall {
+    pub(super) fn directive_start(&self, revision: u64) -> Option<usize> {
+        (self.directive_revision == Some(revision)).then_some(self.lesson_start)
+    }
+
     fn new_observations(&mut self, steps: &[TurnFrameStep]) -> Vec<String> {
         let new_steps = steps.get(self.examined_steps..).unwrap_or_default();
         self.examined_steps = steps.len();
@@ -281,13 +286,18 @@ enum Discovery<'a> {
 
 impl RuntimeActor {
     async fn project_memory_index_match(&self, directive: &str) -> bool {
-        self.project_memory_match(Discovery::Directive(directive))
-            .await
-            .is_some()
+        matches!(
+            self.project_memory_match(Discovery::Directive(directive))
+                .await,
+            Ok(Some(_))
+        )
     }
 
-    async fn project_memory_match(&self, source: Discovery<'_>) -> Option<ProjectMemoryMatch> {
-        let workspace = self.services.project_memory_workspace()?;
+    async fn project_memory_match(
+        &self,
+        source: Discovery<'_>,
+    ) -> Result<Option<ProjectMemoryMatch>, ()> {
+        let workspace = self.services.project_memory_workspace().ok_or(())?;
         let lookup = async {
             match source {
                 Discovery::Directive(text) if self.services.deliberate_guides() => {
@@ -303,9 +313,8 @@ impl RuntimeActor {
         };
         tokio::time::timeout(std::time::Duration::from_millis(35), lookup)
             .await
-            .ok()?
-            .ok()
-            .flatten()
+            .map_err(|_| ())?
+            .map_err(|_| ())
     }
 
     /// Recheck only new native observations. The search tool remains the
@@ -344,28 +353,48 @@ impl RuntimeActor {
         if round <= recall.available_until {
             return true;
         }
+        let mut alternate = None;
         let from_directive = if fresh_directive {
-            self.project_memory_match(Discovery::Directive(directive))
+            match self
+                .project_memory_match(Discovery::Directive(directive))
                 .await
+            {
+                Ok(Some(entry)) => Some(entry),
+                Ok(None) if self.services.deliberate_guides() => {
+                    Box::pin(self.alternate_method(directive))
+                        .await
+                        .map(|(entry, offer)| {
+                            alternate = Some(offer);
+                            entry
+                        })
+                }
+                _ => None,
+            }
         } else {
             None
         };
         let from_observation = if from_directive.is_none() && !observations.is_empty() {
             self.project_memory_match(Discovery::Observations(observations))
                 .await
+                .ok()
+                .flatten()
         } else {
             None
         };
         if from_directive.is_none() && from_observation.is_none() {
             return false;
         }
-        let result_offer = if let Some(entry) = from_directive.as_ref() {
+        let alternate_lead = alternate.is_some();
+        let result_offer = if alternate_lead {
+            alternate
+        } else if let Some(entry) = from_directive.as_ref() {
             Box::pin(self.result_offer(entry)).await
         } else {
             None
         };
         if let Some(turn) = self.state.turn.as_mut() {
             turn.project_recall.result_offer = result_offer;
+            turn.project_recall.alternate_lead = alternate_lead;
             turn.project_recall.available_until = round.saturating_add(RECALL_DECISIONS - 1);
             if self.services.investigation_lessons() {
                 turn.project_recall.directive_offer = from_directive.map(|record| (round, record));

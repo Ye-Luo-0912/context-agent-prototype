@@ -15,8 +15,12 @@ pub(crate) fn signature(names: impl IntoIterator<Item = ContentDigest>) -> Conte
     ContentDigest::sha256_bytes(&bytes)
 }
 
+pub(super) fn subject(focus: ContentDigest, case: &GuideMethodCase) -> ContentDigest {
+    case.alternate_focus.as_deref().map(token).unwrap_or(focus)
+}
+
 fn scope(focus: ContentDigest, case: &GuideMethodCase) -> ContentDigest {
-    signature(std::iter::once(focus).chain(case.fields.iter().map(|s| token(s))))
+    signature(std::iter::once(subject(focus, case)).chain(case.fields.iter().map(|s| token(s))))
 }
 
 pub(super) fn plan(claim: &GuideMethod) -> Option<ContentDigest> {
@@ -26,7 +30,21 @@ pub(super) fn plan(claim: &GuideMethod) -> Option<ContentDigest> {
     let mut entries: Vec<_> = claim
         .cases
         .iter()
-        .map(|c| (scope(token(&claim.focus), c), c.check, c.try_related))
+        .map(|c| {
+            let focus = token(&claim.focus);
+            let names = scope(focus, c);
+            // Keep legacy plan hashes stable. The same set can assign the
+            // leading role to a different name or have a different purpose.
+            let identity = match c.purpose {
+                None => names,
+                Some(p) => ContentDigest::sha256_bytes(
+                    serde_json::json!(("case.purpose.v1", names, subject(focus, c), p))
+                        .to_string()
+                        .as_bytes(),
+                ),
+            };
+            (identity, c.check, c.try_related)
+        })
         .collect();
     entries.sort_by_key(|e| e.0);
     Some(ContentDigest::sha256_bytes(
@@ -66,7 +84,12 @@ impl Method {
                             .cases
                             .iter()
                             .zip(&old.bindings)
-                            .find(|(c, b)| b.scope == key && c.check == case.check)
+                            .find(|(c, b)| {
+                                b.scope == key
+                                    && c.check == case.check
+                                    && c.purpose == case.purpose
+                                    && c.alternate_focus == case.alternate_focus
+                            })
                             .map(|(_, b)| b.clone())
                     })
                     .unwrap_or(Binding {
@@ -86,12 +109,14 @@ impl Method {
             claim: claim.clone(),
             bindings,
             control: None,
+            reviewed: None,
         }
     }
 
     pub(super) fn valid_structure(&self, row: &Outcome) -> bool {
         let id = self.stamp.edit;
-        if self.stamp.case_plan != plan(&self.claim)
+        if !self.valid_review()
+            || self.stamp.case_plan != plan(&self.claim)
             || self.claim.cases.len() != self.bindings.len()
             || (!self.bindings.is_empty() && row.check.is_some())
         {
@@ -125,7 +150,7 @@ impl Method {
                         == (Some(b.born) == id.replaces)
                     && b.scope == scope(self.stamp.focus, case)
                     && seen.insert(b.scope)
-                    && row.permits(self.stamp.focus, case.check)
+                    && row.permits(subject(self.stamp.focus, case), case.check)
                     && row
                         .grounding
                         .as_ref()
@@ -173,7 +198,9 @@ impl History {
             revision: menu.control.map_or(0, |v| v.revision).checked_add(1)?,
             replaces: menu.control.map(|v| v.id),
         };
-        r.method.as_mut()?.control = Some(Box::new(c));
+        let method = r.method.as_mut()?;
+        method.control = Some(Box::new(c));
+        method.reviewed = None;
         self.validate(Some(owner)).ok()?;
         Some((c, inputs, check))
     }
@@ -187,6 +214,10 @@ pub(crate) struct CaseSummary {
     corrected: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     related: Option<super::super::related::Stats>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    purpose: Option<Purpose>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    decisions: Option<Judgments>,
 }
 
 pub(crate) struct OwnerReview {
@@ -196,6 +227,7 @@ pub(crate) struct OwnerReview {
     pub merge: Option<ContentDigest>,
     pub matched: Option<usize>,
     pub basis_active: bool,
+    pub attention: Option<Attention>,
 }
 
 impl Source {
@@ -207,8 +239,8 @@ impl Source {
             && self.check == peer.check
             && self.inputs == peer.inputs
     }
-    fn overlaps(&self, other: &Self) -> bool {
-        if self.stamp.focus != other.stamp.focus || self.inputs != other.inputs {
+    pub(super) fn overlaps(&self, other: &Self) -> bool {
+        if self.focus != other.focus || self.inputs != other.inputs {
             return false;
         }
         match (self.scope, other.scope) {
@@ -224,6 +256,49 @@ impl Source {
 }
 
 impl Study<'_> {
+    /// A secondary name may identify a single approved publication,
+    /// never a private claim or the most popular of several publications.
+    pub(crate) fn alternate_key<'a>(
+        reader: TaskId,
+        current: &'a crate::execution::task_notes::TaskNotes,
+        others: impl Iterator<Item = (TaskId, &'a crate::execution::task_notes::TaskNotes)>,
+        name: ContentDigest,
+        requested: ContentDigest,
+    ) -> Option<Key> {
+        let mut candidate = None;
+        for (owner, notes) in std::iter::once((reader, current)).chain(others.take(OTHER_TASKS)) {
+            for sample in notes.samples(owner) {
+                let h = if reader == owner {
+                    notes.outcomes_for(sample.key)
+                } else {
+                    notes.shared_outcomes(sample.key)
+                };
+                for r in
+                    h.0.iter()
+                        .filter(|r| r.key == sample.key && r.owner == owner)
+                {
+                    let Some(m) = r.method.as_deref() else {
+                        continue;
+                    };
+                    if !m.claim.cases.iter().zip(&m.bindings).any(|(case, b)| {
+                        case.alternate_focus.as_deref().map(token) == Some(name)
+                            && case.purpose.is_some()
+                            && b.scope == requested
+                    }) {
+                        continue;
+                    }
+                    if !r.valid() {
+                        return None;
+                    }
+                    if Source::from(r)?.active && candidate.replace(r.key).is_some() {
+                        return None;
+                    }
+                }
+            }
+        }
+        candidate
+    }
+
     /// A merge only parks this duplicate. Never choose between peers
     /// by order, combine their grades, or silently restore a lost peer.
     pub(crate) fn owner(&self, owner: TaskId, requested: &[ContentDigest]) -> Option<OwnerReview> {
@@ -246,6 +321,8 @@ impl Study<'_> {
                     observed: view.outcomes.observed,
                     corrected: view.outcomes.corrected,
                     related: view.value.related.stats(),
+                    purpose: s.purpose,
+                    decisions: s.purpose.map(|_| view.judgments),
                 });
             }
             reviews.push(view);
@@ -295,7 +372,9 @@ impl Study<'_> {
                 })
             })
             .unwrap_or(0);
+        let attention = self.attention(&mine, &reviews, [same.len(), others.len()]);
         Some(OwnerReview {
+            attention,
             review: reviews.swap_remove(select),
             overlaps: [same.len(), others.len()],
             cases,

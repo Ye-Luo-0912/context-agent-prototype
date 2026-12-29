@@ -166,6 +166,8 @@ pub enum GuideLearningAction {
     PauseMethod,
     MergeMethod,
     RecheckMethod,
+    /// Keep this version after reviewing its current, bounded evidence.
+    KeepMethod,
     /// Decline to generalize this particular correction. Never grades
     /// the answer or withdraws a working method.
     SkipMethod,
@@ -207,6 +209,18 @@ pub struct GuideMethodDecision {
     pub disposition: GuideMethodDisposition,
 }
 
+/// A declared purpose is a hypothesis. Only the reader can judge whether
+/// its new task has this purpose. Never infer it from keyword counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideMethodPurpose {
+    Definition,
+    Behavior,
+    Callers,
+    Exception,
+    Verification,
+}
+
 /// A model-authored partition of the questions about one focus. All
 /// fields must be distinct, quoted and grounded. Unlisted sets abstain.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -216,6 +230,28 @@ pub struct GuideMethodCase {
     pub check: GuideMethodCheck,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub try_related: bool,
+    /// If present, only an explicit fit decision on the reader's first
+    /// originals can contribute to the method's track record.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "explicit_case_field"
+    )]
+    pub purpose: Option<GuideMethodPurpose>,
+    /// A separately grounded case for another spelling or entry point.
+    /// The primary case must also be present. Each has its own history.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "explicit_case_field"
+    )]
+    pub alternate_focus: Option<String>,
+}
+
+fn explicit_case_field<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -239,6 +275,20 @@ pub struct GuideMethodControl {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaces: Option<crate::OperationId>,
     pub state: GuideMethodState,
+}
+
+/// An owner's acknowledgment of the observed outcomes. The basis is
+/// runtime-derived and never supplied as a model argument. Keeping a
+/// method has no effect on evidence, grades or eligibility.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GuideMethodReview {
+    pub id: crate::OperationId,
+    pub method_id: crate::OperationId,
+    pub revision: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<crate::OperationId>,
+    pub basis: ContentDigest,
 }
 
 /// Private, model-authored claims. Cross-task projections carry the
@@ -321,8 +371,26 @@ impl GuideMethod {
                     }
                     bytes += field.len();
                 }
+                if let Some(name) = &case.alternate_focus {
+                    bytes += name.len();
+                    if !identifier(name)
+                        || name == &self.focus
+                        || unique.contains(name)
+                        || case.purpose.is_none()
+                        || !self.cases.iter().any(|primary| {
+                            primary.alternate_focus.is_none()
+                                && primary.purpose == case.purpose
+                                && primary.check == case.check
+                                && primary.fields.len() == unique.len()
+                                && primary.fields.iter().all(|s| unique.contains(s))
+                        })
+                    {
+                        return Err("An alternate focus needs a different quoted name and a primary case with the same purpose, fields and check.".into());
+                    }
+                }
+                unique.insert(case.alternate_focus.as_ref().unwrap_or(&self.focus));
                 if bytes > 256 || !sets.insert(unique) {
-                    return Err("Use different field sets with at most 256 UTF-8 bytes of field names in total.".into());
+                    return Err("Use different name sets with at most 256 UTF-8 bytes of fields and alternate names in total.".into());
                 }
             }
         }

@@ -16,8 +16,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 mod organization;
+mod reflection;
+use agent_contracts::GuideMethodPurpose as Purpose;
+pub(crate) use reflection::Attention;
+mod judgment;
 use agent_contracts::{GuideMethodControl as Control, GuideMethodState as Status};
-pub(crate) use organization::signature;
+pub(crate) use judgment::{Fit, Judgments};
+pub(crate) use organization::{OwnerReview, signature};
 const MAX_METHODS: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,6 +91,8 @@ pub(crate) struct Method {
     bindings: Vec<organization::Binding>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     control: Option<Box<Control>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reviewed: Option<Box<agent_contracts::GuideMethodReview>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,6 +116,13 @@ pub(crate) struct Use {
     pub policy_since: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub related: Option<Box<super::related::Offer>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<Purpose>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<Fit>,
+    /// One exception to an initial acceptance after seeing the originals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_read: Option<Fit>,
     pub focus: ContentDigest,
     pub check: Kind,
 }
@@ -171,7 +185,8 @@ impl Outcome {
                     && self.valid_past_basis(d.basis)
             })
             && self.method_use.as_deref().is_none_or(|m| {
-                m.when_quoted != Some(m.focus)
+                m.valid_fit(self)
+                    && m.when_quoted != Some(m.focus)
                     && (m.scope.is_none()
                         || (m.when_quoted.is_none() && m.check != Kind::RecheckSuite))
                     && m.policy_since.is_none_or(|v| {
@@ -217,6 +232,7 @@ pub(crate) struct Menu {
     pub existing: Option<Edit>,
     pub decision: Option<Decision>,
     pub control: Option<Control>,
+    reviewed: Option<OperationId>,
 }
 
 impl Menu {
@@ -250,6 +266,11 @@ impl History {
                 {
                     return false;
                 }
+                if let Some(a) = &m.reviewed
+                    && !ids.insert(a.id)
+                {
+                    return false;
+                }
                 for prior in m
                     .bindings
                     .iter()
@@ -278,6 +299,7 @@ impl History {
             existing: None,
             decision: None,
             control: None,
+            reviewed: None,
         };
         for r in self
             .0
@@ -288,6 +310,7 @@ impl History {
             if let Some(method) = &r.method {
                 m.existing = Some(method.stamp);
                 m.control = method.control.as_deref().copied();
+                m.reviewed = method.reviewed.as_ref().map(|r| r.id);
             }
             if !paused
                 && m.source.is_none()
@@ -482,6 +505,9 @@ pub(crate) struct Review {
     pub stamp: Edit,
     pub contributors: usize,
     pub outcomes: Outcomes,
+    pub judgments: Judgments,
+    pub purpose: Option<Purpose>,
+    focus: ContentDigest,
     pub value: super::value::Value,
     scope: Option<ContentDigest>,
     pub(crate) kind: Kind,
@@ -504,7 +530,10 @@ impl Review {
             scope: self.scope,
             policy_since: self.policy_since,
             related: self.value.related.offer.map(Box::new),
-            focus: self.stamp.focus,
+            focus: self.focus,
+            purpose: self.purpose,
+            fit: None,
+            after_read: None,
             check: self.kind,
         })
     }
@@ -513,6 +542,8 @@ impl Review {
 #[derive(Clone, Copy)]
 struct Source {
     stamp: Edit,
+    focus: ContentDigest,
+    purpose: Option<Purpose>,
     owner: TaskId,
     inputs: ContentDigest,
     check: Option<Check>,
@@ -530,6 +561,8 @@ impl Source {
         let basis_active = r.method_basis() == Some(stamp.basis);
         Some(Self {
             stamp,
+            focus: stamp.focus,
+            purpose: None,
             owner: r.owner,
             inputs: r.inputs?,
             check: r.check,
@@ -548,7 +581,8 @@ impl Source {
     }
 
     fn compatible(self, other: Self) -> bool {
-        self.stamp.focus == other.stamp.focus
+        self.focus == other.focus
+            && self.purpose == other.purpose
             && self.stamp.when_quoted == other.stamp.when_quoted
             && self.kind == other.kind
             && self.scope == other.scope
@@ -558,12 +592,20 @@ impl Source {
     }
 
     fn response(self, row: &Outcome) -> Option<Response> {
+        if self.purpose.is_some() && row.method_use.as_ref()?.effective_fit() != Some(Fit::Apply) {
+            return None;
+        }
+        self.grounded_response(row)
+    }
+
+    fn grounded_response(self, row: &Outcome) -> Option<Response> {
         let seen = row.method_use.as_ref()?;
         if row.owner == self.owner
             || row.inputs != Some(self.inputs)
             || self.kind != seen.check
             || self.scope != seen.scope
-            || self.stamp.focus != seen.focus
+            || self.focus != seen.focus
+            || self.purpose != seen.purpose
             || self.stamp.when_quoted != seen.when_quoted
             || !seen.ids.contains(&self.born)
         {
@@ -664,6 +706,8 @@ impl<'a> Study<'a> {
                             }
                             sources.push(Source {
                                 scope: Some(b.scope),
+                                focus: organization::subject(s.stamp.focus, case),
+                                purpose: case.purpose,
                                 kind: case.check,
                                 born: b.born,
                                 policy_since: b.policy_since,
@@ -773,7 +817,7 @@ impl<'a> Study<'a> {
             .filter(|s| {
                 s.active
                     && s.inputs == inputs
-                    && names.contains(&s.stamp.focus)
+                    && names.contains(&s.focus)
                     && s.scope.is_none_or(|d| d == requested)
                     && s.stamp.when_quoted.is_none_or(|d| names.contains(&d))
                     && s.check
@@ -834,6 +878,9 @@ impl<'a> Study<'a> {
         let mut review = Review {
             state: State::Proposed,
             stamp: base.stamp,
+            purpose: base.purpose,
+            focus: base.focus,
+            judgments: Judgments::default(),
             contributors: sources.len(),
             outcomes: Outcomes::default(),
             value: Default::default(),
@@ -852,6 +899,9 @@ impl<'a> Study<'a> {
             return Some(review);
         }
         review.ids = sources.iter().map(|s| s.born).collect();
+        if base.purpose.is_some() {
+            review.judgments = self.judgments(sources);
+        }
         let mut compared = HashSet::new();
         if sources.len() == 1 && base.check.is_none() && base.kind == Kind::TraceUses {
             review.value = super::value::Value::compare(

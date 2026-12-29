@@ -591,6 +591,7 @@ impl ReplyEvidence {
         &self,
         frame: &mut TurnFrame,
         execution: &crate::execution::ExecutionState,
+        selected: &[FileBodyWindow],
     ) {
         for step in &mut frame.steps {
             let TurnFrameStep::ToolResult { output, facts, .. } = step else {
@@ -613,15 +614,24 @@ impl ReplyEvidence {
             let Some(revision) = output.file_revision() else {
                 continue;
             };
-            if output.tool_name == "fs.read"
-                && output.ok
-                && self.pending_files.contains_key(path)
-                && !execution.checked_files.iter().any(|fact| {
-                    fact.path == path
-                        && fact.digest == revision
-                        && fact.freshness == ResourceFreshness::Fresh
-                })
+            if output.tool_name != "fs.read"
+                || !output.ok
+                || (selected.is_empty() && !self.pending_files.contains_key(path))
             {
+                continue;
+            }
+            // On A -> B -> A, confirming the restored selection clears
+            // the pending reply check. B remains a historical comparison
+            // on the review request and must still carry its warning.
+            let fresh = execution
+                .fact_for(path)
+                .filter(|f| f.freshness == ResourceFreshness::Fresh)
+                .map(|f| f.digest.as_str());
+            let restored = fresh.is_some()
+                && selected
+                    .iter()
+                    .any(|w| w.path == path && w.revision.as_deref() == fresh);
+            if (self.pending_files.contains_key(path) || restored) && fresh != Some(revision) {
                 output.model_content.insert_str(0,
                     "Earlier file observation. Confirm the current file before reporting its contents.\n",
                 );

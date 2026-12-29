@@ -2,6 +2,7 @@
 //! references at turn commit, never file bodies or a new artifact lease.
 mod ranges;
 mod reopened;
+mod selection;
 pub(super) use reopened::Reopened;
 pub(super) mod refill;
 mod review;
@@ -35,7 +36,7 @@ struct Request {
     question: Option<String>,
 }
 
-pub(super) fn offer(spec: &mut ToolSpec, named: bool, allow_ranges: bool) {
+pub(super) fn offer(spec: &mut ToolSpec, named: bool, allow_ranges: bool, allow_background: bool) {
     let props = &mut spec.input_schema["properties"];
     let Some(ops) = props["op"]["enum"].as_array_mut() else {
         return;
@@ -61,6 +62,11 @@ pub(super) fn offer(spec: &mut ToolSpec, named: bool, allow_ranges: bool) {
     }
     if allow_ranges {
         props["ranges"] = ranges::schema();
+        if allow_background {
+            props["ranges"]["description"] = json!(
+                "op=view with ranges. Optionally background other paths as references. One interval per file, 8 paths, 64 lines, 4096 bytes. Replaces this turn's view. [] alone clears."
+            );
+        }
         spec.description
             .push_str(" Use view with ranges to keep key lines together across files.");
     }
@@ -120,6 +126,7 @@ fn bind(
     identity: &ToolOperationIdentity,
     source: Option<agent_contracts::RuntimeInputId>,
     allow_ranges: bool,
+    allow_background: bool,
 ) -> Result<Selection, &'static str> {
     let steps = &turn.turn_frame.steps;
     let batch = steps
@@ -144,12 +151,19 @@ fn bind(
         return Err("Invalid view request");
     }
     if let Some(ranges) = args.ranges {
-        if !allow_ranges || args.name.is_some() || args.focus.is_some() || args.background.is_some()
+        if !allow_ranges
+            || args.name.is_some()
+            || args.focus.is_some()
+            || (args.background.is_some() && (!allow_background || calls.len() != 1))
         {
             return Err("Use ranges alone on an available op=view");
         }
+        let mut view = ranges::bind(&steps[..batch], &turn.execution, ranges, None)?;
+        if let Some(paths) = args.background {
+            selection::bind_background(turn, batch, &mut view, paths)?;
+        }
         return Ok(Selection {
-            view: ranges::bind(&steps[..batch], &turn.execution, ranges, None)?,
+            view,
             named: None,
             save: false,
             ranges: true,
@@ -371,10 +385,19 @@ impl RuntimeActor {
             if self.services.read_together() && together::requested(turn) {
                 return Err("Use one view selection per batch");
             }
-            let selected = bind(turn, id, source, allow_ranges)?;
+            let allow_background = self.mixed_read_view()
+                && turn
+                    .tool_surface
+                    .as_ref()
+                    .is_some_and(|s| s.specs.iter().any(selection::offered));
+            let selected = bind(turn, id, source, allow_ranges, allow_background)?;
             let text = match &selected.named {
                 Some(v)=>json!({"name":v.name,"question":v.question,
                     "selection":selected.view, "state":if selected.save {"staged_until_turn_commit"} else {"selected"}}).to_string(),
+                None if selected.ranges && !selected.view.background.is_empty() => json!({
+                    "ranges":selected.view.focus, "background":selected.view.background,
+                    "scope":"Preferences for this turn only. Check visible lines. A reference is not a body. Clear with ranges=[] or replace the view."
+                }).to_string(),
                 None if selected.ranges => json!({"ranges":selected.view.focus,"scope":"this turn, subject to version and space"}).to_string(),
                 None=>serde_json::to_string(&selected.view).map_err(|_|"Read view too large")?
             };

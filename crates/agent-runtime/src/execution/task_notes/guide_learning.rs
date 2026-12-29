@@ -65,6 +65,7 @@ pub(crate) struct Change {
     pub method: Option<agent_contracts::GuideMethodEdit>,
     pub method_decision: Option<agent_contracts::GuideMethodDecision>,
     pub method_control: Option<agent_contracts::GuideMethodControl>,
+    pub method_review: Option<agent_contracts::GuideMethodReview>,
     pub verify_check: Option<guide_outcomes::results::Check>,
     pub verify_inputs: Option<ContentDigest>,
     holds: Holds,
@@ -221,8 +222,38 @@ impl TaskNotes {
             action: GuideLearningAction::SkipMethod,
             method_decision: Some(decision),
             method_control: None,
+            method_review: None,
             method: None,
             trial: None,
+            verify_inputs: Some(inputs),
+            verify_check: check,
+            holds: self.guide_learning.clone(),
+            history: self.guide_history.clone(),
+            outcomes,
+        })
+    }
+
+    pub(crate) fn prepare_keep_method(
+        &self,
+        sample: Sample,
+        menu: guide_outcomes::methods::Menu,
+        id: agent_contracts::OperationId,
+        basis: ContentDigest,
+    ) -> Option<Change> {
+        if !self.samples(sample.owner).contains(&sample) || self.guide_learning.paused(sample.key) {
+            return None;
+        }
+        let mut outcomes = self.guide_outcomes.clone();
+        let (review, inputs, check) =
+            outcomes.keep_method(sample.owner, sample.key, menu, id, basis)?;
+        Some(Change {
+            sample,
+            action: GuideLearningAction::KeepMethod,
+            trial: None,
+            method: None,
+            method_decision: None,
+            method_control: None,
+            method_review: Some(review),
             verify_inputs: Some(inputs),
             verify_check: check,
             holds: self.guide_learning.clone(),
@@ -260,6 +291,7 @@ impl TaskNotes {
             method: None,
             method_decision: None,
             method_control: Some(control),
+            method_review: None,
             verify_inputs,
             verify_check,
             holds: self.guide_learning.clone(),
@@ -292,6 +324,7 @@ impl TaskNotes {
             action,
             method: Some(edit.stamp),
             method_control: None,
+            method_review: None,
             method_decision: None,
             verify_inputs: edit.inputs,
             verify_check: edit.check,
@@ -330,6 +363,7 @@ impl TaskNotes {
             action,
             trial: Some(trial),
             method_control: None,
+            method_review: None,
             method_decision: None,
             method: None,
             verify_check: None,
@@ -398,6 +432,7 @@ impl TaskNotes {
             history,
             outcomes,
             method_control: None,
+            method_review: None,
         })
     }
 }

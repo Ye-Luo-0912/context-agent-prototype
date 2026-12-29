@@ -50,7 +50,179 @@ fn has_list(input: &ModelInput) -> bool {
     })
 }
 
+const FIT_OPTIONS: [&str; 6] = [
+    "apply",
+    "different",
+    "trace_callers",
+    "check_exception",
+    "verify",
+    "unsure",
+];
+
+pub(super) fn reconsideration_offered(input: &ModelInput) -> bool {
+    input.tool_schemas.iter().any(|s| {
+        s.name == "search.grep"
+            && s.risk == ToolRisk::ReadOnly
+            && s.input_schema["properties"]["literal"]["type"] == "boolean"
+            && s.input_schema["properties"]["method_exception"]["enum"]
+                == json!(["trace_callers", "check_exception"])
+    })
+}
+
+pub(super) fn fit_offered(input: &ModelInput) -> bool {
+    input.tool_schemas.iter().any(|s| {
+        s.name == "fs.read"
+            && s.risk == ToolRisk::ReadOnly
+            && s.input_schema["properties"]["method_fit"]["enum"] == json!(FIT_OPTIONS)
+    })
+}
+
 impl RuntimeActor {
+    /// Only after a successful empty index lookup. The directive names
+    /// the alternate itself, with the exact fields of the declared case.
+    pub(super) async fn alternate_method(
+        &self,
+        directive: &str,
+    ) -> Option<(ProjectMemoryMatch, Box<super::results::Offer>)> {
+        use crate::execution::task_notes::guide_outcomes::methods::{Study, signature};
+        let owner = self.state.task_id?;
+        let turn = self.state.turn.as_ref()?;
+        if !self.services.deliberate_guides() || turn.turn_frame.user_message != directive {
+            return None;
+        }
+        let name = guide::subject(directive)?;
+        let scope = signature(guide::quoted_names(directive, true)?.into_iter().map(token));
+        let key = Study::alternate_key(
+            owner,
+            &turn.execution.task_notes,
+            self.state
+                .tasks
+                .list_records()
+                .iter()
+                .rev()
+                .filter(|t| t.id != owner)
+                .map(|t| (t.id, &t.resume.task_notes)),
+            token(name),
+            scope,
+        )?;
+        let entry = guide::management::alternate_entry(&self.services, key, name).await?;
+        let offer = self.result_offer(&entry).await?;
+        let exposure = offer.method.as_ref()?.exposure()?;
+        (exposure.purpose.is_some()
+            && exposure.focus == token(name)
+            && exposure.scope == Some(scope))
+        .then_some((entry, offer))
+    }
+
+    /// Only a real search after accepting and reading the whole batch
+    /// can carry this correction. It cannot initiate a check.
+    pub(in crate::actor) fn offer_method_exception(&self, spec: &mut ToolSpec) {
+        use crate::execution::task_notes::guide_outcomes::methods::Fit;
+        let Some(turn) = self.state.turn.as_ref() else {
+            return;
+        };
+        if spec.risk == ToolRisk::ReadOnly
+            && self.state.task_id.and_then(|id| turn.pending_fit(id)) == Some(Fit::Apply)
+            && self.pending_method_search().is_some()
+            && let Some(props) = spec.input_schema["properties"].as_object_mut()
+        {
+            props.insert("method_exception".into(),json!({"type":"string","enum":["trace_callers","check_exception"],
+                "description":"Only if the originals changed your mind. Set aside method_fit=apply on a literal search for the focus. Omit otherwise."}));
+        }
+    }
+
+    pub(in crate::actor) fn opening_method_check(&self) -> Option<Kind> {
+        let owner = self.state.task_id?;
+        let turn = self.state.turn.as_ref()?;
+        let recall = &turn.project_recall;
+        if recall.directive_revision != Some(turn.execution.directive_revision)
+            || recall.lesson_start != turn.turn_frame.steps.len()
+        {
+            return None;
+        }
+        let offer = recall.result_offer.as_ref().filter(|o| o.owner == owner)?;
+        let method = offer.method.as_ref()?;
+        method.purpose?;
+        Some(method.exposure()?.check)
+    }
+
+    /// The schema carries no names, counters or task IDs. Keep it stable
+    /// on this directive, including a search before the first batch.
+    pub(in crate::actor) fn offer_method_fit(&self, spec: &mut ToolSpec) {
+        let Some(turn) = self.state.turn.as_ref() else {
+            return;
+        };
+        let Some(owner) = self.state.task_id else {
+            return;
+        };
+        if spec.risk != ToolRisk::ReadOnly
+            || turn.project_recall.directive_revision != Some(turn.execution.directive_revision)
+        {
+            return;
+        }
+        let offered = self.opening_method_check().is_some_and(|kind| {
+            self.trial_room()
+                .is_some_and(|(left, _)| left >= if kind == Kind::ReadTogether { 1 } else { 2 })
+        });
+        let received = turn
+            .received_method(owner)
+            .and_then(|m| m.exposure.as_ref())
+            .is_some_and(|m| m.purpose.is_some());
+        if (offered || received)
+            && let Some(props) = spec.input_schema["properties"].as_object_mut()
+        {
+            props.insert("method_fit".into(), json!({
+                "type":"string","enum":FIT_OPTIONS,
+                "description":"Optional on one read in the first batch. Compare working_method.purpose with this request. Only apply accepts. No grade or action."
+            }));
+        }
+    }
+
+    /// An owner may review a change without first guessing a symbol.
+    /// No model call or edit is initiated here. Reserve two evidence
+    /// rounds in addition to listing, acting on one row and replying.
+    pub(in crate::actor) fn method_attention(&self, input: &ModelInput) -> Option<ModelMessage> {
+        let owner = self.state.task_id?;
+        let turn = self.state.turn.as_ref()?;
+        if turn.autonomous_review_pending
+            || self.checkpoint_store().is_none()
+            || turn.turn_frame.user_message != input.turn_frame.user_message
+            || turn.project_recall.lesson_start != turn.turn_frame.steps.len()
+            || !has_list(input)
+        {
+            return None;
+        }
+        let (rounds, basis) = self.trial_room()?;
+        if rounds < 4 {
+            return None;
+        }
+        let notes = &turn.execution.task_notes;
+        let attention = notes
+            .samples(owner)
+            .iter()
+            .filter_map(|s| {
+                let menu = notes.outcomes_for(s.key).menu(owner, s.key, false)?;
+                menu.existing?;
+                if menu.parked() {
+                    return None;
+                }
+                self.current_method_attention(owner, s.key)
+            })
+            .min_by_key(|a| a.reason)?;
+        let content = json!({
+            "reason":attention.reason,"counts":attention.counts,
+            "tool":self.services.model_transport().model_tool_name("task.notes"),
+            "op":"list","tool_rounds_at_most":rounds, "budget_basis":basis,
+            "optional":"If useful, list to inspect this method. Consider a shared principle and its exceptions. Keep, revise, pause or retire one contribution. Prioritize the current task."
+        }).to_string();
+        if content.len() > 512 {
+            return None;
+        }
+        let mut message = ModelMessage::user(content);
+        message.name = Some("method_attention".into());
+        Some(message)
+    }
+
     pub(in crate::actor) fn working_method(
         &self,
         input: &ModelInput,
@@ -124,6 +296,13 @@ impl RuntimeActor {
                     hint = "Preserve the reply. Check only a decisive gap or state the limit.";
                     exposure = None;
                 } else {
+                    if let Some(purpose) = usage.purpose {
+                        if !fit_offered(input) {
+                            return None;
+                        }
+                        body["purpose"] = json!(purpose);
+                        body["decide_on_read"] = json!("method_fit");
+                    }
                     body["focus"] = json!(focus);
                     if let Some(d) = usage.when_quoted {
                         body["when_quoted"] = json!(names.iter().copied().find(|s| token(s) == d)?);
@@ -216,6 +395,9 @@ impl RuntimeActor {
         }
         if can_manage {
             body["review"] = json!({"tool":self.services.model_transport().model_tool_name("task.notes"),"op":"list"});
+        }
+        if body.get("purpose").is_some() && body.to_string().len() > 768 {
+            body.as_object_mut()?.remove("observations");
         }
         if body.to_string().len() > 768 {
             body.as_object_mut()?.remove("review");

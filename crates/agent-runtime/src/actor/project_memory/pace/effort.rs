@@ -3,6 +3,7 @@
 use super::*;
 use crate::actor::evidence_review::{admitted_file_window, unique_file_review_source};
 use crate::execution::task_notes::guide_outcomes::{
+    methods::Fit,
     results::{Strategy, inputs},
     trials::State,
 };
@@ -139,13 +140,54 @@ fn adapt(
     ordinary
 }
 
+/// A declared mismatch can change the next question to inspect. It
+/// cannot start an action, hide an unresolved field or reserve a child.
+fn reassess(fit: Option<Fit>, can_trace: bool, ordinary: Choice) -> Choice {
+    let (reason, action, guidance) = match fit {
+        Some(Fit::TraceCallers) if can_trace => (
+            "caller_requested",
+            "inspect_uses",
+            "You identified a caller question. Check actual uses if missing, including overrides. Distinguish definitions from calls.",
+        ),
+        Some(Fit::TraceCallers) => (
+            "caller_requested",
+            "compare_sources",
+            "Use actual callers visible here. If a caller remains unknown, check it within budget or state the limit.",
+        ),
+        Some(Fit::CheckException) => (
+            "exception_requested",
+            "compare_sources",
+            "Check the exceptional branch and its conditions against the ordinary case. Resolve any decisive gap or state it.",
+        ),
+        Some(Fit::Verify) => (
+            "verification_requested",
+            "check_verification",
+            "A request for verification needs a matching current result. Use an authorized check if available and needed, or report what remains unverified.",
+        ),
+        Some(Fit::Different) => (
+            "different_purpose",
+            "compare_sources",
+            "Set the earlier method aside. Check this request against the current originals. Answer directly if supported.",
+        ),
+        _ => return ordinary,
+    };
+    Choice {
+        reason,
+        action,
+        guidance,
+    }
+}
+
 impl ActiveTurn {
     /// Recover a literal only from this task's own current question.
     pub(super) fn method_search_name(&self, owner: TaskId) -> Option<&str> {
         let usage = self.received_method(owner)?.exposure.as_ref()?;
         // Even a supported transfer is about a different question.
         // Keep one way to challenge it after reading the originals.
-        if usage.check != agent_contracts::GuideMethodCheck::TraceUses || usage.read_first.is_some()
+        let fit = self.pending_fit(owner);
+        if usage.check != agent_contracts::GuideMethodCheck::TraceUses
+            || (usage.read_first.is_some() && fit.is_none())
+            || (usage.purpose.is_some() && !matches!(fit, Some(Fit::Apply | Fit::TraceCallers)))
         {
             return None;
         }
@@ -266,6 +308,23 @@ impl RuntimeActor {
                 };
                 if uncovered || signature(g.terms.iter().map(|t| t.digest)) != scope {
                     return Some(ordinary);
+                }
+                if usage.purpose.is_some() {
+                    if !usage.supports_judgment(&g) {
+                        return Some(ordinary);
+                    }
+                    let fit = turn.pending_fit(self.state.task_id?);
+                    if fit != Some(Fit::Apply) {
+                        let can_trace = !term.traced
+                            && actions >= 2
+                            && usage.check == agent_contracts::GuideMethodCheck::TraceUses
+                            && input.tool_schemas.iter().any(|t| {
+                                t.name == "search.grep"
+                                    && t.risk == ToolRisk::ReadOnly
+                                    && t.input_schema["properties"].get("literal").is_some()
+                            });
+                        return Some(reassess(fit, can_trace, ordinary));
+                    }
                 }
                 if let Some(test) = usage.related.as_deref() {
                     if !g.together

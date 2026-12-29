@@ -2,11 +2,16 @@ use super::*;
 use crate::execution::task_notes::guide_outcomes::related::Stage;
 use agent_contracts::{GuideMethodCase, GuideMethodState as Status};
 
+mod purpose;
+mod reflection;
+
 fn group(fields: &[&str], check: Kind, try_related: bool) -> GuideMethodCase {
     GuideMethodCase {
         fields: fields.iter().map(|s| s.to_string()).collect(),
         check,
         try_related,
+        purpose: None,
+        alternate_focus: None,
     }
 }
 fn plan() -> GuideMethod {

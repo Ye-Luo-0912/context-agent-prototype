@@ -493,6 +493,16 @@ impl RuntimeActor {
                 *skip_reason,
                 identity.operation_id,
             )?;
+            if let Some(review) = change.method_review
+                && self
+                    .current_method_attention(owner, change.sample.key)
+                    .map(|a| a.basis)
+                    != Some(review.basis)
+            {
+                return Err(AgentError::InvalidRequest(
+                    "The observations changed. List again before keeping the method.".into(),
+                ));
+            }
             if let Some(control) = change.method_control
                 && let agent_contracts::GuideMethodState::Merged { peer } = control.state
                 && self.method_merge_target(owner, change.sample.key) != Some(peer)
@@ -1096,6 +1106,7 @@ async fn persist_task_note(
                     method: change.method,
                     method_decision: change.method_decision,
                     method_control: change.method_control.map(Box::new),
+                    method_review: change.method_review.map(Box::new),
                 })
                 .await;
         }
@@ -1161,6 +1172,13 @@ fn format_change_response(
                 });
                 output.metadata["session_eligible"] =
                     serde_json::json!(active && sample.state.is_none());
+            }
+            if let Some(review) = change.method_review {
+                output.metadata["method_review"] = serde_json::json!({
+                    "revision":review.revision, "kept":true, "method_changed":false,
+                    "operator_feedback_changed":false,"other_tasks_changed":false
+                });
+                output.metadata["session_eligible"] = serde_json::json!(sample.state.is_none());
             }
             if let Some(decision) = change.method_decision {
                 output.metadata["method_decision"] = serde_json::json!({

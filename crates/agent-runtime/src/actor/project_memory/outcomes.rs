@@ -8,7 +8,9 @@ use crate::execution::task_notes::{
 };
 use agent_contracts::{FileBodyWindow, ResourceFreshness};
 
-use crate::execution::task_notes::guide_outcomes::methods::{Grounding, State as MethodState, Use};
+use crate::execution::task_notes::guide_outcomes::methods::{
+    Fit, Grounding, State as MethodState, Use,
+};
 use crate::execution::task_notes::guide_outcomes::results::Strategy;
 
 pub(in crate::actor) struct MethodSignal {
@@ -47,6 +49,10 @@ pub(super) struct Trace {
     strategy: Option<crate::execution::task_notes::guide_outcomes::results::Strategy>,
     trials: Vec<OperationId>,
     method: Option<Box<MethodSignal>>,
+    fit_available: bool,
+    read_fit: Option<Fit>,
+    reconsider: bool,
+    after_read: Option<Fit>,
     grounding: Option<Box<Grounding>>,
     observed: Option<ContentDigest>,
     trial_state: Option<crate::execution::task_notes::guide_outcomes::trials::State>,
@@ -146,6 +152,73 @@ impl ActiveTurn {
         self.project_recall.comparison.as_ref()?.method.as_deref()
     }
 
+    /// Only the response to a consumed request offering the exact
+    /// argument can express a choice. Repeating an annotation is ambiguous.
+    pub(super) fn pending_fit(&self, owner: TaskId) -> Option<Fit> {
+        self.received_method(owner)?.exposure.as_ref()?.purpose?;
+        let trace = self.project_recall.comparison.as_ref()?;
+        if !trace.fit_available {
+            return None;
+        }
+        let [
+            TurnFrameStep::AssistantToolCalls { calls, .. },
+            results @ ..,
+        ] = self.turn_frame.steps.get(trace.through..)?
+        else {
+            return None;
+        };
+        if !(2..=4).contains(&calls.len())
+            || calls.len() != results.len()
+            || calls.iter().any(|c| c.name != "fs.read" || c.id.is_empty())
+        {
+            return None;
+        }
+        let mut picks = calls.iter().filter_map(|c| c.arguments.get("method_fit"));
+        let first = picks.next()?.as_str()?;
+        if first.len() > 16 || picks.next().is_some() {
+            return None;
+        }
+        serde_json::from_value(serde_json::Value::String(first.into())).ok()
+    }
+
+    fn pending_exception(&self, owner: TaskId) -> Option<Fit> {
+        let usage = self.received_method(owner)?.exposure.as_ref()?;
+        let trace = self.project_recall.comparison.as_ref()?;
+        if !trace.reconsider
+            || trace.decisions != 2
+            || trace.read_fit != Some(Fit::Apply)
+            || !usage.supports_judgment(trace.grounding.as_deref()?)
+        {
+            return None;
+        }
+        let [
+            TurnFrameStep::AssistantToolCalls { calls, .. },
+            TurnFrameStep::ToolResult { output, .. },
+        ] = self.turn_frame.steps.get(trace.through..)?
+        else {
+            return None;
+        };
+        let [call] = calls.as_slice() else {
+            return None;
+        };
+        if !output.ok
+            || call.name != "search.grep"
+            || call.id != output.call_id
+            || output.tool_name != call.name
+            || call.arguments["literal"] != true
+            || crate::execution::task_notes::guide_outcomes::methods::token(
+                call.arguments["pattern"].as_str()?,
+            ) != usage.focus
+        {
+            return None;
+        }
+        match call.arguments["method_exception"].as_str()? {
+            "trace_callers" => Some(Fit::TraceCallers),
+            "check_exception" => Some(Fit::CheckException),
+            _ => None,
+        }
+    }
+
     pub(super) fn guide_correction_seen(&self, owner: TaskId, key: Key) -> bool {
         use crate::execution::task_notes::guide_outcomes::results::Strategy;
         self.project_recall.comparison.as_ref().is_some_and(|t| {
@@ -188,6 +261,8 @@ impl ActiveTurn {
             strategy,
             method,
         } = delivered;
+        let fit = self.pending_fit(owner);
+        let exception = self.pending_exception(owner);
         let recall = &mut self.project_recall;
         let current = self.execution.directive_revision;
         let end = self.turn_frame.steps.len();
@@ -241,6 +316,10 @@ impl ActiveTurn {
                             && ContentDigest::sha256_bytes(m.content.as_bytes()) == h.digest
                     })
                 }),
+                fit_available: false,
+                read_fit: None,
+                reconsider: false,
+                after_read: None,
                 grounding: None,
                 observed: recall.result_offer.as_ref().map(|o| o.inputs),
                 trial_state: recall
@@ -278,6 +357,19 @@ impl ActiveTurn {
         if let Some(check) = checked {
             trace.check = Some((end - 1, check));
         }
+        if fit.is_some() {
+            trace.read_fit = fit;
+        }
+        trace.reconsider =
+            fit == Some(Fit::Apply) && super::methods::reconsideration_offered(input);
+        if exception.is_some() {
+            trace.after_read = exception;
+        }
+        trace.fit_available = trace.method.as_ref().and_then(|m| m.exposure.as_ref())
+            .is_some_and(|m| m.purpose.is_some())
+            && super::methods::fit_offered(input)
+            && !self.turn_frame.steps[self.project_recall.lesson_start..].iter().any(|s|
+                matches!(s, TurnFrameStep::AssistantToolCalls{calls,..} if calls.iter().any(|c|c.name=="fs.read")));
         trace.next = Some(op);
         trace.through = end;
         trace.pages.clear();
@@ -591,6 +683,34 @@ impl ActiveTurn {
                 .iter()
                 .map(|w| (w.path.as_str(), w.revision.as_deref().unwrap_or_default())),
         );
+        let mut method_use = trace.method.and_then(|m| m.exposure).map(Box::new);
+        if let Some(m) = method_use.as_mut()
+            && inputs.is_some()
+            && inputs == trace.observed
+            && trace
+                .grounding
+                .as_deref()
+                .is_some_and(|g| m.supports_judgment(g))
+        {
+            m.fit = trace.read_fit;
+            if trace.after_read.is_some() {
+                // A later incomplete or untraceable check does not earn
+                // adoption credit by falling back to the first judgment.
+                if route == Route::Direct
+                    && batches == 2
+                    && searches == 1
+                    && trace.check.is_none()
+                    && trace
+                        .grounding
+                        .as_deref()
+                        .is_some_and(|g| m.traced_exception(g) && calls == u16::from(g.files) + 1)
+                {
+                    m.after_read = trace.after_read;
+                } else {
+                    m.fit = None;
+                }
+            }
+        }
         self.execution.task_notes.guide_outcomes.record(Outcome {
             check: trace.check.map(|(_, v)| v),
             feedback: None,
@@ -598,7 +718,7 @@ impl ActiveTurn {
             proposal: None,
             trials: trace.trials,
             method: None,
-            method_use: trace.method.and_then(|m| m.exposure).map(Box::new),
+            method_use,
             method_decision: None,
             grounding: trace.grounding,
             inputs,

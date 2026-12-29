@@ -18,6 +18,7 @@ pub(super) struct Allowed {
     pub index: usize,
     pub menu: Menu,
     pub save: bool,
+    pub keep: Option<ContentDigest>,
     pause: bool,
     merge: Option<ContentDigest>,
     recheck: bool,
@@ -55,6 +56,7 @@ pub(super) fn enabled(spec: &ToolSpec) -> bool {
                 && a.contains(&json!("skip_method"))
                 && a.contains(&json!("merge_method"))
                 && a.contains(&json!("pause_method"))
+                && a.contains(&json!("keep_method"))
                 && a.contains(&json!("recheck_method"))
         })
         && props["method"]["properties"]["check"]["enum"].is_array()
@@ -144,6 +146,7 @@ fn fit(
     }
     for i in order {
         for field in [
+            "keep_method",
             "matching_names",
             "cases",
             "selected_case",
@@ -198,7 +201,11 @@ impl RuntimeActor {
             json!(Action::PauseMethod),
             json!(Action::MergeMethod),
             json!(Action::RecheckMethod),
+            json!(Action::KeepMethod),
         ]);
+        properties["action"]["description"] = json!(
+            "manage_learning alone with a guide_learning candidate. Only when offered, keep_method acknowledges this review without changing the practice or grading it."
+        );
         properties["skip_reason"] = json!({
             "type":"string","enum":["one_off","uncertain","costly","already_covered"],
             "description":"Required only for skip_method on an offered row. Mute this correction's invitation locally. No practice, grade or deletion."
@@ -214,7 +221,11 @@ impl RuntimeActor {
                     "items":{"type":"object","additionalProperties":false,"required":["fields","check"],"properties":{
                         "fields":{"type":"array","minItems":1,"maxItems":7,"items":{"type":"string","maxLength":64}},
                         "check":{"type":"string","enum":["trace_uses","read_together"]},
-                        "try_related":{"type":"boolean","description":"Only for trace_uses. Allow a tentative comparison on different questions after independent matching reports."}
+                        "try_related":{"type":"boolean","description":"Only for trace_uses. Allow a tentative comparison on different questions after independent matching reports."},
+                        "purpose":{"type":"string","enum":["definition","behavior","callers","exception","verification"],
+                            "description":"For a purpose-specific case. Only readers who explicitly accept this fit can contribute results."},
+                        "alternate_focus":{"type":"string","minLength":1,"maxLength":64,
+                            "description":"For a second case on a different quoted, grounded name. Repeat the primary fields, purpose and check. Outcomes stay separate."}
                     }}},
                 "when_quoted":{"type":"string","minLength":1,"maxLength":64,
                 "description":"Optional second name from the original question and files. Suggest this method only when both names are quoted."},
@@ -230,6 +241,22 @@ impl RuntimeActor {
         owner: TaskId,
         key: crate::execution::task_notes::observations::Key,
     ) -> Option<ContentDigest> {
+        self.owner_method_review(owner, key)?.merge
+    }
+
+    pub(in crate::actor) fn current_method_attention(
+        &self,
+        owner: TaskId,
+        key: crate::execution::task_notes::observations::Key,
+    ) -> Option<methods::Attention> {
+        self.owner_method_review(owner, key)?.attention
+    }
+
+    fn owner_method_review(
+        &self,
+        owner: TaskId,
+        key: crate::execution::task_notes::observations::Key,
+    ) -> Option<methods::OwnerReview> {
         let notes = &self.state.turn.as_ref()?.execution.task_notes;
         Study::new(
             owner,
@@ -243,8 +270,7 @@ impl RuntimeActor {
                 .filter(|t| t.id != owner)
                 .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key))),
         )?
-        .owner(owner, &[])?
-        .merge
+        .owner(owner, &[])
     }
 
     pub(in crate::actor) async fn method_listing(
@@ -282,6 +308,7 @@ impl RuntimeActor {
                 index: i,
                 menu,
                 save: false,
+                keep: None,
                 pause: false,
                 merge: None,
                 recheck: false,
@@ -359,6 +386,10 @@ impl RuntimeActor {
                     use methods::State;
                     allowed.pause = !menu.parked();
                     if confirmed && catalog.basis_active {
+                        if let Some(attention) = catalog.attention {
+                            more["keep_method"] = json!(attention);
+                            allowed.keep = Some(attention.basis);
+                        }
                         allowed.recheck = menu.parked();
                         if !menu.parked() && sample.state.is_none() {
                             allowed.merge = catalog.merge;
@@ -419,7 +450,16 @@ impl RuntimeActor {
         if menus.is_empty() {
             return None;
         }
-        let mut message = ModelMessage::user(fit(rows, &details, &terms)?);
+        let content = fit(rows, &details, &terms)?;
+        // The menu admits this acknowledgment only if the precise
+        // concern survived the same bounded listing the reader sees.
+        let rendered: Value = serde_json::from_str(&content).ok()?;
+        for (index, entry) in menus.iter_mut().enumerate() {
+            if rendered["rows"][index].get("keep_method").is_none() {
+                entry.keep = None;
+            }
+        }
+        let mut message = ModelMessage::user(content);
         message.name = Some("method_review".into());
         offer.methods = Some(Seal {
             digest: ContentDigest::sha256_bytes(message.content.as_bytes()),
