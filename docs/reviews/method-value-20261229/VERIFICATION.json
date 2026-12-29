@@ -1,0 +1,230 @@
+{
+  "source_selection": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "rustfmt.toml",
+    "crates",
+    "scripts",
+    ".github/workflows/ci.yml",
+    "docs/TOOL_INVENTORY.json",
+    "docs/experiments/terminal-bench-pilot/selection.lock.json",
+    "docs/reviews/core-verification-audit-20261125/zero-ack.ndjson"
+  ],
+  "files": 7387,
+  "source_manifest_format": "Sorted file SHA-256, two spaces, repository-relative path and LF",
+  "previous": {
+    "source": "7c2db4ed22534f94bfda673c602c30ff6cabf377",
+    "source_sha256": "dcad2c0a8004b3ca9517d5c1cd91882dd7d0bcca1519657e69f1769d95f91560",
+    "binary": "3ba5b8eb5176f12273f8ee60395bb43f30a19bcc25419a085f25d90feb3c4a7a",
+    "helper": "484a9a64489c0a01c1ca000f3ac3c1e2cd5796ba5bb5e9781728b4ee14894024",
+    "runtime_focused_passed": 48,
+    "contracts_focused_passed": 10,
+    "workspace": {
+      "harnesses": 167,
+      "passed": 4864,
+      "ignored": 35,
+      "failed": 0,
+      "filtered_harnesses_excluded": 9
+    },
+    "python": {
+      "scripts/tests": {
+        "total": 692,
+        "skipped": 22,
+        "passed": 670
+      },
+      "scripts/package_endurance_v3/tests": {
+        "total": 40,
+        "skipped": 0,
+        "passed": 40
+      },
+      "scripts/package_endurance_v4/tests": {
+        "total": 31,
+        "skipped": 0,
+        "passed": 31
+      },
+      "scripts/billing_endurance": {
+        "total": 29,
+        "skipped": 0,
+        "passed": 29
+      }
+    },
+    "native_summary_sha256": {
+      "wire": "cc8e430722a0a244b680bfeae59fde22b9abdd1ef5fa8bef60e6345705d7dbcc",
+      "wire-reverse": "bc9dfb07ebaab7ee445c60fdc711fda6c8007fc339e05ccad333ed4fde6240be",
+      "guide_result": "d54610d7a9ad93469de4c387d643c64d2c4102925cdfd32134bea562c308b67f",
+      "guide_stewardship": "88e282071733a359e72df66b74aa19f3894a8e3041be08dba6786fe20e7b354c",
+      "guide_learning": "0abfff855074315c0fa5a6d79a14fb1c920903cd2edb9bf600616139f8b5d371",
+      "selection_outcomes": "446cdad3c31c3754de0c232cd4af5e038b51953710f8791f1b31263a5b279117",
+      "decision_paths": "7999dca5c5de5d42611b432352533241194de899e61b59e851cd1cad20c4439c",
+      "source_reflection": "9ffa58f892c9174334c4c84348ed690c13ef06ea8979860840e83fb2aeccc4e8",
+      "visible_line_choices": "52679246715214a836cfca3bbc611f3d94dae8fd54c4f01a2b1b5112a5ee698c",
+      "memory_choices": "7f0d5b209a5f97d8adf8a7f5f2ef21c0fc40871949e9b2e7730fac9228528955",
+      "selection_transfer": "4a21a8990a16c76ef71aeae068ba632c4d0489769d212ef92258b5bf04ae20b2",
+      "evidence_choices": "3c170e6179adff8bee68e85c017444439dae34bf1e72cf31464c22fcd399a170",
+      "final_opportunity": "141d321d7e9da9968398997b7e5c5a101b32fb6de0f162c3f3494e499a06e393",
+      "child_selection": "530602feffd124355430abb3a70d6941214b81a0253986953890381d1da551cc",
+      "independent_comparison": "16fbd210ef6376bcb072152ea53e04d7057966a05404204db590c6f43f640352",
+      "guide_discovery": "eb68428bd677f1910493b4ffcab897cebb0202d8d3f5995d12bf09b0e226c8f3",
+      "context_choices": "43b96ccf2fa5293fac3991839070e9345b4b84af5924bef25bea1e353d3ad211",
+      "save_reply": "d5888d95d2cd4e92d7e29c9dcbe6562bac9a7a1c1acf13f1f9f3a85a1faa313f",
+      "agency": "e2bd09922bab785d363674c9f4a18c3a7f89e6d38a5cecb268685e25f424b490",
+      "adaptive_history": "6c1d981f3c6713a79d7d0080813dbfafb711194099e0e453f875277eac54b952",
+      "adaptive": "99436145bd720a4aac6ce43d749027deff171fc8b905333131118bc6bab29f96",
+      "pace": "d6f6bb64ca1ddfb54277df7670b1d3c9b7208df19325424b38f163e03a110a6f",
+      "judgment": "2231ef28fb5de2c78b62f4b540278706ab35ba73326e6c83fdc35e3dcc2579b1",
+      "deliberate": "4fe87ea5389ea737d5c10fcb03eafa8aa6143c51499ffe09f3f5fe66cf3fe0f2",
+      "transfer": "6430383931919d49d07b910add7b34cdb8b3d1d74503a68f5447e0540855c8c7",
+      "route_trial": "af2d6cdfe3c613bfd5a77207856159db7609c00feecd10f88ee9c57b0a33438a",
+      "route_capacity": "cf3104148fb7cf90d16bec7110bf3f8c26ac1247f2b42b3dc36b96e85980bc98"
+    },
+    "earlier_method_suite": "333ddbf38be958f1a5252b90d1d9771769c5eb1f19793f0170ea55f3eae11097",
+    "additional_methods": "6d40da2bd32343fcbd2b609c2323f3569c814061f15ae2bc9af060a2e14e58a2",
+    "observations_repeated": true
+  },
+  "latest": {
+    "source": "20fe7fb73015dbe5d5cee4f34e4cc986e85e79ab",
+    "source_sha256": "a564b5f987cca489d0f20f8572e37e4681012f9001c96b90597f636bd949584c",
+    "binary": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+    "helper": "4c9a2b07a7504ee8a6541814944e336cdc1d0f38fa64fe16852de97308a021ea",
+    "runtime_focused_passed": 49,
+    "workspace": {
+      "harnesses": 167,
+      "passed": 4865,
+      "ignored": 35,
+      "failed": 0,
+      "filtered_harnesses_excluded": 9
+    },
+    "python": {
+      "scripts/tests": {
+        "total": 692,
+        "skipped": 22,
+        "passed": 670
+      },
+      "scripts/package_endurance_v3/tests": {
+        "total": 40,
+        "skipped": 0,
+        "passed": 40
+      },
+      "scripts/package_endurance_v4/tests": {
+        "total": 31,
+        "skipped": 0,
+        "passed": 31
+      },
+      "scripts/billing_endurance": {
+        "total": 29,
+        "skipped": 0,
+        "passed": 29
+      }
+    },
+    "native_summary_sha256": {
+      "wire": "c9c2bba9bef7f81533970798729cfa4517d11cc090c468e0d28ee8c8286f0e88",
+      "wire-reverse": "b68011e3a725a4a5df77e520d065428b83d8624ae79556658f01933a00776d70",
+      "guide_result": "ba7968c0c0a3087d70a551e5ad7f110c9f594b29c0a950be01af85cc52c3b9e9",
+      "guide_stewardship": "f905ee03dede9d1e56abe2e5ff757ff47b4eee851600d6f52a32e1ac70464615",
+      "guide_learning": "15c24836dcfc78677870419a443ade15ba137b8dea9aedcb0082ef56c56973db",
+      "selection_outcomes": "1e0b5d1493d06fb3f446ad3f1334babcd369e243eec688b1e9c0cd75da9dc87f",
+      "decision_paths": "c22456a57389d1ce3ffb6997ab0eca831fc6568b24f069ee9123c2d3d871cb96",
+      "source_reflection": "fc30f43ac9cfb099e42d8203eeb283152c124ba39fce07249d02a82c03371cae",
+      "visible_line_choices": "c81f1c5c0d2015822adf796a4b6c845a64beff89804fef9ba41ab52cdb3137fb",
+      "memory_choices": "12fb4de86d7086ff0bc8a7465690a0047fd3689f96d767a481e6c6edaeec2e98",
+      "selection_transfer": "160a8f65c3d6a6a7652bc3398738af7bbd3a0eaf41be2f2c9c8c1ae00fdc9c16",
+      "evidence_choices": "d9ad2ce3ee10b3efadd45982e07e6f9c660ca1efe7d189496d981ec757f4a4ea",
+      "final_opportunity": "f18ea28ce10380fb0153207e5660bc73d6a3ea7a5c66a8d78e65e581aadb8b1c",
+      "child_selection": "ab0a90d0502ea2e5efcd155135f3f4d758b18fab1cab15d0575d51a6e1552d62",
+      "independent_comparison": "96e5b142629fa05fafbf6beb230f9e451aa4f22cb24eea6065c7460bf8c6dd1f",
+      "guide_discovery": "7f0ef2c9ebbd01eafe65d931ffcba7cd0eca1a251fefda084c16af2821e71aa4",
+      "context_choices": "1421fd74ed95f57eef25c64d99b6559c3597b776c6271c58c8597c4c8eb3df80",
+      "save_reply": "76a0a0223c2fac51f4a47584343da6d7ffda6be6b48bf4c5fc72345a93029df8",
+      "agency": "4e00ce413a641025294bf25f6d4d263b0ed8bd8f3be12465f9a037b2b657cdff",
+      "adaptive_history": "2b08c1ae13ce26f2eb8c2c6c6ec16c3b58e05a8685609ca5727f176a0376f3d4",
+      "adaptive": "04bd86053c92d4a2b72cf9dd2a79cf8593fb9de3c7aadf1f160980dc7515d874",
+      "pace": "a5fa465b48c9a671279cef205c7bdf65dd9d7370dfe71161f8aad17e890a7ed2",
+      "judgment": "caf18d165f55e2f31407e7317fbace81a5ebd907f7fe4fc7454a2a6c5a1c33b9",
+      "deliberate": "ba77fad5d306bf3c66f24001bc49acca9e73d63e88f3b11e7ca5e9d7e7503047",
+      "transfer": "193c3d54c217b95ed1be16a483691dbc90cf22b9b83a961b9904401f51febf33",
+      "route_trial": "321e373525e0fa18b28e3476e34f2f89ca6ec69e471285b4244202a2ce21261d",
+      "route_capacity": "5ae3b5ffaad2619271a1d86fc7a8150a448c2904584473fc1874c14232601815"
+    },
+    "earlier_method_suite": "a86b11f68c9c981117a1978b27adef915dee2dfb2763623982c1a1454530225f",
+    "additional_methods": "d69c83c4b432982b002252c6c88d3fe163e4c7629f0112bc0e629929b8dcb2aa",
+    "observations_repeated": true
+  },
+  "platform": "Windows",
+  "rust": "1.97.1",
+  "python": "3.12.3",
+  "node": "22.22.1",
+  "native_order": [
+    "wire",
+    "wire-reverse",
+    "guide_result",
+    "guide_stewardship",
+    "guide_learning",
+    "selection_outcomes",
+    "decision_paths",
+    "source_reflection",
+    "visible_line_choices",
+    "memory_choices",
+    "selection_transfer",
+    "evidence_choices",
+    "final_opportunity",
+    "child_selection",
+    "independent_comparison",
+    "guide_discovery",
+    "context_choices",
+    "save_reply",
+    "agency",
+    "adaptive_history",
+    "adaptive",
+    "pace",
+    "judgment",
+    "deliberate",
+    "transfer",
+    "route_trial",
+    "route_capacity"
+  ],
+  "previous_python_skips": {
+    "native command drain regression uses Linux shell": 1,
+    "native active-writer regression uses Linux shell": 1,
+    "symlink creation unavailable on this host": 1,
+    "bounded native drain uses Linux shell": 1,
+    "real SDK lifecycle requires Linux Harbor": 1,
+    "owned process group uses Linux signals": 2,
+    "real Harbor EnvVar serialization requires Linux runtime": 1,
+    "Harbor SDK is installed in the Linux test runtime": 1,
+    "real Harbor SDK required": 3,
+    "real Harbor constructor requires Linux runtime": 2,
+    "real Harbor start requires Linux runtime": 1,
+    "cgroup proof runs on Linux": 1,
+    "systemd host runs on Linux": 1,
+    "contained child directory is a Linux fixture": 1,
+    "SIGINT watchdog needs a POSIX child": 1,
+    "dangling symlink without Windows privilege": 2,
+    "opt-in real Windows/WSL service-manager boundary": 1
+  },
+  "final_python_skips": {
+    "native command drain regression uses Linux shell": 1,
+    "native active-writer regression uses Linux shell": 1,
+    "symlink creation unavailable on this host": 1,
+    "bounded native drain uses Linux shell": 1,
+    "real SDK lifecycle requires Linux Harbor": 1,
+    "owned process group uses Linux signals": 2,
+    "real Harbor EnvVar serialization requires Linux runtime": 1,
+    "Harbor SDK is installed in the Linux test runtime": 1,
+    "real Harbor SDK required": 3,
+    "real Harbor constructor requires Linux runtime": 2,
+    "real Harbor start requires Linux runtime": 1,
+    "cgroup proof runs on Linux": 1,
+    "systemd host runs on Linux": 1,
+    "contained child directory is a Linux fixture": 1,
+    "SIGINT watchdog needs a POSIX child": 1,
+    "dangling symlink without Windows privilege": 2,
+    "opt-in real Windows/WSL service-manager boundary": 1
+  },
+  "additional_bases": {
+    "current": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+    "legacy": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "guide_result": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "visible_line_choices": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c"
+  },
+  "note": "Local results per revision. Nested filtered runs are excluded. Native summaries were checked against the actual binary, plus the fixture when recorded. The provider interruption belongs to the first revision only."
+}

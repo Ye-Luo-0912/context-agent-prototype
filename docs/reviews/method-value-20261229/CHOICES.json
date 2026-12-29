@@ -1,0 +1,423 @@
+{
+  "source": "20fe7fb73015dbe5d5cee4f34e4cc986e85e79ab",
+  "base": "153f554ffe68303cafcd598de85294c17a04e913",
+  "plan": "c5505b940b06898a922a4397d27b2901be9d7d29a3cc876f4dd25b4da532567b",
+  "binary": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+  "helper": "4c9a2b07a7504ee8a6541814944e336cdc1d0f38fa64fe16852de97308a021ea",
+  "provider_forwards": 0,
+  "arms": [
+    {
+      "arm": "fern-report",
+      "earlier_fields": 2,
+      "setup_calls": 9,
+      "setup_bytes": 172565,
+      "author_choice": null,
+      "author_reason": null,
+      "author_calls": 0,
+      "author_bytes": 0,
+      "reader_remaining": 4,
+      "reader_calls": 3,
+      "reader_bytes": 53591,
+      "reader_first_tool_hash": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "reader_first_bytes": 16629,
+      "reader_packet_bytes": [
+        16629,
+        18677,
+        18285
+      ],
+      "reader_tool_sizes": [
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "search_grep": 902,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "task_manage": 3779
+        }
+      ],
+      "named_check": null,
+      "observed": null,
+      "evidence": "ed789c80ec44dbe8049ab23031896b8e61107e9c67a7c7f86122a059d53baa51",
+      "delivered_fields": 3,
+      "all_requests": 12,
+      "all_bytes": 226156
+    },
+    {
+      "arm": "fern-a",
+      "earlier_fields": 2,
+      "setup_calls": 9,
+      "setup_bytes": 172278,
+      "author_choice": "remember_method",
+      "author_reason": null,
+      "author_calls": 4,
+      "author_bytes": 83629,
+      "reader_remaining": 4,
+      "reader_calls": 4,
+      "reader_bytes": 66109,
+      "reader_first_tool_hash": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "reader_first_bytes": 17231,
+      "reader_packet_bytes": [
+        17231,
+        20075,
+        21484,
+        7319
+      ],
+      "reader_tool_sizes": [
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "search_grep": 902,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "context_manage": 2340,
+          "search_grep": 902,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "context_manage": 2340,
+          "task_manage": 3779
+        },
+        {}
+      ],
+      "named_check": "trace_uses",
+      "observed": true,
+      "evidence": "ed789c80ec44dbe8049ab23031896b8e61107e9c67a7c7f86122a059d53baa51",
+      "delivered_fields": 3,
+      "all_requests": 17,
+      "all_bytes": 322016
+    },
+    {
+      "arm": "fern-b",
+      "earlier_fields": 2,
+      "setup_calls": 9,
+      "setup_bytes": 172278,
+      "author_choice": "skip_method",
+      "author_reason": "one_off",
+      "author_calls": 4,
+      "author_bytes": 83419,
+      "reader_remaining": 4,
+      "reader_calls": 3,
+      "reader_bytes": 58273,
+      "reader_first_tool_hash": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "reader_first_bytes": 16629,
+      "reader_packet_bytes": [
+        16629,
+        21018,
+        20626
+      ],
+      "reader_tool_sizes": [
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "search_grep": 902,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "context_manage": 2340,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "context_manage": 2340,
+          "task_manage": 3779
+        }
+      ],
+      "named_check": null,
+      "observed": null,
+      "evidence": "ed789c80ec44dbe8049ab23031896b8e61107e9c67a7c7f86122a059d53baa51",
+      "delivered_fields": 3,
+      "all_requests": 16,
+      "all_bytes": 313970
+    },
+    {
+      "arm": "dune-b",
+      "earlier_fields": 3,
+      "setup_calls": 9,
+      "setup_bytes": 172300,
+      "author_choice": "skip_method",
+      "author_reason": "uncertain",
+      "author_calls": 4,
+      "author_bytes": 83478,
+      "reader_remaining": 4,
+      "reader_calls": 3,
+      "reader_bytes": 58282,
+      "reader_first_tool_hash": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "reader_first_bytes": 16629,
+      "reader_packet_bytes": [
+        16629,
+        21021,
+        20632
+      ],
+      "reader_tool_sizes": [
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "search_grep": 902,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "context_manage": 2340,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "context_manage": 2340,
+          "task_manage": 3779
+        }
+      ],
+      "named_check": null,
+      "observed": null,
+      "evidence": "8f40b4f59711a5b661a364be28f459200fe3e60ac1c4e70cf81db55bd4bdd073",
+      "delivered_fields": 3,
+      "all_requests": 16,
+      "all_bytes": 314060
+    },
+    {
+      "arm": "dune-a",
+      "earlier_fields": 3,
+      "setup_calls": 9,
+      "setup_bytes": 172300,
+      "author_choice": "remember_method",
+      "author_reason": null,
+      "author_calls": 4,
+      "author_bytes": 83684,
+      "reader_remaining": 4,
+      "reader_calls": 4,
+      "reader_bytes": 66121,
+      "reader_first_tool_hash": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "reader_first_bytes": 17231,
+      "reader_packet_bytes": [
+        17231,
+        20076,
+        21488,
+        7326
+      ],
+      "reader_tool_sizes": [
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "search_grep": 902,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "context_manage": 2340,
+          "search_grep": 902,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "context_manage": 2340,
+          "task_manage": 3779
+        },
+        {}
+      ],
+      "named_check": "trace_uses",
+      "observed": true,
+      "evidence": "8f40b4f59711a5b661a364be28f459200fe3e60ac1c4e70cf81db55bd4bdd073",
+      "delivered_fields": 3,
+      "all_requests": 17,
+      "all_bytes": 322105
+    },
+    {
+      "arm": "dune-report",
+      "earlier_fields": 3,
+      "setup_calls": 9,
+      "setup_bytes": 172587,
+      "author_choice": null,
+      "author_reason": null,
+      "author_calls": 0,
+      "author_bytes": 0,
+      "reader_remaining": 4,
+      "reader_calls": 3,
+      "reader_bytes": 53600,
+      "reader_first_tool_hash": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "reader_first_bytes": 16629,
+      "reader_packet_bytes": [
+        16629,
+        18680,
+        18291
+      ],
+      "reader_tool_sizes": [
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "search_grep": 902,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "task_manage": 3779
+        },
+        {
+          "capability_manage": 669,
+          "fs_read": 1090,
+          "project_memory": 1104,
+          "task_notes": 4715,
+          "task_manage": 3779
+        }
+      ],
+      "named_check": null,
+      "observed": null,
+      "evidence": "8f40b4f59711a5b661a364be28f459200fe3e60ac1c4e70cf81db55bd4bdd073",
+      "delivered_fields": 3,
+      "all_requests": 12,
+      "all_bytes": 226187
+    }
+  ],
+  "prefix_controls": [
+    {
+      "order": [
+        "baseline",
+        "new",
+        "feedback"
+      ],
+      "calls": 48,
+      "first_bytes": {
+        "baseline": [
+          16410,
+          16413,
+          16413
+        ],
+        "new": [
+          16410,
+          16413,
+          16413
+        ],
+        "feedback": [
+          16410,
+          16550,
+          16413
+        ]
+      },
+      "feedback_delta": [
+        0,
+        137,
+        0
+      ],
+      "tools_equal": true,
+      "settings_equal": true,
+      "same_leading_messages": 4
+    },
+    {
+      "order": [
+        "feedback",
+        "new",
+        "baseline"
+      ],
+      "calls": 48,
+      "first_bytes": {
+        "feedback": [
+          16410,
+          16550,
+          16413
+        ],
+        "new": [
+          16410,
+          16413,
+          16413
+        ],
+        "baseline": [
+          16410,
+          16413,
+          16413
+        ]
+      },
+      "feedback_delta": [
+        0,
+        137,
+        0
+      ],
+      "tools_equal": true,
+      "settings_equal": true,
+      "same_leading_messages": 4
+    }
+  ],
+  "all_requests": 90,
+  "note": "Both choice arms use identical prompts within each group. Decisions and grades are scripted locally. The real measurement did not complete a group. Byte sizes include the actual changing tool list.",
+  "previous_plan": "4844fd97e13703b0575e909448277f8ff23f1bca98562f7533223f13cb1d30b5",
+  "previous_source": "7c2db4ed22534f94bfda673c602c30ff6cabf377",
+  "invitation_change": [
+    {
+      "arm": "fern-report",
+      "author_bytes_change": 0
+    },
+    {
+      "arm": "fern-a",
+      "author_bytes_change": -2
+    },
+    {
+      "arm": "fern-b",
+      "author_bytes_change": -2
+    },
+    {
+      "arm": "dune-b",
+      "author_bytes_change": -2
+    },
+    {
+      "arm": "dune-a",
+      "author_bytes_change": -2
+    },
+    {
+      "arm": "dune-report",
+      "author_bytes_change": 0
+    }
+  ],
+  "reproduced_reader_costs": true
+}

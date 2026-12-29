@@ -1,0 +1,577 @@
+{
+  "binary": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+  "helper": "4c9a2b07a7504ee8a6541814944e336cdc1d0f38fa64fe16852de97308a021ea",
+  "model_actions": "scripted",
+  "forwards": 0,
+  "repeats": 8,
+  "order": [
+    "report",
+    "fixed",
+    "adapt"
+  ],
+  "arms": {
+    "report": {
+      "arm": "report",
+      "evidence": [
+        "5e751ed1105e79a362ee76e62b8a7244e2a2a9b78cb0306953ae7459952c82cf",
+        "b182713b13d4d51f8faadada6a6ac3c982a30a1eef4f5283ff0dad813656ba9f",
+        "80b0e7d9dcbd2b4dac0173c2cf72d882e2077e825d0c838979f0d92e054bd8a9"
+      ],
+      "turns": 12,
+      "total": {
+        "requests": 40,
+        "bytes": 761667,
+        "tools": 28
+      },
+      "management": {
+        "requests": 0,
+        "bytes": 0,
+        "tools": 0
+      },
+      "repeat": {
+        "requests": 24,
+        "bytes": 461518,
+        "tools": 16
+      },
+      "records": [
+        {
+          "label": "publish",
+          "requests": 5,
+          "wire_bytes": [
+            15647,
+            18901,
+            21286,
+            21681,
+            21855
+          ],
+          "tools": 4
+        },
+        {
+          "label": "prior",
+          "requests": 4,
+          "wire_bytes": [
+            16002,
+            17025,
+            19755,
+            19023
+          ],
+          "tools": 3
+        },
+        {
+          "label": "with-search",
+          "requests": 4,
+          "wire_bytes": [
+            16578,
+            17372,
+            18838,
+            18437
+          ],
+          "tools": 3
+        },
+        {
+          "label": "without-search",
+          "requests": 3,
+          "wire_bytes": [
+            16616,
+            20770,
+            20363
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-0",
+          "requests": 3,
+          "wire_bytes": [
+            16616,
+            20734,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-1",
+          "requests": 3,
+          "wire_bytes": [
+            16616,
+            20734,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-2",
+          "requests": 3,
+          "wire_bytes": [
+            16616,
+            20734,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-3",
+          "requests": 3,
+          "wire_bytes": [
+            16616,
+            20734,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-4",
+          "requests": 3,
+          "wire_bytes": [
+            16616,
+            20734,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-5",
+          "requests": 3,
+          "wire_bytes": [
+            16616,
+            20734,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-6",
+          "requests": 3,
+          "wire_bytes": [
+            16617,
+            20735,
+            20340
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-7",
+          "requests": 3,
+          "wire_bytes": [
+            16617,
+            20735,
+            20340
+          ],
+          "tools": 2
+        }
+      ]
+    },
+    "fixed": {
+      "arm": "fixed",
+      "evidence": [
+        "5e751ed1105e79a362ee76e62b8a7244e2a2a9b78cb0306953ae7459952c82cf",
+        "b182713b13d4d51f8faadada6a6ac3c982a30a1eef4f5283ff0dad813656ba9f",
+        "80b0e7d9dcbd2b4dac0173c2cf72d882e2077e825d0c838979f0d92e054bd8a9"
+      ],
+      "turns": 14,
+      "total": {
+        "requests": 53,
+        "bytes": 1028564,
+        "tools": 39
+      },
+      "management": {
+        "requests": 5,
+        "bytes": 95717,
+        "tools": 3
+      },
+      "repeat": {
+        "requests": 32,
+        "bytes": 630543,
+        "tools": 24
+      },
+      "records": [
+        {
+          "label": "publish",
+          "requests": 5,
+          "wire_bytes": [
+            15647,
+            18901,
+            21286,
+            21681,
+            21855
+          ],
+          "tools": 4
+        },
+        {
+          "label": "prior",
+          "requests": 4,
+          "wire_bytes": [
+            16002,
+            17025,
+            19755,
+            19023
+          ],
+          "tools": 3
+        },
+        {
+          "label": "method",
+          "requests": 3,
+          "wire_bytes": [
+            18344,
+            19813,
+            18051
+          ],
+          "tools": 2
+        },
+        {
+          "label": "with-search",
+          "requests": 4,
+          "wire_bytes": [
+            17151,
+            17371,
+            18838,
+            18437
+          ],
+          "tools": 3
+        },
+        {
+          "label": "without-search",
+          "requests": 3,
+          "wire_bytes": [
+            17189,
+            21780,
+            20363
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-0",
+          "requests": 4,
+          "wire_bytes": [
+            17189,
+            19706,
+            21158,
+            20763
+          ],
+          "tools": 3
+        },
+        {
+          "label": "repeat-1",
+          "requests": 4,
+          "wire_bytes": [
+            17189,
+            19706,
+            21158,
+            20763
+          ],
+          "tools": 3
+        },
+        {
+          "label": "repeat-2",
+          "requests": 4,
+          "wire_bytes": [
+            17190,
+            19706,
+            21158,
+            20763
+          ],
+          "tools": 3
+        },
+        {
+          "label": "repeat-3",
+          "requests": 4,
+          "wire_bytes": [
+            17190,
+            19706,
+            21158,
+            20763
+          ],
+          "tools": 3
+        },
+        {
+          "label": "repeat-4",
+          "requests": 4,
+          "wire_bytes": [
+            17190,
+            19706,
+            21158,
+            20763
+          ],
+          "tools": 3
+        },
+        {
+          "label": "repeat-5",
+          "requests": 4,
+          "wire_bytes": [
+            17190,
+            19706,
+            21158,
+            20763
+          ],
+          "tools": 3
+        },
+        {
+          "label": "repeat-6",
+          "requests": 4,
+          "wire_bytes": [
+            17191,
+            19707,
+            21159,
+            20764
+          ],
+          "tools": 3
+        },
+        {
+          "label": "repeat-7",
+          "requests": 4,
+          "wire_bytes": [
+            17191,
+            19707,
+            21159,
+            20765
+          ],
+          "tools": 3
+        },
+        {
+          "label": "review",
+          "requests": 2,
+          "wire_bytes": [
+            17818,
+            21691
+          ],
+          "tools": 1
+        }
+      ]
+    },
+    "adapt": {
+      "arm": "adapt",
+      "evidence": [
+        "5e751ed1105e79a362ee76e62b8a7244e2a2a9b78cb0306953ae7459952c82cf",
+        "b182713b13d4d51f8faadada6a6ac3c982a30a1eef4f5283ff0dad813656ba9f",
+        "80b0e7d9dcbd2b4dac0173c2cf72d882e2077e825d0c838979f0d92e054bd8a9"
+      ],
+      "turns": 14,
+      "total": {
+        "requests": 45,
+        "bytes": 864899,
+        "tools": 31
+      },
+      "management": {
+        "requests": 5,
+        "bytes": 95997,
+        "tools": 3
+      },
+      "repeat": {
+        "requests": 24,
+        "bytes": 466598,
+        "tools": 16
+      },
+      "records": [
+        {
+          "label": "publish",
+          "requests": 5,
+          "wire_bytes": [
+            15647,
+            18901,
+            21286,
+            21681,
+            21855
+          ],
+          "tools": 4
+        },
+        {
+          "label": "prior",
+          "requests": 4,
+          "wire_bytes": [
+            16002,
+            17025,
+            19755,
+            19023
+          ],
+          "tools": 3
+        },
+        {
+          "label": "method",
+          "requests": 3,
+          "wire_bytes": [
+            18344,
+            19813,
+            18051
+          ],
+          "tools": 2
+        },
+        {
+          "label": "with-search",
+          "requests": 4,
+          "wire_bytes": [
+            17151,
+            17371,
+            18838,
+            18437
+          ],
+          "tools": 3
+        },
+        {
+          "label": "without-search",
+          "requests": 3,
+          "wire_bytes": [
+            17189,
+            21780,
+            20363
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-0",
+          "requests": 3,
+          "wire_bytes": [
+            17180,
+            20805,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-1",
+          "requests": 3,
+          "wire_bytes": [
+            17180,
+            20805,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-2",
+          "requests": 3,
+          "wire_bytes": [
+            17180,
+            20805,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-3",
+          "requests": 3,
+          "wire_bytes": [
+            17180,
+            20805,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-4",
+          "requests": 3,
+          "wire_bytes": [
+            17180,
+            20805,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-5",
+          "requests": 3,
+          "wire_bytes": [
+            17180,
+            20805,
+            20339
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-6",
+          "requests": 3,
+          "wire_bytes": [
+            17181,
+            20806,
+            20340
+          ],
+          "tools": 2
+        },
+        {
+          "label": "repeat-7",
+          "requests": 3,
+          "wire_bytes": [
+            17181,
+            20806,
+            20340
+          ],
+          "tools": 2
+        },
+        {
+          "label": "review",
+          "requests": 2,
+          "wire_bytes": [
+            17819,
+            21970
+          ],
+          "tools": 1
+        }
+      ]
+    }
+  },
+  "cumulative_savings_vs_fixed": {
+    "requests": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "bytes": [
+      20492,
+      40984,
+      61477,
+      81970,
+      102463,
+      122956,
+      143450,
+      163945
+    ],
+    "tools": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  "first_repeat_covering_edit_and_review_vs_fixed": {
+    "requests": 5,
+    "bytes": 5,
+    "tools": 3
+  },
+  "source": "20fe7fb73015dbe5d5cee4f34e4cc986e85e79ab",
+  "reverse_order": [
+    "adapt",
+    "fixed",
+    "report"
+  ],
+  "identical_measurements": true,
+  "raw_sha256": [
+    "c551794b6cb9951ee4fc3b921c684aae176b9e7f4c6a8e0d9f439260638f01d5",
+    "ed0dd55744c4adfbeb33b3f4747e9c7b54cb4671a650e7e5e8dc79d5187adb8e"
+  ],
+  "prior_source": "7c2db4ed22534f94bfda673c602c30ff6cabf377",
+  "prior_totals": {
+    "report": {
+      "requests": 40,
+      "bytes": 761667,
+      "tools": 28
+    },
+    "fixed": {
+      "requests": 53,
+      "bytes": 1028566,
+      "tools": 39
+    },
+    "adapt": {
+      "requests": 45,
+      "bytes": 864901,
+      "tools": 31
+    }
+  },
+  "interpretation": "The crossover compares cumulative repeat differences to separate management cost. Full arm totals already include each arm's own edit, comparisons and review. No inference on provider usage."
+}

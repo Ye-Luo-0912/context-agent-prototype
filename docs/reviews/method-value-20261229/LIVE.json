@@ -1,0 +1,71 @@
+{
+  "source": "7c2db4ed22534f94bfda673c602c30ff6cabf377",
+  "entry_sha256": "e0b4e98667db1ea189a3651e0fa288b7808681d9556621670e6cb562c331106e",
+  "plan": "4844fd97e13703b0575e909448277f8ff23f1bca98562f7533223f13cb1d30b5",
+  "route": "opencode-zen-free/deepseek-v4.1-flash-free",
+  "binary": "3ba5b8eb5176f12273f8ee60395bb43f30a19bcc25419a085f25d90feb3c4a7a",
+  "helper": "484a9a64489c0a01c1ca000f3ac3c1e2cd5796ba5bb5e9781728b4ee14894024",
+  "limit": 40,
+  "start": "2026-12-29T10:34:09.035910+00:00",
+  "end": "2026-12-29T10:34:16.988168+00:00",
+  "setup_scripted": 9,
+  "first_arm": "fern-report",
+  "external_requests": 1,
+  "confirmed_responses": 0,
+  "model_grades": [],
+  "author_attempts": 0,
+  "no_retry": true,
+  "no_successors": true,
+  "project_unchanged": true,
+  "client": {
+    "closed": true,
+    "active_after_close": 0,
+    "attempts": 10,
+    "budget_unknown": true
+  },
+  "provider": {
+    "closed": true,
+    "active_after_close": 0,
+    "attempts": 1,
+    "budget_unknown": true
+  },
+  "last_client_attempt": {
+    "state": "unknown",
+    "upstream_status_code": null,
+    "request_sha256": "ecc7899ee9f940b7c7ed1f0cb6ec89524ed713c638aa13c53d47eec01d7fb127",
+    "input_tokens": null,
+    "output_tokens": null,
+    "cached_input_tokens": null,
+    "billing": null,
+    "response_id_sha256": null,
+    "admitted_at_ms": 1798540454926,
+    "finished_at_ms": 1798540456010
+  },
+  "external_attempt": {
+    "state": "unknown",
+    "upstream_status_code": 429,
+    "request_sha256": "ecc7899ee9f940b7c7ed1f0cb6ec89524ed713c638aa13c53d47eec01d7fb127",
+    "input_tokens": null,
+    "output_tokens": null,
+    "cached_input_tokens": null,
+    "billing": null,
+    "response_id_sha256": null,
+    "admitted_at_ms": 1798540454962,
+    "finished_at_ms": 1798540455955
+  },
+  "wire_bytes": 16629,
+  "reservations": {
+    "input_tokens_reserved": 20725,
+    "output_tokens_reserved": 3072
+  },
+  "gateway_status_by_time": 429,
+  "note": "Two ledgers for the same attempted request. No response identifier or settled consumption. Reservation is not usage. No cash deduction or answer score is inferred.",
+  "raw_sha256": {
+    "fern-report/wire.json": "2b209476108b5fddc585cbbd55eff612775fb7205a6ac1358c40a01c79851333",
+    "fern-report/attempts.jsonl": "ddf49984289b17095048a85fcee058b22f127631bc85f4bc7e821bd4bb8c1f13",
+    "fern-report/reader/external-01/provider/attempts.jsonl": "1f59fffa4d23a247d88f816466912c5d899dcaad07503b08e099d0dc20efc3c1",
+    "fern-report/reader/external-01/provider/receipt.json": "ddd2a2d8ee6ba4efbe2627e88f6deca696ced79fd9ba87c4b6d29c7014b042ac",
+    "fern-report/reader/external-01/provider/decisions.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "results.json": "a2d1bacb68dd3d4c183f50e975849caf6475880739a33a60bd5fdc05ad041598"
+  }
+}

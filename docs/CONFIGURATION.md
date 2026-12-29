@@ -599,6 +599,20 @@ mode extends `adaptive` and is off by default.
   are optional user-role messages subject to the existing request budget.
   Checkpoints containing `grounding`, `method_use` or `method` require a
   compatible reader. See [learning from failed work](AGENT_RUNTIME_SESSION.md#让模型从失败中提炼和修订工作方法).
+- With the same settings, an author can narrow a method using the
+  optional second identifier `method.when_quoted`. Both names must be
+  quoted in the original question, grounded in its full pages and quoted
+  again in a reader's question. On an eligible row, `skip_method` takes a
+  `skip_reason` of `one_off`, `uncertain`, `costly` or `already_covered`.
+  The initial invitation can include bounded counts of other tasks
+  in `same_pages_and_names` before spending a call to list entries.
+  A skip mutes that invitation locally. It leaves the operator report in
+  place and creates no shared method. The author can still reconsider it
+  through a fresh list. For a repeated question, matched positive reports
+  on the same complete evidence can support a read-first suggestion.
+  Later corrections or a withdrawn report can stop it. Checkpoints
+  containing `method_decision`, `when_quoted` or `method_use.read_first`
+  require a compatible reader. See [deciding what to retain](AGENT_RUNTIME_SESSION.md#判断一条经验是否值得保留).
 - On eligible inspections, `evidence_pace.effort` can offer a targeted
   check, a conditional independent review or an ordinary reply based on
   current originals, the remaining decision ceiling and the actual

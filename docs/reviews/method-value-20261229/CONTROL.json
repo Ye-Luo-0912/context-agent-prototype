@@ -1,0 +1,82 @@
+{
+  "binary": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+  "helper": "4c9a2b07a7504ee8a6541814944e336cdc1d0f38fa64fe16852de97308a021ea",
+  "base": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+  "cases": {
+    "decline": {
+      "turns": 18,
+      "refused": 4,
+      "early_cost_visible": true,
+      "revision_reopened": true,
+      "reactivated": true,
+      "report_preserved": true
+    },
+    "scoped": {
+      "turns": 8,
+      "unrelated_omitted": true,
+      "scoped": true,
+      "narrowed": true
+    },
+    "paired": {
+      "turns": 13,
+      "initial_decisions": {
+        "searched": 4,
+        "read": 3
+      },
+      "later_decisions": [
+        3,
+        3
+      ],
+      "review": {
+        "both_worked": 1,
+        "fewer_decisions_without_search": 1,
+        "later_corrected": 0,
+        "later_decisions_avoided": 2,
+        "later_unrated": 0,
+        "later_worked": 2,
+        "list_and_edit_calls_at_least": 2,
+        "only_reads_worked": 0,
+        "only_search_worked": 0
+      },
+      "later_error_stopped_preference": true,
+      "corrected_without_search": 1,
+      "active_method_revised": true
+    },
+    "withdrawal": {
+      "turns": 9,
+      "reversed": true,
+      "withdrawn": true,
+      "rebound_without_credit": true
+    },
+    "upgrade": {
+      "turns": 6,
+      "old_method_preserved": true,
+      "older_reader_refused": true
+    }
+  },
+  "turns": 54,
+  "requests": 165,
+  "simulated_decisions": true,
+  "provider_forwards": 0,
+  "source": "20fe7fb73015dbe5d5cee4f34e4cc986e85e79ab",
+  "repeat_equal": true,
+  "summary_sha256": "d69c83c4b432982b002252c6c88d3fe163e4c7629f0112bc0e629929b8dcb2aa",
+  "first_invitation": {
+    "before": {
+      "request_bytes": 18347,
+      "tool_bytes": 12266,
+      "stats": null
+    },
+    "after": {
+      "request_bytes": 18345,
+      "tool_bytes": 12266,
+      "stats": {
+        "others": 0,
+        "problems": 0,
+        "worked": 0
+      }
+    },
+    "initial_commit": "7c2db4ed22534f94bfda673c602c30ff6cabf377",
+    "initial_summary_sha256": "6d40da2bd32343fcbd2b609c2323f3569c814061f15ae2bc9af060a2e14e58a2"
+  }
+}
