@@ -1,0 +1,139 @@
+{
+  "source": "6e5e272024e2848b80ea519a1aeb13dde677f348",
+  "implementation": "aaab8e8c92e529c6f1ceecb1d3ce84fc0b7ec99a",
+  "first": {
+    "turns": 17,
+    "requests": 55,
+    "child_requests": 8,
+    "simulated": true,
+    "external_requests": 0,
+    "cases": {
+      "resume": {
+        "turns": 4,
+        "changes": {
+          "first": {
+            "value": "birch",
+            "phases": [],
+            "advice": [],
+            "visible": []
+          },
+          "unchanged": {
+            "value": "birch",
+            "phases": [
+              "resume",
+              "recheck"
+            ],
+            "advice": [
+              "reassess_goal",
+              "answer_or_check"
+            ],
+            "visible": [
+              0,
+              2
+            ]
+          },
+          "changed": {
+            "value": "cedar",
+            "phases": [
+              "resume",
+              "recheck"
+            ],
+            "advice": [
+              "recheck_version",
+              "answer_or_check"
+            ],
+            "visible": [
+              0,
+              2
+            ]
+          },
+          "current": {
+            "value": "cedar",
+            "phases": [
+              "resume",
+              "recheck"
+            ],
+            "advice": [
+              "reassess_goal",
+              "answer_or_check"
+            ],
+            "visible": [
+              0,
+              2
+            ]
+          }
+        }
+      },
+      "plans": {
+        "turns": 3,
+        "open_at_review": true,
+        "stale_after_steering": true,
+        "added_calls": 0
+      },
+      "budget": {
+        "turns": 2,
+        "final_calls": 1,
+        "no_implied_completion": true
+      },
+      "failed-check": {
+        "turns": 2,
+        "test_runs": 1,
+        "replayed": 0
+      },
+      "handoff": {
+        "turns": 4,
+        "reviews": {
+          "sound": {
+            "excerpts": 2,
+            "status": "claims_present",
+            "uncovered": 0,
+            "parent_calls": 4,
+            "child_calls": 2,
+            "parent_reread": false
+          },
+          "misleading": {
+            "excerpts": 2,
+            "status": "claims_present",
+            "uncovered": 0,
+            "parent_calls": 4,
+            "child_calls": 2,
+            "parent_reread": false
+          },
+          "unresolved": {
+            "excerpts": 1,
+            "status": "incomplete",
+            "uncovered": 1,
+            "parent_calls": 5,
+            "child_calls": 2,
+            "parent_reread": true
+          },
+          "already-visible": {
+            "excerpts": 1,
+            "status": "incomplete",
+            "uncovered": 0,
+            "parent_calls": 4,
+            "child_calls": 2,
+            "parent_reread": false
+          }
+        }
+      },
+      "interrupted": {
+        "turns": 2,
+        "cancelled": 1,
+        "writes": 0,
+        "new_reads": 1,
+        "exact_restored": 1,
+        "verified_fields": 3,
+        "old_marked": true
+      }
+    },
+    "binary": "a6344aaec76c878c8e2a9185bfab4b05dc7c40ff30b276ec4def30c6fba627b0",
+    "helper": "7a02acaebb09cf08cccbc59c343e43ed42012d6beb3f13bb1a54052deebeeab3"
+  },
+  "raw_file_sha256": [
+    "35600b9ec358618417ecb7d769f5e34a740855b678b97e2b7d165417f8c89033",
+    "35600b9ec358618417ecb7d769f5e34a740855b678b97e2b7d165417f8c89033"
+  ],
+  "confirmation_order": null,
+  "confirmed": true
+}

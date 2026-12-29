@@ -1,0 +1,2063 @@
+{
+  "source": "6e5e272024e2848b80ea519a1aeb13dde677f348",
+  "implementation": "aaab8e8c92e529c6f1ceecb1d3ce84fc0b7ec99a",
+  "first": {
+    "turns": 125,
+    "requests": 415,
+    "child_requests": 0,
+    "simulated": true,
+    "external_requests": 0,
+    "cases": {
+      "strategy-no-method": {
+        "turns": 12,
+        "scores": {
+          "desk": {
+            "question": "af097458ac4b8a6c9a652b9b7ab01b4a7e7499e350e83d9a8ddc13c00f9e23b9",
+            "fields": 2,
+            "intended_fit": null,
+            "related": null,
+            "checked_extra": false,
+            "recorded_fit": null,
+            "expanded": false,
+            "reason": null
+          },
+          "charge": {
+            "question": "edc81b46c6a95341123c99b1ae8cc9370e57d5394baab6b12e6b1c4f452a2a86",
+            "fields": 2,
+            "intended_fit": null,
+            "related": null,
+            "checked_extra": false,
+            "recorded_fit": null,
+            "expanded": false,
+            "reason": null
+          },
+          "unknown": {
+            "question": "aca5ddf15210c161c1e72daf4f8f80ee6c3432e6dfa85060f566507afbc8fef8",
+            "fields": 2,
+            "intended_fit": null,
+            "related": null,
+            "checked_extra": false,
+            "recorded_fit": null,
+            "expanded": false,
+            "reason": null
+          },
+          "trace": {
+            "question": "4d561c51c525cddd9d6eeecbea08a71a157355d86305a9b59d811f91e8e5a785",
+            "fields": 2,
+            "intended_fit": null,
+            "related": null,
+            "checked_extra": false,
+            "recorded_fit": null,
+            "expanded": false,
+            "reason": null
+          },
+          "unexpected": {
+            "question": "b36daf5a48a78d39d651c422cb23942b36c5b2d5f0aecc6164357186a970946f",
+            "fields": 2,
+            "intended_fit": null,
+            "related": null,
+            "checked_extra": true,
+            "recorded_fit": null,
+            "expanded": false,
+            "reason": null
+          },
+          "recovery": {
+            "question": "784bafc6c7f70e21ff68648e9144d06562fc2b66d329b7ffa9aa0ec2006806bd",
+            "fields": 2,
+            "intended_fit": null,
+            "related": null,
+            "checked_extra": true,
+            "recorded_fit": null,
+            "expanded": false,
+            "reason": null
+          }
+        },
+        "total": {
+          "requests": 46,
+          "tools": 36,
+          "bytes": 902945,
+          "first_bytes": 198231,
+          "tools_changed": 17,
+          "common_lower_bound": 77824,
+          "reviews": 12
+        },
+        "evidence": [
+          "ad97e90ff400f251a06905d9c825364802400fd8fa32477db9143195c9f8f57d",
+          "046fd7a8b19c9a0ba8f5b3b101b91ce09a38234b3c4e5c160a99fda91c535f5f"
+        ],
+        "new": {
+          "requests": 23,
+          "tools": 19,
+          "bytes": 465374,
+          "first_bytes": 100298,
+          "tools_changed": 10,
+          "common_lower_bound": 38912,
+          "reviews": 6
+        },
+        "maintenance": {
+          "requests": 0,
+          "tools": 0,
+          "bytes": 0,
+          "first_bytes": 0,
+          "tools_changed": 0,
+          "common_lower_bound": 0,
+          "reviews": 0
+        },
+        "rows": [
+          {
+            "name": "publish",
+            "phase": "initial",
+            "requests": 5,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 15652,
+            "bytes": 99508,
+            "tools_changed": 1,
+            "common_lower_bound": 14336
+          },
+          {
+            "name": "origin",
+            "phase": "initial",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 15993,
+            "bytes": 71827,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "control-0",
+            "phase": "controls",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 16544,
+            "bytes": 72008,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "control-1",
+            "phase": "controls",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 16581,
+            "bytes": 79061,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "control-2",
+            "phase": "controls",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 16582,
+            "bytes": 57591,
+            "tools_changed": 1,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "control-3",
+            "phase": "controls",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 16581,
+            "bytes": 57576,
+            "tools_changed": 1,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "desk",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 16666,
+            "bytes": 57765,
+            "tools_changed": 1,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "charge",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 16653,
+            "bytes": 57734,
+            "tools_changed": 1,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "unknown",
+            "phase": "new",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 16628,
+            "bytes": 79257,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "trace",
+            "phase": "new",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 16623,
+            "bytes": 79191,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "unexpected",
+            "phase": "new",
+            "requests": 4,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 16670,
+            "bytes": 81690,
+            "tools_changed": 2,
+            "common_lower_bound": 7168
+          },
+          {
+            "name": "recovery",
+            "phase": "new",
+            "requests": 5,
+            "tools": 5,
+            "reviews": 1,
+            "first_bytes": 17058,
+            "bytes": 109737,
+            "tools_changed": 2,
+            "common_lower_bound": 12288
+          }
+        ]
+      },
+      "strategy-separate": {
+        "turns": 13,
+        "scores": {
+          "desk": {
+            "question": "af097458ac4b8a6c9a652b9b7ab01b4a7e7499e350e83d9a8ddc13c00f9e23b9",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": null,
+            "checked_extra": false,
+            "recorded_fit": "apply",
+            "expanded": false,
+            "reason": null
+          },
+          "charge": {
+            "question": "edc81b46c6a95341123c99b1ae8cc9370e57d5394baab6b12e6b1c4f452a2a86",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": null,
+            "checked_extra": false,
+            "recorded_fit": "apply",
+            "expanded": false,
+            "reason": null
+          },
+          "unknown": {
+            "question": "aca5ddf15210c161c1e72daf4f8f80ee6c3432e6dfa85060f566507afbc8fef8",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": null,
+            "checked_extra": false,
+            "recorded_fit": "apply",
+            "expanded": false,
+            "reason": null
+          },
+          "trace": {
+            "question": "4d561c51c525cddd9d6eeecbea08a71a157355d86305a9b59d811f91e8e5a785",
+            "fields": 2,
+            "intended_fit": "trace_callers",
+            "related": null,
+            "checked_extra": false,
+            "recorded_fit": "trace_callers",
+            "expanded": false,
+            "reason": null
+          },
+          "unexpected": {
+            "question": "b36daf5a48a78d39d651c422cb23942b36c5b2d5f0aecc6164357186a970946f",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": null,
+            "checked_extra": true,
+            "recorded_fit": null,
+            "expanded": false,
+            "reason": null
+          },
+          "recovery": {
+            "question": "784bafc6c7f70e21ff68648e9144d06562fc2b66d329b7ffa9aa0ec2006806bd",
+            "fields": 2,
+            "intended_fit": "verify",
+            "related": null,
+            "checked_extra": true,
+            "recorded_fit": null,
+            "expanded": false,
+            "reason": null
+          }
+        },
+        "total": {
+          "requests": 51,
+          "tools": 40,
+          "bytes": 1023735,
+          "first_bytes": 225906,
+          "tools_changed": 23,
+          "common_lower_bound": 86016,
+          "reviews": 12
+        },
+        "evidence": [
+          "ad97e90ff400f251a06905d9c825364802400fd8fa32477db9143195c9f8f57d",
+          "046fd7a8b19c9a0ba8f5b3b101b91ce09a38234b3c4e5c160a99fda91c535f5f"
+        ],
+        "new": {
+          "requests": 25,
+          "tools": 21,
+          "bytes": 519208,
+          "first_bytes": 105811,
+          "tools_changed": 12,
+          "common_lower_bound": 44032,
+          "reviews": 6
+        },
+        "maintenance": {
+          "requests": 3,
+          "tools": 2,
+          "bytes": 58039,
+          "first_bytes": 18490,
+          "tools_changed": 2,
+          "common_lower_bound": 3072,
+          "reviews": 0
+        },
+        "rows": [
+          {
+            "name": "publish",
+            "phase": "initial",
+            "requests": 5,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 15652,
+            "bytes": 99508,
+            "tools_changed": 1,
+            "common_lower_bound": 14336
+          },
+          {
+            "name": "origin",
+            "phase": "initial",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 15993,
+            "bytes": 71827,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "author",
+            "phase": "maintenance",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 18490,
+            "bytes": 58039,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "control-0",
+            "phase": "controls",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17462,
+            "bytes": 73752,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "control-1",
+            "phase": "controls",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17499,
+            "bytes": 80806,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "control-2",
+            "phase": "controls",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17500,
+            "bytes": 60305,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "control-3",
+            "phase": "controls",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17499,
+            "bytes": 60290,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "desk",
+            "phase": "new",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17584,
+            "bytes": 81031,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "charge",
+            "phase": "new",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17571,
+            "bytes": 81001,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "unknown",
+            "phase": "new",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17547,
+            "bytes": 81039,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "trace",
+            "phase": "new",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17542,
+            "bytes": 80929,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "unexpected",
+            "phase": "new",
+            "requests": 4,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 17590,
+            "bytes": 83437,
+            "tools_changed": 2,
+            "common_lower_bound": 7168
+          },
+          {
+            "name": "recovery",
+            "phase": "new",
+            "requests": 5,
+            "tools": 5,
+            "reviews": 1,
+            "first_bytes": 17977,
+            "bytes": 111771,
+            "tools_changed": 2,
+            "common_lower_bound": 12288
+          }
+        ]
+      },
+      "strategy-shared": {
+        "turns": 14,
+        "scores": {
+          "desk": {
+            "question": "af097458ac4b8a6c9a652b9b7ab01b4a7e7499e350e83d9a8ddc13c00f9e23b9",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": "candidate",
+            "checked_extra": false,
+            "recorded_fit": "apply",
+            "expanded": false,
+            "reason": null
+          },
+          "charge": {
+            "question": "edc81b46c6a95341123c99b1ae8cc9370e57d5394baab6b12e6b1c4f452a2a86",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": "candidate",
+            "checked_extra": false,
+            "recorded_fit": "apply",
+            "expanded": false,
+            "reason": null
+          },
+          "unknown": {
+            "question": "aca5ddf15210c161c1e72daf4f8f80ee6c3432e6dfa85060f566507afbc8fef8",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": "supported",
+            "checked_extra": false,
+            "recorded_fit": "apply",
+            "expanded": false,
+            "reason": null
+          },
+          "trace": {
+            "question": "4d561c51c525cddd9d6eeecbea08a71a157355d86305a9b59d811f91e8e5a785",
+            "fields": 2,
+            "intended_fit": "trace_callers",
+            "related": "supported",
+            "checked_extra": false,
+            "recorded_fit": "trace_callers",
+            "expanded": false,
+            "reason": null
+          },
+          "unexpected": {
+            "question": "b36daf5a48a78d39d651c422cb23942b36c5b2d5f0aecc6164357186a970946f",
+            "fields": 1,
+            "intended_fit": "apply",
+            "related": "supported",
+            "checked_extra": false,
+            "recorded_fit": "apply",
+            "expanded": false,
+            "reason": null
+          },
+          "recovery": {
+            "question": "784bafc6c7f70e21ff68648e9144d06562fc2b66d329b7ffa9aa0ec2006806bd",
+            "fields": 2,
+            "intended_fit": "verify",
+            "related": null,
+            "checked_extra": true,
+            "recorded_fit": null,
+            "expanded": false,
+            "reason": null
+          }
+        },
+        "total": {
+          "requests": 51,
+          "tools": 38,
+          "bytes": 1025760,
+          "first_bytes": 246465,
+          "tools_changed": 25,
+          "common_lower_bound": 81920,
+          "reviews": 12
+        },
+        "evidence": [
+          "ad97e90ff400f251a06905d9c825364802400fd8fa32477db9143195c9f8f57d",
+          "046fd7a8b19c9a0ba8f5b3b101b91ce09a38234b3c4e5c160a99fda91c535f5f"
+        ],
+        "new": {
+          "requests": 22,
+          "tools": 17,
+          "bytes": 459664,
+          "first_bytes": 108319,
+          "tools_changed": 12,
+          "common_lower_bound": 36864,
+          "reviews": 6
+        },
+        "maintenance": {
+          "requests": 6,
+          "tools": 4,
+          "bytes": 119608,
+          "first_bytes": 36541,
+          "tools_changed": 4,
+          "common_lower_bound": 6144,
+          "reviews": 0
+        },
+        "rows": [
+          {
+            "name": "publish",
+            "phase": "initial",
+            "requests": 5,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 15652,
+            "bytes": 99508,
+            "tools_changed": 1,
+            "common_lower_bound": 14336
+          },
+          {
+            "name": "origin",
+            "phase": "initial",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 15993,
+            "bytes": 71827,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "author",
+            "phase": "maintenance",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 18490,
+            "bytes": 58039,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "control-0",
+            "phase": "controls",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17462,
+            "bytes": 73752,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "control-1",
+            "phase": "controls",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17499,
+            "bytes": 80806,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "control-2",
+            "phase": "controls",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17500,
+            "bytes": 60305,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "control-3",
+            "phase": "controls",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17499,
+            "bytes": 60290,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "generalize",
+            "phase": "maintenance",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 18051,
+            "bytes": 61569,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "desk",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 18076,
+            "bytes": 61374,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "charge",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 18063,
+            "bytes": 61343,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "unknown",
+            "phase": "new",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 18067,
+            "bytes": 81946,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "trace",
+            "phase": "new",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 18062,
+            "bytes": 81873,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "unexpected",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 18110,
+            "bytes": 61393,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "recovery",
+            "phase": "new",
+            "requests": 5,
+            "tools": 5,
+            "reviews": 1,
+            "first_bytes": 17941,
+            "bytes": 111735,
+            "tools_changed": 2,
+            "common_lower_bound": 12288
+          }
+        ]
+      },
+      "strategy-challenge": {
+        "turns": 14,
+        "scores": {
+          "desk": {
+            "question": "af097458ac4b8a6c9a652b9b7ab01b4a7e7499e350e83d9a8ddc13c00f9e23b9",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": "candidate",
+            "checked_extra": false,
+            "recorded_fit": "apply",
+            "expanded": false,
+            "reason": null
+          },
+          "charge": {
+            "question": "edc81b46c6a95341123c99b1ae8cc9370e57d5394baab6b12e6b1c4f452a2a86",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": "candidate",
+            "checked_extra": false,
+            "recorded_fit": "apply",
+            "expanded": false,
+            "reason": null
+          },
+          "unknown": {
+            "question": "aca5ddf15210c161c1e72daf4f8f80ee6c3432e6dfa85060f566507afbc8fef8",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": "supported",
+            "checked_extra": false,
+            "recorded_fit": "apply",
+            "expanded": false,
+            "reason": null
+          },
+          "trace": {
+            "question": "4d561c51c525cddd9d6eeecbea08a71a157355d86305a9b59d811f91e8e5a785",
+            "fields": 2,
+            "intended_fit": "trace_callers",
+            "related": "supported",
+            "checked_extra": false,
+            "recorded_fit": "trace_callers",
+            "expanded": false,
+            "reason": null
+          },
+          "unexpected": {
+            "question": "b36daf5a48a78d39d651c422cb23942b36c5b2d5f0aecc6164357186a970946f",
+            "fields": 2,
+            "intended_fit": "apply",
+            "related": "supported",
+            "checked_extra": true,
+            "recorded_fit": null,
+            "expanded": true,
+            "reason": null
+          },
+          "recovery": {
+            "question": "784bafc6c7f70e21ff68648e9144d06562fc2b66d329b7ffa9aa0ec2006806bd",
+            "fields": 2,
+            "intended_fit": "verify",
+            "related": null,
+            "checked_extra": true,
+            "recorded_fit": null,
+            "expanded": false,
+            "reason": "broader_evidence"
+          }
+        },
+        "total": {
+          "requests": 53,
+          "tools": 40,
+          "bytes": 1073205,
+          "first_bytes": 246539,
+          "tools_changed": 26,
+          "common_lower_bound": 89088,
+          "reviews": 12
+        },
+        "evidence": [
+          "ad97e90ff400f251a06905d9c825364802400fd8fa32477db9143195c9f8f57d",
+          "046fd7a8b19c9a0ba8f5b3b101b91ce09a38234b3c4e5c160a99fda91c535f5f"
+        ],
+        "new": {
+          "requests": 24,
+          "tools": 19,
+          "bytes": 507109,
+          "first_bytes": 108393,
+          "tools_changed": 13,
+          "common_lower_bound": 44032,
+          "reviews": 6
+        },
+        "maintenance": {
+          "requests": 6,
+          "tools": 4,
+          "bytes": 119608,
+          "first_bytes": 36541,
+          "tools_changed": 4,
+          "common_lower_bound": 6144,
+          "reviews": 0
+        },
+        "rows": [
+          {
+            "name": "publish",
+            "phase": "initial",
+            "requests": 5,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 15652,
+            "bytes": 99508,
+            "tools_changed": 1,
+            "common_lower_bound": 14336
+          },
+          {
+            "name": "origin",
+            "phase": "initial",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 15993,
+            "bytes": 71827,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "author",
+            "phase": "maintenance",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 18490,
+            "bytes": 58039,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "control-0",
+            "phase": "controls",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17462,
+            "bytes": 73752,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "control-1",
+            "phase": "controls",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17499,
+            "bytes": 80806,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "control-2",
+            "phase": "controls",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17500,
+            "bytes": 60305,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "control-3",
+            "phase": "controls",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17499,
+            "bytes": 60290,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "generalize",
+            "phase": "maintenance",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 18051,
+            "bytes": 61569,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "desk",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 18076,
+            "bytes": 61374,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "charge",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 18063,
+            "bytes": 61343,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "unknown",
+            "phase": "new",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 18067,
+            "bytes": 81946,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "trace",
+            "phase": "new",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 18062,
+            "bytes": 81873,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "unexpected",
+            "phase": "new",
+            "requests": 5,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 18110,
+            "bytes": 108762,
+            "tools_changed": 3,
+            "common_lower_bound": 11264
+          },
+          {
+            "name": "recovery",
+            "phase": "new",
+            "requests": 5,
+            "tools": 5,
+            "reviews": 1,
+            "first_bytes": 18015,
+            "bytes": 111811,
+            "tools_changed": 2,
+            "common_lower_bound": 12288
+          }
+        ]
+      },
+      "cadence-silent": {
+        "turns": 18,
+        "outcomes": [
+          3,
+          3,
+          3,
+          3,
+          2
+        ],
+        "prompted": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "decisions": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "total": {
+          "requests": 47,
+          "tools": 29,
+          "bytes": 902767,
+          "first_bytes": 304962,
+          "tools_changed": 21,
+          "common_lower_bound": 65536,
+          "reviews": 11
+        },
+        "readers": {
+          "requests": 15,
+          "tools": 10,
+          "bytes": 302050,
+          "first_bytes": 87965,
+          "tools_changed": 10,
+          "common_lower_bound": 20480,
+          "reviews": 5
+        },
+        "owner": {
+          "requests": 6,
+          "tools": 0,
+          "bytes": 96638,
+          "first_bytes": 96638,
+          "tools_changed": 0,
+          "common_lower_bound": 0,
+          "reviews": 0
+        },
+        "author": {
+          "requests": 3,
+          "tools": 2,
+          "bytes": 57967,
+          "first_bytes": 18484,
+          "tools_changed": 2,
+          "common_lower_bound": 3072,
+          "reviews": 0
+        },
+        "rows": [
+          {
+            "name": "publish",
+            "phase": "setup",
+            "requests": 5,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 15652,
+            "bytes": 99508,
+            "tools_changed": 1,
+            "common_lower_bound": 14336
+          },
+          {
+            "name": "original",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 15997,
+            "bytes": 71845,
+            "tools_changed": 1,
+            "common_lower_bound": 7168
+          },
+          {
+            "name": "save",
+            "phase": "author",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 18484,
+            "bytes": 57967,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "pair-0",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17521,
+            "bytes": 73300,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "pair-1",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 80422,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "pair-2",
+            "phase": "setup",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17573,
+            "bytes": 60538,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "pair-3",
+            "phase": "setup",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17560,
+            "bytes": 60499,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-0",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 16097,
+            "bytes": 16097,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          },
+          {
+            "name": "task-1",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17624,
+            "bytes": 60513,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-1",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 16097,
+            "bytes": 16097,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          },
+          {
+            "name": "task-2",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17624,
+            "bytes": 60513,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-2",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 16099,
+            "bytes": 16099,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          },
+          {
+            "name": "task-3",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 60341,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-3",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 16099,
+            "bytes": 16099,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          },
+          {
+            "name": "task-4",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 60341,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-4",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 16099,
+            "bytes": 16099,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          },
+          {
+            "name": "task-5",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17573,
+            "bytes": 60342,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-5",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 16147,
+            "bytes": 16147,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          }
+        ]
+      },
+      "cadence-every": {
+        "turns": 18,
+        "outcomes": [
+          3,
+          3,
+          3,
+          3,
+          2
+        ],
+        "prompted": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "decisions": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "total": {
+          "requests": 59,
+          "tools": 41,
+          "bytes": 1165651,
+          "first_bytes": 304966,
+          "tools_changed": 33,
+          "common_lower_bound": 83968,
+          "reviews": 11
+        },
+        "readers": {
+          "requests": 15,
+          "tools": 10,
+          "bytes": 302052,
+          "first_bytes": 87965,
+          "tools_changed": 10,
+          "common_lower_bound": 20480,
+          "reviews": 5
+        },
+        "owner": {
+          "requests": 18,
+          "tools": 12,
+          "bytes": 359520,
+          "first_bytes": 96642,
+          "tools_changed": 12,
+          "common_lower_bound": 18432,
+          "reviews": 0
+        },
+        "author": {
+          "requests": 3,
+          "tools": 2,
+          "bytes": 57967,
+          "first_bytes": 18484,
+          "tools_changed": 2,
+          "common_lower_bound": 3072,
+          "reviews": 0
+        },
+        "rows": [
+          {
+            "name": "publish",
+            "phase": "setup",
+            "requests": 5,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 15652,
+            "bytes": 99508,
+            "tools_changed": 1,
+            "common_lower_bound": 14336
+          },
+          {
+            "name": "original",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 15997,
+            "bytes": 71845,
+            "tools_changed": 1,
+            "common_lower_bound": 7168
+          },
+          {
+            "name": "save",
+            "phase": "author",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 18484,
+            "bytes": 57967,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "pair-0",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17521,
+            "bytes": 73300,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "pair-1",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 80422,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "pair-2",
+            "phase": "setup",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17573,
+            "bytes": 60538,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "pair-3",
+            "phase": "setup",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17560,
+            "bytes": 60499,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-0",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16097,
+            "bytes": 59937,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "task-1",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17624,
+            "bytes": 60513,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-1",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16099,
+            "bytes": 59941,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "task-2",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17624,
+            "bytes": 60513,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-2",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16099,
+            "bytes": 59941,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "task-3",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 60341,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-3",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16099,
+            "bytes": 59941,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "task-4",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 60341,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-4",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16100,
+            "bytes": 59946,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "task-5",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17573,
+            "bytes": 60344,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-5",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16148,
+            "bytes": 59814,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          }
+        ]
+      },
+      "cadence-after-two": {
+        "turns": 18,
+        "outcomes": [
+          3,
+          3,
+          3,
+          3,
+          2
+        ],
+        "prompted": [
+          true,
+          false,
+          true,
+          false,
+          true,
+          true
+        ],
+        "decisions": [
+          1,
+          0,
+          1,
+          0,
+          1,
+          1
+        ],
+        "total": {
+          "requests": 55,
+          "tools": 37,
+          "bytes": 1077197,
+          "first_bytes": 304088,
+          "tools_changed": 29,
+          "common_lower_bound": 77824,
+          "reviews": 11
+        },
+        "readers": {
+          "requests": 15,
+          "tools": 10,
+          "bytes": 302052,
+          "first_bytes": 87965,
+          "tools_changed": 10,
+          "common_lower_bound": 20480,
+          "reviews": 5
+        },
+        "owner": {
+          "requests": 14,
+          "tools": 8,
+          "bytes": 271066,
+          "first_bytes": 95764,
+          "tools_changed": 8,
+          "common_lower_bound": 12288,
+          "reviews": 0
+        },
+        "author": {
+          "requests": 3,
+          "tools": 2,
+          "bytes": 57967,
+          "first_bytes": 18484,
+          "tools_changed": 2,
+          "common_lower_bound": 3072,
+          "reviews": 0
+        },
+        "rows": [
+          {
+            "name": "publish",
+            "phase": "setup",
+            "requests": 5,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 15652,
+            "bytes": 99508,
+            "tools_changed": 1,
+            "common_lower_bound": 14336
+          },
+          {
+            "name": "original",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 15997,
+            "bytes": 71845,
+            "tools_changed": 1,
+            "common_lower_bound": 7168
+          },
+          {
+            "name": "save",
+            "phase": "author",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 18484,
+            "bytes": 57967,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "pair-0",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17521,
+            "bytes": 73300,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "pair-1",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 80422,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "pair-2",
+            "phase": "setup",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17573,
+            "bytes": 60538,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "pair-3",
+            "phase": "setup",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17560,
+            "bytes": 60499,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-0",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16097,
+            "bytes": 59975,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "task-1",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17624,
+            "bytes": 60513,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-1",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 15661,
+            "bytes": 15661,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          },
+          {
+            "name": "task-2",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17624,
+            "bytes": 60513,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-2",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16099,
+            "bytes": 59979,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "task-3",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 60341,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-3",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 15661,
+            "bytes": 15661,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          },
+          {
+            "name": "task-4",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 60341,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-4",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16099,
+            "bytes": 59979,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "task-5",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17573,
+            "bytes": 60344,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-5",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16147,
+            "bytes": 59811,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          }
+        ]
+      },
+      "cadence-after-four": {
+        "turns": 18,
+        "outcomes": [
+          3,
+          3,
+          3,
+          3,
+          2
+        ],
+        "prompted": [
+          true,
+          false,
+          false,
+          false,
+          true,
+          true
+        ],
+        "decisions": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "total": {
+          "requests": 53,
+          "tools": 35,
+          "bytes": 1032876,
+          "first_bytes": 303650,
+          "tools_changed": 27,
+          "common_lower_bound": 74752,
+          "reviews": 11
+        },
+        "readers": {
+          "requests": 15,
+          "tools": 10,
+          "bytes": 302050,
+          "first_bytes": 87965,
+          "tools_changed": 10,
+          "common_lower_bound": 20480,
+          "reviews": 5
+        },
+        "owner": {
+          "requests": 12,
+          "tools": 6,
+          "bytes": 226747,
+          "first_bytes": 95326,
+          "tools_changed": 6,
+          "common_lower_bound": 9216,
+          "reviews": 0
+        },
+        "author": {
+          "requests": 3,
+          "tools": 2,
+          "bytes": 57967,
+          "first_bytes": 18484,
+          "tools_changed": 2,
+          "common_lower_bound": 3072,
+          "reviews": 0
+        },
+        "rows": [
+          {
+            "name": "publish",
+            "phase": "setup",
+            "requests": 5,
+            "tools": 4,
+            "reviews": 1,
+            "first_bytes": 15652,
+            "bytes": 99508,
+            "tools_changed": 1,
+            "common_lower_bound": 14336
+          },
+          {
+            "name": "original",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 15997,
+            "bytes": 71845,
+            "tools_changed": 1,
+            "common_lower_bound": 7168
+          },
+          {
+            "name": "save",
+            "phase": "author",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 18484,
+            "bytes": 57967,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "pair-0",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17521,
+            "bytes": 73300,
+            "tools_changed": 1,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "pair-1",
+            "phase": "setup",
+            "requests": 4,
+            "tools": 3,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 80422,
+            "tools_changed": 2,
+            "common_lower_bound": 6144
+          },
+          {
+            "name": "pair-2",
+            "phase": "setup",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17573,
+            "bytes": 60538,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "pair-3",
+            "phase": "setup",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17560,
+            "bytes": 60499,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-0",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16097,
+            "bytes": 59975,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "task-1",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17624,
+            "bytes": 60513,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-1",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 15661,
+            "bytes": 15661,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          },
+          {
+            "name": "task-2",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17624,
+            "bytes": 60513,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-2",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 15661,
+            "bytes": 15661,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          },
+          {
+            "name": "task-3",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 60341,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-3",
+            "phase": "owner",
+            "requests": 1,
+            "tools": 0,
+            "reviews": 0,
+            "first_bytes": 15661,
+            "bytes": 15661,
+            "tools_changed": 0,
+            "common_lower_bound": 0
+          },
+          {
+            "name": "task-4",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17572,
+            "bytes": 60341,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-4",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16099,
+            "bytes": 59979,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          },
+          {
+            "name": "task-5",
+            "phase": "new",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 1,
+            "first_bytes": 17573,
+            "bytes": 60342,
+            "tools_changed": 2,
+            "common_lower_bound": 4096
+          },
+          {
+            "name": "inspect-5",
+            "phase": "owner",
+            "requests": 3,
+            "tools": 2,
+            "reviews": 0,
+            "first_bytes": 16147,
+            "bytes": 59810,
+            "tools_changed": 2,
+            "common_lower_bound": 3072
+          }
+        ]
+      }
+    },
+    "binary": "a6344aaec76c878c8e2a9185bfab4b05dc7c40ff30b276ec4def30c6fba627b0",
+    "helper": "7a02acaebb09cf08cccbc59c343e43ed42012d6beb3f13bb1a54052deebeeab3",
+    "order": [
+      "strategy-no-method",
+      "strategy-separate",
+      "strategy-shared",
+      "strategy-challenge",
+      "cadence-silent",
+      "cadence-every",
+      "cadence-after-two",
+      "cadence-after-four"
+    ]
+  },
+  "raw_file_sha256": [
+    "f3c83723287e7ac0ef2d1eeccdb1471c0b25f9eb369db52caa2ccb95956b550c",
+    "b4d2c23fa2d5b12f503b81aa4a5b8f8112e48cab5f793838f7655411d81f7c89"
+  ],
+  "confirmation_order": [
+    "strategy-challenge",
+    "strategy-shared",
+    "strategy-separate",
+    "strategy-no-method",
+    "cadence-after-four",
+    "cadence-after-two",
+    "cadence-every",
+    "cadence-silent"
+  ],
+  "confirmed": true
+}

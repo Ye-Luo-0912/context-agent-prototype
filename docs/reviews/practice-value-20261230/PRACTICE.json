@@ -1,0 +1,160 @@
+{
+  "source": "6e5e272024e2848b80ea519a1aeb13dde677f348",
+  "implementation": "aaab8e8c92e529c6f1ceecb1d3ce84fc0b7ec99a",
+  "first": {
+    "turns": 114,
+    "requests": 373,
+    "child_requests": 0,
+    "simulated": true,
+    "external_requests": 0,
+    "cases": {
+      "learn": {
+        "turns": 17,
+        "sequence": [
+          {
+            "case": 0,
+            "stage": "candidate",
+            "reason": "proposed_principle"
+          },
+          {
+            "case": 0,
+            "stage": "candidate",
+            "reason": "proposed_principle"
+          },
+          {
+            "case": 1,
+            "stage": "candidate",
+            "reason": "proposed_principle"
+          },
+          {
+            "case": 1,
+            "stage": "supported",
+            "reason": "supported_principle"
+          },
+          {
+            "case": 0,
+            "stage": "supported",
+            "reason": "supported_principle"
+          }
+        ],
+        "after_error": {
+          "corrected": 1,
+          "current_pairs": 2,
+          "searched": 0,
+          "state": "counterexample",
+          "worked": 4
+        },
+        "expense": {
+          "changes": 2,
+          "corrections": 1,
+          "evaluated_tasks": 10,
+          "expanded_tasks": 0,
+          "later_decisions_saved": 4,
+          "later_tasks_faster": 4,
+          "min_management_rounds": 4
+        },
+        "withdrawal": {
+          "changes": 3,
+          "corrections": 1,
+          "evaluated_tasks": 10,
+          "expanded_tasks": 0,
+          "later_decisions_saved": 0,
+          "later_tasks_faster": 0,
+          "min_management_rounds": 6
+        }
+      },
+      "delayed": {
+        "turns": 17,
+        "prompted": [
+          false,
+          true
+        ],
+        "initially": {
+          "changes": 1,
+          "corrections": 0,
+          "evaluated_tasks": 4,
+          "expanded_tasks": 0,
+          "later_decisions_saved": 0,
+          "later_tasks_faster": 0,
+          "min_management_rounds": 2
+        },
+        "before_revision": {
+          "changes": 2,
+          "corrections": 0,
+          "evaluated_tasks": 6,
+          "expanded_tasks": 0,
+          "later_decisions_saved": 2,
+          "later_tasks_faster": 2,
+          "min_management_rounds": 4
+        },
+        "after_revision": {
+          "changes": 5,
+          "corrections": 0,
+          "evaluated_tasks": 6,
+          "expanded_tasks": 0,
+          "later_decisions_saved": 2,
+          "later_tasks_faster": 2,
+          "min_management_rounds": 10
+        }
+      },
+      "early-problem": {
+        "turns": 13,
+        "horizon": 4,
+        "early_warning": true,
+        "delayed_ack_refused": true
+      },
+      "evidence-change": {
+        "turns": 9,
+        "horizon": 4,
+        "withdrawn_support_detected": true
+      },
+      "invalidation": {
+        "turns": 17,
+        "stale_refusals": 3,
+        "reset_after_regrade": true
+      },
+      "isolation": {
+        "turns": 13,
+        "strategy": {
+          "corrected": 0,
+          "current_pairs": 2,
+          "searched": 2,
+          "state": "search_retained",
+          "worked": 0
+        },
+        "decline_separate": true
+      },
+      "unrelated-page": {
+        "turns": 10,
+        "extra_unrelated": true,
+        "no_credit": true
+      },
+      "before-writing": {
+        "turns": 8,
+        "measured": {
+          "decisions": 6,
+          "one_batch_worked": 2,
+          "problems": 0,
+          "tasks": 2
+        },
+        "no_action_needed": true,
+        "explicit_decline": true
+      },
+      "upgrade": {
+        "turns": 10,
+        "prior_read": true,
+        "prior_reader_refused": true,
+        "historical_wins": 0
+      }
+    },
+    "base": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+    "binary": "a6344aaec76c878c8e2a9185bfab4b05dc7c40ff30b276ec4def30c6fba627b0",
+    "helper": "7a02acaebb09cf08cccbc59c343e43ed42012d6beb3f13bb1a54052deebeeab3"
+  },
+  "raw_file_sha256": [
+    "59c8ce1ec1cbe3029438258daf2a2aac5a8d4d9fc70c7ad426fcb7bab6b940a3",
+    "59c8ce1ec1cbe3029438258daf2a2aac5a8d4d9fc70c7ad426fcb7bab6b940a3"
+  ],
+  "confirmation_order": null,
+  "confirmed": true
+}

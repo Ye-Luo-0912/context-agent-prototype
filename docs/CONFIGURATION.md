@@ -642,6 +642,26 @@ mode extends `adaptive` and is off by default.
   displaced windows. Selection affects request copies for this turn,
   preserves protected inputs and never changes retention or approval.
   See [comparing key lines](AGENT_RUNTIME_SESSION.md#窗口滚动后比较关键行).
+- In this profile `without_method` can show the cost of comparable
+  prior tasks before writing a practice. `method_attention` and the owner's
+  optional `management` detail separate the minimum list-and-change rounds
+  from observed later decision differences. Use `review_after` on a
+  qualifying `keep_method` to wait for 2 or 4 further independent outcomes.
+  Contrary or changed evidence can reopen review earlier. See
+  [choosing what to maintain](AGENT_RUNTIME_SESSION.md#判断经验是否值得维护).
+- On an offered list row, `generalize_method` can connect two or three
+  explicitly opted-in cases with the same purpose and independent controls.
+  Only a typed exception crosses tasks. A confirmed follow-up beyond the
+  original files is separate from comparable savings. The owner can
+  withdraw the strategy without retiring the practice. See
+  [conditional strategies](AGENT_RUNTIME_SESSION.md#从不同分组提炼有例外的策略).
+- `investigation_status` is an optional parent-only view at eligible
+  decision points, including typed continuation, handoff and an existing
+  draft review. It distinguishes fresh digests, actual visible bodies,
+  child citations and outstanding checks. It never authorizes a retry,
+  grants a tool, grades an answer or closes a task. These features use
+  the existing opt-in settings. New saved fields need a compatible
+  reader. See [resuming and reviewing](AGENT_RUNTIME_SESSION.md#继续任务时核对进度和证据).
 - On eligible inspections, `evidence_pace.effort` can offer a targeted
   check, a conditional independent review or an ordinary reply based on
   current originals, the remaining decision ceiling and the actual

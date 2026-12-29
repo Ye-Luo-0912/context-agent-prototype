@@ -1,0 +1,404 @@
+{
+  "source": "6e5e272024e2848b80ea519a1aeb13dde677f348",
+  "implementation": "aaab8e8c92e529c6f1ceecb1d3ce84fc0b7ec99a",
+  "base": "508b2a146cf97795798c7fbb34e85b2b3b150442",
+  "binary": "a6344aaec76c878c8e2a9185bfab4b05dc7c40ff30b276ec4def30c6fba627b0",
+  "helper": "7a02acaebb09cf08cccbc59c343e43ed42012d6beb3f13bb1a54052deebeeab3",
+  "source_inputs": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "rustfmt.toml",
+    "crates",
+    "scripts",
+    ".github/workflows/ci.yml",
+    "docs/TOOL_INVENTORY.json",
+    "docs/experiments/terminal-bench-pilot/selection.lock.json",
+    "docs/reviews/core-verification-audit-20261125/zero-ack.ndjson"
+  ],
+  "file_count": 7408,
+  "sha256_manifest": "ee734402e12e918b3cf628461d8eeea1cc01ee1065c9b3c33328b406ec7e9a2e",
+  "cargo_fmt": true,
+  "ci_shard_consistency": true,
+  "workspace_build": true,
+  "host_check_all_targets": true,
+  "clippy_workspace_all_targets": true,
+  "shared_tree_check": {
+    "preserved_files": 60,
+    "isolated_file_hunks": 1
+  },
+  "focused": {
+    "guide": 80,
+    "review": 18,
+    "status": 3,
+    "contracts": 12
+  },
+  "legacy_binaries": {
+    "working_method_baseline": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "method_value_baseline": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+    "method_scope_baseline": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+    "purpose_baseline": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+    "current_previous": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+    "guide_result": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "visible_line_choices": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c"
+  },
+  "rust_workspace": {
+    "harnesses": 167,
+    "passed": 4898,
+    "ignored": 35,
+    "failed": 0,
+    "filtered_harnesses_excluded": 9
+  },
+  "native_summary_sha256": {
+    "wire": "09335c9e23ff2154fad325d24cd19b5c1db7b5bff38e99be19248d692c19cdbe",
+    "wire-reverse": "82a7bfa67b483a0a66cbd914815af2545c700077973e71090109810738a9e347",
+    "guide_result": "a7cfa2f58b4139f38fae3e3cc81bc10a4165fa75134a3c5557d286c5fc8d0e54",
+    "guide_stewardship": "bff953cbac47bd936cb90e12972d4947a67ef5bd76fd7d786f4302b2fa613ac9",
+    "guide_learning": "0f260c9fd58760dacc8c7ec8490e034ec94453aacee037d4eb94a898c3e03d34",
+    "selection_outcomes": "6e43b398e06aba028348bdcd3a7b9bb75538e61c5d1306e96c1a773b0d72ef19",
+    "decision_paths": "cb3e18677a07bb4181dd627ea1e3eb95f743a57a275febe1ee87ab7aaf95e6b2",
+    "source_reflection": "40b9ed80f13bc8715b80ea3e93d84f34a8810ae05aa199330fd63434f995137b",
+    "visible_line_choices": "b9573adf9ac9c7df6a7e753a2ef51f20f739dc26b16107486bb4d51bbf353d45",
+    "memory_choices": "920b371978f0173060e8894afdcbdaa610737628483faf86294f39d98152e58c",
+    "selection_transfer": "57a8e9bf2cf1af0ea7b6f79a94777b57b25f8bbafb0bed7831240999537c8ec5",
+    "evidence_choices": "cd2542e2954f41ace927102cd03a23987fffad813b49d6125f9d18658e1cbc7b",
+    "final_opportunity": "18a86adaaf46d0acd0b0308dc799dd366402d0f9b862061efe5f1ca172905f9a",
+    "child_selection": "ef5e13c26aac84a7a60d439d06cb2a4a8a6ea0fdb7d4e9521f105b6fb3c71931",
+    "independent_comparison": "59a2e631f31b8697713f7af077291af015b42e3e0a705a6fe6f87875cd03e5b5",
+    "guide_discovery": "3f5b919b80696618eb19452e9c57048af4d2e5beb1edd982feca67c3af7a948b",
+    "context_choices": "df4a15d5f58c35c07f7b49ae2619c899e36593ad2fed6e4f977e8d20d39f3203",
+    "save_reply": "b2bd71cfb4e4d77fba3033ed9ebd72e7acdaeaa7d07afeab4cd05d8dba70ce66",
+    "agency": "c08314be2d465e844faf67214e89f3dc64b4c6572b0bafc96ac928d1d45eb6e3",
+    "adaptive_history": "05ec4b3abf8c5b9a6c627ee445312c29c1a78f24d0af2745f0f22e3b3c0999c3",
+    "adaptive": "1305b00f79e316fba04e2d31e33adaf73346efda36f826400a80c985a0dcb51c",
+    "pace": "aafdba1a752bac4e7839fc32ca77ef991077c7fdbe613317311082e4d4b0c193",
+    "judgment": "3f4f2bb6a32a43eeb06c54cf19cdc8f7b02005a9d6c5d4072fa15c955b0e8c6a",
+    "deliberate": "7da066d12e631268af6f4ad7b7b8f573863e5fa42409bf66059233af9d6ee0fa",
+    "transfer": "092bafa0c199644fed9d9a994aaf7c2e4ee81cb8549525489e7f146d903002a4",
+    "route_trial": "1c4a3468885d4b428a3be1cccc2add9cbe236cb248b28f002d21e5baa503df42",
+    "route_capacity": "f22f2742763285c23541c5bcbf98ade9c38f7ad7e18adc446fd58ef817abd0c2"
+  },
+  "earlier_cases": {
+    "scope": {
+      "sha256": "99d56dcc94944aa2142354562ca14e1c82948c6c63fea9d1d87d5022671fe1f9",
+      "sessions": 47,
+      "wires": 4,
+      "attempts": 152
+    },
+    "transfer": {
+      "sha256": "a060a4163f58c69ee0edc7a36a5ef3fa44b2b08e252149a9c24c0843450c62ab",
+      "sessions": 91,
+      "wires": 9,
+      "attempts": 320
+    },
+    "cross": {
+      "sha256": "e3a4dadd58049abc4da0feabf33809a8064cb68b390aa26a85641e434eb9c76a",
+      "sessions": 40,
+      "wires": 3,
+      "attempts": 143
+    },
+    "method": {
+      "sha256": "06e71838921e3b7dc2c535066d720976175410d4a0bdd9b57ffdc9d7a20c4a8e",
+      "sessions": 128,
+      "wires": 16,
+      "attempts": 430
+    },
+    "value": {
+      "sha256": "62899f01bd4cf3c33e3d578527f25e210f6344a6a5a888a8e352bd6955b688fc",
+      "sessions": 54,
+      "wires": 5,
+      "attempts": 165
+    },
+    "cost": {
+      "sha256": "caf646c450aaf6e56860449f290724dff4f7e6fd9043c7f97e6ac97113c27753",
+      "sessions": 40,
+      "wires": 3,
+      "attempts": 138
+    },
+    "method_choice_rehearsal": {
+      "plan": "52bd92cc36ae54fc194b389b3f92cc582957d4e1ad0311144c889fe3d276ddb1",
+      "external_requests": 0,
+      "wire_files": 6,
+      "requests": 90
+    },
+    "prior-trials": {
+      "turns": 121,
+      "requests": 406,
+      "sha256": "9776514833ad0e3796691abe8dbf9693512cbf5c49527b73b3bf4c92bcf50038"
+    },
+    "prior-windows": {
+      "turns": 25,
+      "requests": 203,
+      "sha256": "5a6361b91702f4d741f1d173ac0b6acc2d2ccdd4dc19ef71af0bd12f21ffee8e"
+    },
+    "prior-cost": {
+      "turns": 54,
+      "requests": 204,
+      "sha256": "8ff9f9f14cb1574104a5982f8790c44918ed7943f43d465ce3e6daa74fc5cde5"
+    }
+  },
+  "python": {
+    "scripts/tests": {
+      "total": 692,
+      "skipped": 22,
+      "passed": 670
+    },
+    "scripts/package_endurance_v3/tests": {
+      "total": 40,
+      "skipped": 0,
+      "passed": 40
+    },
+    "scripts/package_endurance_v4/tests": {
+      "total": 31,
+      "skipped": 0,
+      "passed": 31
+    },
+    "scripts/billing_endurance": {
+      "total": 29,
+      "skipped": 0,
+      "passed": 29
+    }
+  },
+  "skipped": {
+    "native command drain regression uses Linux shell": 1,
+    "native active-writer regression uses Linux shell": 1,
+    "symlink creation unavailable on this host": 1,
+    "bounded native drain uses Linux shell": 1,
+    "real SDK lifecycle requires Linux Harbor": 1,
+    "owned process group uses Linux signals": 2,
+    "real Harbor EnvVar serialization requires Linux runtime": 1,
+    "Harbor SDK is installed in the Linux test runtime": 1,
+    "real Harbor SDK required": 3,
+    "real Harbor constructor requires Linux runtime": 2,
+    "real Harbor start requires Linux runtime": 1,
+    "cgroup proof runs on Linux": 1,
+    "systemd host runs on Linux": 1,
+    "contained child directory is a Linux fixture": 1,
+    "SIGINT watchdog needs a POSIX child": 1,
+    "dangling symlink without Windows privilege": 2,
+    "opt-in real Windows/WSL service-manager boundary": 1
+  },
+  "new_native_runs": {
+    "checkup-judgment": {
+      "turns": 114,
+      "requests": 373,
+      "sha256": "59c8ce1ec1cbe3029438258daf2a2aac5a8d4d9fc70c7ad426fcb7bab6b940a3"
+    },
+    "checkup-status": {
+      "turns": 17,
+      "requests": 55,
+      "sha256": "35600b9ec358618417ecb7d769f5e34a740855b678b97e2b7d165417f8c89033"
+    },
+    "checkup-value": {
+      "turns": 125,
+      "requests": 415,
+      "sha256": "f3c83723287e7ac0ef2d1eeccdb1471c0b25f9eb369db52caa2ccb95956b550c"
+    },
+    "repeat-judgment": {
+      "turns": 114,
+      "requests": 373,
+      "sha256": "59c8ce1ec1cbe3029438258daf2a2aac5a8d4d9fc70c7ad426fcb7bab6b940a3"
+    },
+    "repeat-status": {
+      "turns": 17,
+      "requests": 55,
+      "sha256": "35600b9ec358618417ecb7d769f5e34a740855b678b97e2b7d165417f8c89033"
+    },
+    "repeat-value": {
+      "turns": 125,
+      "requests": 415,
+      "sha256": "b4d2c23fa2d5b12f503b81aa4a5b8f8112e48cab5f793838f7655411d81f7c89"
+    }
+  },
+  "window_comparison": {
+    "previous": "c0924d74305441e339cfe52a7634e45d3479f766d569e93299849145ec5d533c",
+    "current": "5a6361b91702f4d741f1d173ac0b6acc2d2ccdd4dc19ef71af0bd12f21ffee8e",
+    "rows": {
+      "ranges": {
+        "correct": 2,
+        "requests": 34,
+        "prior_bytes": 844765,
+        "current_bytes": 845161,
+        "extra_bytes": 396,
+        "common_lower_bound": 92160,
+        "status_phases": [
+          "review"
+        ],
+        "change_outside_status_packets": 0
+      },
+      "one": {
+        "correct": 4,
+        "requests": 34,
+        "prior_bytes": 837003,
+        "current_bytes": 838191,
+        "extra_bytes": 1188,
+        "common_lower_bound": 69632,
+        "status_phases": [
+          "review",
+          "review",
+          "review"
+        ],
+        "change_outside_status_packets": 0
+      },
+      "mixed": {
+        "correct": 4,
+        "requests": 34,
+        "prior_bytes": 821656,
+        "current_bytes": 823240,
+        "extra_bytes": 1584,
+        "common_lower_bound": 61440,
+        "status_phases": [
+          "review",
+          "review",
+          "review",
+          "review"
+        ],
+        "change_outside_status_packets": 0
+      }
+    },
+    "command": "python -B scripts/working_windows_loopback.py --binary $base --helper $baseHelper --output \"$fresh/windows-before\" --base $purposeBaseline --reverse"
+  },
+  "parent_comparison": {
+    "previous_control": "3ee5bddf5faed01c074e86dee5a10716e4bdcfb65e6374e8d8471a3b75d7f748",
+    "current_control": "8ff9f9f14cb1574104a5982f8790c44918ed7943f43d465ce3e6daa74fc5cde5",
+    "rows": {
+      "direct": {
+        "before": 96346,
+        "after": 97246,
+        "child_before": 5667,
+        "child_after": 5667,
+        "all_request_delta": 900,
+        "status_packets": [
+          {
+            "packet": 5,
+            "phase": "handoff",
+            "byte_delta": 442
+          },
+          {
+            "packet": 6,
+            "phase": "review",
+            "byte_delta": 458
+          }
+        ],
+        "other_packet_delta": 0
+      },
+      "previous": {
+        "before": 96671,
+        "after": 96671,
+        "child_before": 5667,
+        "child_after": 5667,
+        "all_request_delta": 0,
+        "status_packets": [],
+        "other_packet_delta": 0
+      },
+      "fields": {
+        "before": 96671,
+        "after": 97571,
+        "child_before": 5667,
+        "child_after": 5667,
+        "all_request_delta": 1109,
+        "status_packets": [
+          {
+            "packet": 5,
+            "phase": "handoff",
+            "byte_delta": 442
+          },
+          {
+            "packet": 6,
+            "phase": "review",
+            "byte_delta": 458
+          }
+        ],
+        "other_packet_delta": 0
+      },
+      "purpose": {
+        "before": 98201,
+        "after": 99101,
+        "child_before": 5667,
+        "child_after": 5667,
+        "all_request_delta": 1109,
+        "status_packets": [
+          {
+            "packet": 5,
+            "phase": "handoff",
+            "byte_delta": 442
+          },
+          {
+            "packet": 6,
+            "phase": "review",
+            "byte_delta": 458
+          }
+        ],
+        "other_packet_delta": 0
+      }
+    },
+    "control_command": "python -B scripts/method_purpose_cost_loopback.py --binary $base --helper $baseHelper --output \"$fresh/parent-before\" --base $purposeBaseline --reverse"
+  },
+  "earlier_commands": {
+    "n00": "python -B scripts/guide_result_wire_loopback.py --binary $binary --helper $helper --base $base --base-helper $baseHelper --output \"$fresh/n00\"",
+    "n01": "python -B scripts/guide_result_wire_loopback.py --binary $binary --helper $helper --base $base --base-helper $baseHelper --reverse --output \"$fresh/n01\"",
+    "n02": "python -B scripts/guide_result_loopback.py --binary $binary --helper $helper --base $resultBaseline --output \"$fresh/n02\"",
+    "n03": "python -B scripts/guide_stewardship_loopback.py --binary $binary --helper $helper --output \"$fresh/n03\"",
+    "n04": "python -B scripts/guide_learning_loopback.py --binary $binary --helper $helper --output \"$fresh/n04\"",
+    "n05": "python -B scripts/selection_outcomes_loopback.py --binary $binary --output \"$fresh/n05\"",
+    "n06": "python -B scripts/decision_paths_loopback.py --binary $binary --output \"$fresh/n06\"",
+    "n07": "python -B scripts/source_reflection_loopback.py --binary $binary --output \"$fresh/n07\"",
+    "n08": "python -B scripts/visible_line_choices_loopback.py --binary $binary --base $visibleBaseline --output \"$fresh/n08\"",
+    "n09": "python -B scripts/memory_choices_loopback.py --binary $binary --helper $helper --output \"$fresh/n09\"",
+    "n10": "python -B scripts/selection_transfer_loopback.py --binary $binary --output \"$fresh/n10\"",
+    "n11": "python -B scripts/evidence_choices_loopback.py --binary $binary --output \"$fresh/n11\"",
+    "n12": "python -B scripts/final_opportunity_loopback.py --binary $binary --output \"$fresh/n12\"",
+    "n13": "python -B scripts/child_selection_loopback.py --binary $binary --output \"$fresh/n13\"",
+    "n14": "python -B scripts/independent_comparison_loopback.py --binary $binary --output \"$fresh/n14\"",
+    "n15": "python -B scripts/guide_discovery_loopback.py --binary $binary --output \"$fresh/n15\"",
+    "n16": "python -B scripts/context_choices_loopback.py --binary $binary --output \"$fresh/n16\"",
+    "n17": "python -B scripts/save_reply_loopback.py --binary $binary --output \"$fresh/n17\"",
+    "n18": "python -B scripts/agency_loopback.py --binary $binary --adapter $helper --output \"$fresh/n18\"",
+    "n19": "python -B scripts/adaptive_history_loopback.py --binary $binary --adapter $helper --output \"$fresh/n19\"",
+    "n20": "python -B scripts/adaptive_loopback.py --binary $binary --adapter $helper --output \"$fresh/n20\"",
+    "n21": "python -B scripts/pace_loopback.py --binary $binary --adapter $helper --output \"$fresh/n21\"",
+    "n22": "python -B scripts/judgment_loopback.py --binary $binary --output \"$fresh/n22\"",
+    "n23": "python -B scripts/deliberate_loopback.py --binary $binary --output \"$fresh/n23\"",
+    "n24": "python -B scripts/transfer_loopback.py --binary $binary --output \"$fresh/n24\"",
+    "n25": "python -B scripts/route_trial_loopback.py --binary $binary --helper $helper --output \"$fresh/n25\"",
+    "n26": "python -B scripts/route_capacity_loopback.py --binary $binary --output \"$fresh/n26\"",
+    "legacy-scope": "python -B scripts/method_scope_loopback.py --binary $binary --helper $helper --base $scopeBaseline --output \"$fresh/legacy-scope\"",
+    "legacy-transfer": "python -B scripts/method_transfer_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-transfer\"",
+    "legacy-cross": "python -B scripts/method_transfer_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-cross\"",
+    "legacy-method": "python -B scripts/working_method_loopback.py --binary $binary --helper $helper --base $workingBaseline --output \"$fresh/legacy-method\"",
+    "legacy-value": "python -B scripts/method_value_loopback.py --binary $binary --helper $helper --base $valueBaseline --output \"$fresh/legacy-value\"",
+    "legacy-cost": "python -B scripts/method_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-cost\"",
+    "legacy-rehearsal-dry": "python -B scripts/method_choice_trial.py --binary $binary --helper $helper --output \"$fresh/legacy-rehearsal\"",
+    "prior-trials": "python -B scripts/method_purpose_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-trials\" --base $purposeBaseline",
+    "prior-windows": "python -B scripts/working_windows_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-windows\" --base $purposeBaseline",
+    "prior-cost": "python -B scripts/method_purpose_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-cost\" --base $purposeBaseline"
+  },
+  "command_inputs": {
+    "binary": "a6344aaec76c878c8e2a9185bfab4b05dc7c40ff30b276ec4def30c6fba627b0",
+    "helper": "7a02acaebb09cf08cccbc59c343e43ed42012d6beb3f13bb1a54052deebeeab3",
+    "base": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+    "baseHelper": "8e0b54364cddf7dcc8915305f35bc5b069eee3fe1663ab527c3f32ac3161f2b8",
+    "visibleBaseline": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c",
+    "resultBaseline": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "workingBaseline": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "valueBaseline": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+    "scopeBaseline": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+    "purposeBaseline": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+    "fresh": "a separate, unused output root"
+  },
+  "new_rust_cases": [
+    "guide_investigation_status_counts_only_visible_exact_versions",
+    "guide_investigation_status_distinguishes_confirmed_digests_from_delivered_bodies",
+    "guide_investigation_status_does_not_assume_headroom_or_close_an_open_question",
+    "guide_method_cost_floor_survives_control_review_and_rewrite",
+    "guide_method_delayed_review_requires_consistent_bounded_checkpoint",
+    "guide_method_expanded_sources_pause_sibling_shortcuts_without_credit",
+    "guide_method_generalization_requires_two_purposes_to_match_and_four_distinct_tasks",
+    "guide_method_review_delay_counts_independent_tasks_and_yields_to_counterevidence",
+    "guide_method_review_timing_and_strategy_are_scoped_to_their_actions",
+    "guide_method_single_report_per_task_is_required_before_quoting_prior_cost",
+    "guide_method_strategy_needs_positive_results_in_each_case_and_loses_stale_support",
+    "guide_method_withdrawal_survives_pressure_and_hidden_scopes_cannot_be_combined",
+    "guide_method_withdrawn_strategy_never_backfills_a_new_trial"
+  ],
+  "note": "The native-session responder was scripted. Costs describe measured local requests and bytes. No external model calls or billing estimates. The status tests also cover a real cancellation before write approval."
+}
