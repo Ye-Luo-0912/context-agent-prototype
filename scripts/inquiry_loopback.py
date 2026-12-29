@@ -157,15 +157,19 @@ def seed(project):
 
 
 @contextmanager
-def transport(folder, limits=LIMITS):
+def transport(folder, limits=LIMITS, *, cached_input=None):
     plans = {}
+    usage = {"prompt_tokens": 1100, "completion_tokens": 110, "total_tokens": 1210}
+    if cached_input is not None:
+        check(0 <= cached_input <= 1100, "bad local cached token count")
+        usage["prompt_tokens_details"] = {"cached_tokens": cached_input}
     callbacks = {}
     with local_model(
         plans,
         inspect_request=lambda *args: callbacks["observe"](*args),
         forward_request=lambda *args: callbacks["forward"](*args),
         additional_calls_for_request=lambda i, _: callbacks.get("additional", {}).get(i, ()),
-        usage_for_request=lambda *_: {"prompt_tokens": 1100, "completion_tokens": 110, "total_tokens": 1210},
+        usage_for_request=lambda *_: dict(usage),
     ) as (state, endpoint):
         relay = CredentialRelay(
             upstream=endpoint,
@@ -243,6 +247,8 @@ async def run(
     no_grep=False,
     local_decision_limit=None,
     registered_unit_check=False,
+    effort_guidance=None,
+    profile_temperature=None,
 ):
     folder.mkdir(parents=True)
     snapshot = project_snapshot(project)
@@ -377,6 +383,12 @@ async def run(
             cfg["disabled_tools"].remove("fs.write")
             cfg["always_loaded_tools"].append("fs.write")
         cfg["environment"]["FOCUS_AGENT_DECISION_NOTES"] = mode
+        if effort_guidance is not None:
+            check(delegate is None, "only the offline calibration fixture sets effort guidance")
+            cfg["environment"]["FOCUS_AGENT_EFFORT_GUIDANCE"] = effort_guidance
+        if profile_temperature is not None:
+            check(delegate is None, "only the offline calibration fixture changes sampling")
+            cfg["environment"]["OPENAI_TEMPERATURE"] = str(profile_temperature)
         if early_ranges:
             cfg["environment"].update(FOCUS_AGENT_CONTEXT_BLOCKS="1", FOCUS_AGENT_READ_TOGETHER="1")
         if views:

@@ -40,7 +40,9 @@ def latest(folder, action):
                  for f in t.checkpoint_state(folder).glob("*/cycle/checkpoints/checkpoint-*.json")]
     tasks = max(snapshots, key=lambda x: x["snapshot_sequence"])["tasks"]["tasks"]
     (task,) = [t for t in tasks if t["id"] == action["task_id"]]
-    (sample,) = [r for r in task["resume"]["task_notes"]["guide_outcomes"] if r["turn"] == action["turn_id"]]
+    notes = task["resume"]["task_notes"]
+    (sample,) = [r for kind in ("guide_outcomes", "guide_reviews") for r in notes.get(kind, [])
+                 if r["turn"] == action["turn_id"]]
     return sample
 
 

@@ -261,6 +261,14 @@ def checkpoint_rows(root, owner):
                               {"apply", "different", "trace_callers", "check_exception", "verify", "unsure"}
                               and r["grounding"]["together"] and any(k["digest"] == use["focus"]
                               for k in r["grounding"]["terms"]), "ungrounded fit judgment")
+                    if "forecast" in use:
+                        prediction = use["forecast"]
+                        check(set(prediction) == {"expected", "profile"}
+                              and len(prediction["profile"]) == 64
+                              and prediction["expected"] in {"originals", "check", "independent"}
+                              and r["route"] == "direct" and "purpose" in use
+                              and (use.get("fit") == "apply" or "expanded" in use)
+                              and len(use["ids"]) == 1, "unbound read forecast")
                     if "after_read" in use:
                         check(use["fit"] == "apply" and use["after_read"] in {"trace_callers", "check_exception"}
                               and use["check"] == "trace_uses" and r["searches"] == 1 and r["batches"] == 2
@@ -279,7 +287,7 @@ def checkpoint_rows(root, owner):
                                       and x["occurrences_in_files"] >= 3 for x in r["grounding"]["terms"]),
                               "unconfirmed source expansion")
                     check(set(use) - {"after", "when_quoted", "read_first", "scope", "related", "policy_since",
-                                      "purpose", "fit", "after_read", "expanded"} == {"ids", "focus", "check"}
+                                      "purpose", "fit", "after_read", "expanded", "forecast"} == {"ids", "focus", "check"}
                           and len(use["focus"]) == 64
                           and ("when_quoted" not in use or len(use["when_quoted"]) == 64)
                           and ("after" not in use or len(use["after"]) == 64)
