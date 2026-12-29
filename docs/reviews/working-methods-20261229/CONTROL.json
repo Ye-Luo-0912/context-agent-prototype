@@ -1,0 +1,254 @@
+{
+  "binary": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+  "helper": "c518e13b088b3c961db0ef30ad95db1e9e329db3b1964e49f2a4a74d00c20061",
+  "base": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+  "cases": {
+    "lifecycle": {
+      "turns": 11,
+      "states": [
+        "proposed",
+        "observed",
+        "supported"
+      ],
+      "revised": true,
+      "retired": true
+    },
+    "governance": {
+      "turns": 13,
+      "refused": 5,
+      "grade_rebound": true
+    },
+    "privacy": {
+      "turns": 15,
+      "local_pause_forget": true
+    },
+    "disuse": {
+      "turns": 8,
+      "opportunities": 2,
+      "retired": true,
+      "unrelated_hidden": true
+    },
+    "peers": {
+      "turns": 11,
+      "merged": 2,
+      "counted_once": true,
+      "child_requests": 2,
+      "parent_fields": 3,
+      "wrong_claim_rejected": true,
+      "peer_retained": true
+    },
+    "checks": {
+      "turns": 8,
+      "native_exits": [
+        1,
+        1
+      ],
+      "unsolicited_checks": 0,
+      "version_bound": true
+    },
+    "budget": {
+      "turns": 12,
+      "cases": {
+        "tight": {
+          "decisions": 2,
+          "child": 0,
+          "offered": false,
+          "next": null
+        },
+        "one-more": {
+          "decisions": 3,
+          "child": 0,
+          "offered": true,
+          "next": "last_check"
+        },
+        "open": {
+          "decisions": 3,
+          "child": 0,
+          "offered": true,
+          "next": "inspect_uses"
+        }
+      }
+    },
+    "negatives": {
+      "turns": 9,
+      "false_negative_preserved_evidence": true,
+      "wrong_name": true,
+      "partial": true,
+      "split": true
+    },
+    "quality": {
+      "turns": 7,
+      "same_pages": true,
+      "batches": [
+        3,
+        1
+      ],
+      "decisions": [
+        5,
+        3
+      ],
+      "actual_fields": [
+        2,
+        3
+      ]
+    },
+    "changed": {
+      "turns": 5,
+      "stale_refused": true,
+      "cleanup": true
+    },
+    "later-disuse": {
+      "turns": 9,
+      "prior_use": true,
+      "observed": {
+        "corrected": 0,
+        "decisions": 4,
+        "failed": 0,
+        "observed": 1,
+        "passed": 0,
+        "unused": 3,
+        "unused_since_use": 2,
+        "worked": 1
+      },
+      "revised": true
+    },
+    "read-first": {
+      "turns": 6,
+      "observed_once": true,
+      "disabled_respected": true,
+      "child_requests": 0,
+      "first_tools": [
+        "fs.read",
+        "fs.read",
+        "search.grep"
+      ]
+    },
+    "opt-in": {
+      "turns": 8,
+      "disabled_silent": true,
+      "restored_without_credit": true
+    },
+    "upgrade": {
+      "turns": 6,
+      "previous_reader_refused": true,
+      "no_retroactive_learning": true
+    }
+  },
+  "turns": 128,
+  "requests": 430,
+  "child_requests": 2,
+  "simulated_decisions": true,
+  "provider_forwards": 0,
+  "source": "da4081ee7c424f63d34f483a9a38cdac025dd9b7",
+  "repeat_identical": true,
+  "raw_control_sha256": "f52bfe50f8cc8276a874edc43716d4b3b42dae0e88368bc56c63cfc4f2f8b42d",
+  "previous": {
+    "source": "d3b0151f4adceb24d3489bb89f6ad63d8a2408b8",
+    "repeat_identical": true,
+    "turns": 114,
+    "requests": 383,
+    "raw_control_sha256": "0f2a3760c3f80c53b22894a1b18d0f1cc2d45f2f5c801a3397afcaae6dcef993"
+  },
+  "budget_comparison": {
+    "tight": {
+      "before": {
+        "calls": 2,
+        "tool_schema_bytes": [
+          12266,
+          2
+        ],
+        "request_bytes": [
+          17502,
+          6747
+        ],
+        "child": 0,
+        "effort": []
+      },
+      "after": {
+        "calls": 2,
+        "tool_schema_bytes": [
+          12266,
+          2
+        ],
+        "request_bytes": [
+          17502,
+          6747
+        ],
+        "child": 0,
+        "effort": []
+      }
+    },
+    "one-more": {
+      "before": {
+        "calls": 3,
+        "tool_schema_bytes": [
+          12266,
+          11363,
+          2
+        ],
+        "request_bytes": [
+          17614,
+          18647,
+          6817
+        ],
+        "child": 0,
+        "effort": [
+          "last_check"
+        ]
+      },
+      "after": {
+        "calls": 3,
+        "tool_schema_bytes": [
+          12266,
+          11363,
+          2
+        ],
+        "request_bytes": [
+          17614,
+          18647,
+          6817
+        ],
+        "child": 0,
+        "effort": [
+          "last_check"
+        ]
+      }
+    },
+    "open": {
+      "before": {
+        "calls": 3,
+        "tool_schema_bytes": [
+          13898,
+          12995,
+          12995
+        ],
+        "request_bytes": [
+          19275,
+          20675,
+          20109
+        ],
+        "child": 0,
+        "effort": [
+          "independent_if_needed"
+        ]
+      },
+      "after": {
+        "calls": 3,
+        "tool_schema_bytes": [
+          13898,
+          13898,
+          12995
+        ],
+        "request_bytes": [
+          19275,
+          21514,
+          20109
+        ],
+        "child": 0,
+        "effort": [
+          "inspect_uses"
+        ]
+      }
+    }
+  }
+}

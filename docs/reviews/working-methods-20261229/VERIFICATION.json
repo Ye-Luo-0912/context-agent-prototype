@@ -1,0 +1,234 @@
+{
+  "first": {
+    "commit": "d3b0151f4adceb24d3489bb89f6ad63d8a2408b8",
+    "selected_files": 7382,
+    "sources_sha256": "91f73679c34129871cd2bb13b093a3b671e550ad508fe84af6fec82fdf4cccdb",
+    "workspace": {
+      "harnesses": 167,
+      "passed": 4857,
+      "ignored": 35,
+      "failed": 0,
+      "filtered_harnesses_excluded": 9
+    },
+    "native_scripts": [
+      "wire",
+      "wire-reverse",
+      "guide_result",
+      "guide_stewardship",
+      "guide_learning",
+      "selection_outcomes",
+      "decision_paths",
+      "source_reflection",
+      "visible_line_choices",
+      "memory_choices",
+      "selection_transfer",
+      "evidence_choices",
+      "final_opportunity",
+      "child_selection",
+      "independent_comparison",
+      "guide_discovery",
+      "context_choices",
+      "save_reply",
+      "agency",
+      "adaptive_history",
+      "adaptive",
+      "pace",
+      "judgment",
+      "deliberate",
+      "transfer",
+      "route_trial",
+      "route_capacity"
+    ],
+    "python": {
+      "scripts/tests": {
+        "total": 692,
+        "passed": 670,
+        "skipped": 22
+      },
+      "scripts/package_endurance_v3/tests": {
+        "total": 40,
+        "passed": 40,
+        "skipped": 0
+      },
+      "scripts/package_endurance_v4/tests": {
+        "total": 31,
+        "passed": 31,
+        "skipped": 0
+      },
+      "scripts/billing_endurance": {
+        "total": 29,
+        "passed": 29,
+        "skipped": 0
+      }
+    },
+    "methods_repeated": true,
+    "native_summary_sha256": {
+      "wire": "1485eab4bba507d4c5c45df07daa152ab44d81c528a57e03af485145e272bed8",
+      "wire-reverse": "cd56a8133657974fbae619f60449e03d154638bc4b46d8f9db60f6d8e905231f",
+      "guide_result": "6c807bd309b2f3533f2250265423d1ebe042815089b1db2f31b111c68f9066dc",
+      "guide_stewardship": "84283ed3e2e10926bb9f7fc81a8503a574b227218b5198b30858afcb90c88bad",
+      "guide_learning": "19c6a34c7f130646495d9504eedeadbf9ca44287c150e9256090bff0668215dd",
+      "selection_outcomes": "568b9bce9652470cfa8f99ea99534e80d37aa1583ee8a5e473e67286a5c41cf3",
+      "decision_paths": "9613a779251dd25109ded8d3bc11b5ef12dac8790a61f0b42319542957c110f0",
+      "source_reflection": "e8ee4519827c2d01e1f9f03feae61298fce6b662cac4748c93cea1df70050919",
+      "visible_line_choices": "17ffad2133c265d772eafbefa84bbc4aadefefba1dcfc1b0260cf555b1351bd8",
+      "memory_choices": "ae3a60c58954b9a65ba97549ee5838bffb11b1bc4b12b619f333cb75f9b56d67",
+      "selection_transfer": "dcd6638846ed9c5d6e637d3bc06c2bfd6e4137e223b022dbab0a66bf4d4fc354",
+      "evidence_choices": "0d549db96c2ce4656586c7e17ad6823724376f1fcd293478b9d040784ef00735",
+      "final_opportunity": "51ebbd94e862256fdda951f92b0e4c8ed3485bf17afc947ee4414fb6f37954ea",
+      "child_selection": "d92c6615b44f8f776ce769208e83111385d34d91157e434b3a3505ca9935074b",
+      "independent_comparison": "1549bbfcef5328ddd3a00cd8cc874b3a67aa1f710e506897e4025c9303d95bce",
+      "guide_discovery": "0730687c04631609bcc1b8c1bb78744e63691dd8d5f1a837d1461e08a0c0039a",
+      "context_choices": "9cd486e03ed9240ba43450aca9fa5b39dedb1e287a4606f211c391bd6d8dbd6c",
+      "save_reply": "2577ac8a5a6a0b25e3c9bccac3639bf276170ff464e395526483c9c0fa6e26cd",
+      "agency": "16218663ef38f4dfc416eed415ff215b40e4d64693282b0921306cf4bb8fd806",
+      "adaptive_history": "1f7113c9ff31b5226e7870ab616b53c48769b89eec736972ecc4d41f10cf6cc1",
+      "adaptive": "f6141b581450569129b0a935e62e0f30c20ddc37c7eb46c0dac4e22bcb1637d5",
+      "pace": "abcd4320939bb2b47cafdf21ee58afeb6537e6b2744afa85b29d9ad8544b12aa",
+      "judgment": "cb59fdfe4dbade1739b7f17cc41a69acd5b10d8f9417de8028b2fb5a6e1c4d9d",
+      "deliberate": "1db17302025ba0b3e36b856f8b4d76888c3dc03791978d12863342ba8b67292b",
+      "transfer": "d5ea97ffdcf46c239ecf362d5ff442ccd9db7f2fe83a830aa059d8e8f9f9e787",
+      "route_trial": "96f3ae1f2d50e2233d151d34f608f325970016c17f91aa47ab680f50cdb195dc",
+      "route_capacity": "696c2804dff9cebc332f77c2aef32aef0d2f75c0f43c0b81759b07de80917b8a"
+    }
+  },
+  "final": {
+    "commit": "da4081ee7c424f63d34f483a9a38cdac025dd9b7",
+    "selected_files": 7382,
+    "sources_sha256": "8e59608b5b8e427889d896675c9a89f402374845955cc0d9f9609e2c5c002eba",
+    "workspace": {
+      "harnesses": 167,
+      "passed": 4857,
+      "ignored": 35,
+      "failed": 0,
+      "filtered_harnesses_excluded": 9
+    },
+    "native_scripts": [
+      "wire",
+      "wire-reverse",
+      "guide_result",
+      "guide_stewardship",
+      "guide_learning",
+      "selection_outcomes",
+      "decision_paths",
+      "source_reflection",
+      "visible_line_choices",
+      "memory_choices",
+      "selection_transfer",
+      "evidence_choices",
+      "final_opportunity",
+      "child_selection",
+      "independent_comparison",
+      "guide_discovery",
+      "context_choices",
+      "save_reply",
+      "agency",
+      "adaptive_history",
+      "adaptive",
+      "pace",
+      "judgment",
+      "deliberate",
+      "transfer",
+      "route_trial",
+      "route_capacity"
+    ],
+    "python": {
+      "scripts/tests": {
+        "total": 692,
+        "passed": 670,
+        "skipped": 22
+      },
+      "scripts/package_endurance_v3/tests": {
+        "total": 40,
+        "passed": 40,
+        "skipped": 0
+      },
+      "scripts/package_endurance_v4/tests": {
+        "total": 31,
+        "passed": 31,
+        "skipped": 0
+      },
+      "scripts/billing_endurance": {
+        "total": 29,
+        "passed": 29,
+        "skipped": 0
+      }
+    },
+    "methods_repeated": true,
+    "guide_unit_tests": 42,
+    "native_summary_sha256": {
+      "wire": "224375c610869668617be64a5186d517096554c38183ef4c2000e404861bcb96",
+      "wire-reverse": "ce838020346ef8d596fbc1615dd65af9ee6d2ee3c7f46625b2ea92a2903c1fcb",
+      "guide_result": "853f6238faf3abac1246783e84dda0f82d0f846efe8095a075380e3152aac577",
+      "guide_stewardship": "0ad2075929eb850070ea1c55fbdaaf532455b0821b11cf188c209219933d8e72",
+      "guide_learning": "c84a9390ab41138788ded7317b51362818fe5dc2cfb36a46d47388fea7d3774c",
+      "selection_outcomes": "430bfa6d1ed93a86f848f795a74cc661d53c3cff1df49256ca0352eede4cc6a9",
+      "decision_paths": "e1961c25154e0d111c471a82d1a0d19989b3217611140e42b85d73cb9d167b5d",
+      "source_reflection": "e8efce92a28eb58735e558b2dc9e62926e5b0f2e2adcf3f273c1ac85039202ce",
+      "visible_line_choices": "eed7cf517800b36fc61029dcc6d9a650d1bcaa0d9fa896142364becf24de99b5",
+      "memory_choices": "f71c59c95464ee2862d7323f2e00b37434a06721db8e8dd8a05c23fad9c5daea",
+      "selection_transfer": "5be99495914ac58b11d1da0d46973bcf6f56af6d92b79490f6628b12482b4da5",
+      "evidence_choices": "dd9902c319ff81196280b0b805fb7f20657e72af5465f351cdb76d9ed97be4cb",
+      "final_opportunity": "f7c8b060da9bee0cdaebb74c0c1368c60c71b203bcfd62d258e30b2b85f7a5a0",
+      "child_selection": "001787ffdbd05648ae950a88ffcbdf40d61b99e30d91130b6173c78e117ae623",
+      "independent_comparison": "20392c98d772aa28e5f1bad071122d2e0787dbe4c28bfc61d2fc5fbdf0838b8c",
+      "guide_discovery": "f9a82e6813298ae8a4354fc1fa4c73ed716181e3c6d3080c7fc6ca37d0f6b5d5",
+      "context_choices": "7375d65e81360ebf8136b3925788fdd82e83d0e8ab7b7c99e8ac7dec51eabb76",
+      "save_reply": "11b6fe00c3f606543a8146b777c28d6beaeb30b1ad479041dcefe0e289e29d9c",
+      "agency": "9431373ba4adcfde2477f4eb74cad3c0758c75a8c9b961cd331b296970a9c285",
+      "adaptive_history": "88afeedb8ec8521f472a6256d2a9b545014156f5604025b1e8db1672eb11b48c",
+      "adaptive": "1f7e361662bb43e0cc6e33b069096b8ac8950a87d35717ff7300b8b2cfb1ef4b",
+      "pace": "959d59f3144f4e7a18c8505222128f2c7463ad37b0713da6b02f9475070b6551",
+      "judgment": "38ff7c9f622600811ccc3de5cd06a90ed2137447126ad825fdde0fe43119517e",
+      "deliberate": "d0fca61c1d0717cfd47a4bced819c2b4786bd8fe3a2f3eed3d730a6472bde6ae",
+      "transfer": "ff462af19612f9710612fdf8925319c352e55a05b10d2b8df88140b6868e92b7",
+      "route_trial": "b6a1b4d5e5ecd6f58c10094f00f4619e984d1ab20cf67e458058c83e7eced8f0",
+      "route_capacity": "006d957635d11566dd3a8f3fd86224a9373e9b296e947b5a427e8a74e73509fe"
+    }
+  },
+  "workspace_command": "cargo test --workspace --no-fail-fast --locked --offline -j 1 -- --test-threads 2",
+  "checks": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --offline --locked -j 1 -- -D warnings",
+    "cargo check -p agent-runtime --lib --offline --locked -j 1",
+    "cargo check -p agent-host --all-targets --locked --offline -j 1",
+    "cargo build --workspace --locked --offline -j 1",
+    "python -B scripts/ci_shard_consistency.py"
+  ],
+  "shared_workspace_check": "cargo check --workspace --locked --offline -j 1",
+  "source_selection": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "rustfmt.toml",
+    "crates",
+    "scripts",
+    ".github/workflows/ci.yml",
+    "docs/TOOL_INVENTORY.json",
+    "docs/experiments/terminal-bench-pilot/selection.lock.json",
+    "docs/reviews/core-verification-audit-20261125/zero-ack.ndjson"
+  ],
+  "note": "Two local source revisions. Counts are per revision, never added. Filtered subprocess results are omitted. Each native entry used a new output folder. The two wire controls used opposite orders. No live inference is included.",
+  "python_skips": {
+    "native command drain regression uses Linux shell": 1,
+    "native active-writer regression uses Linux shell": 1,
+    "symlink creation unavailable on this host": 1,
+    "bounded native drain uses Linux shell": 1,
+    "real SDK lifecycle requires Linux Harbor": 1,
+    "owned process group uses Linux signals": 2,
+    "real Harbor EnvVar serialization requires Linux runtime": 1,
+    "Harbor SDK is installed in the Linux test runtime": 1,
+    "real Harbor SDK required": 3,
+    "real Harbor constructor requires Linux runtime": 2,
+    "real Harbor start requires Linux runtime": 1,
+    "cgroup proof runs on Linux": 1,
+    "systemd host runs on Linux": 1,
+    "contained child directory is a Linux fixture": 1,
+    "SIGINT watchdog needs a POSIX child": 1,
+    "dangling symlink without Windows privilege": 2,
+    "opt-in real Windows/WSL service-manager boundary": 1
+  },
+  "baseline_for_optional_comparisons": {
+    "guide_result": "c06368d5e4c972aba33974426571d753f1c1b2de1585874be261681a092508b1",
+    "visible_line_choices": "47c9fe7d370cc63d4feecc2c0d3847b965e207b9a1e37fe021b6d36d9227d50c"
+  }
+}

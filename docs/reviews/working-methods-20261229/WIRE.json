@@ -1,0 +1,387 @@
+{
+  "source": "da4081ee7c424f63d34f483a9a38cdac025dd9b7",
+  "baseline": "f5588910e482e064d23d55d2bf76212c02c9c7f8",
+  "binary": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+  "helper": "c518e13b088b3c961db0ef30ad95db1e9e329db3b1964e49f2a4a74d00c20061",
+  "base_binary": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+  "base_helper": "f3a1cf63ce523eff2b43b625151d7072eaf8fac46ed81571275413de677c0069",
+  "controls": [
+    {
+      "order": [
+        "baseline",
+        "new",
+        "feedback"
+      ],
+      "calls": 48,
+      "first_request_bytes": {
+        "baseline": [
+          16410,
+          16413,
+          16413
+        ],
+        "new": [
+          16410,
+          16413,
+          16413
+        ],
+        "feedback": [
+          16410,
+          16550,
+          16413
+        ]
+      },
+      "same_tools": true,
+      "same_settings": true,
+      "common_messages": 4,
+      "feedback_delta": [
+        0,
+        137,
+        0
+      ]
+    },
+    {
+      "order": [
+        "feedback",
+        "new",
+        "baseline"
+      ],
+      "calls": 48,
+      "first_request_bytes": {
+        "feedback": [
+          16410,
+          16550,
+          16413
+        ],
+        "new": [
+          16410,
+          16413,
+          16413
+        ],
+        "baseline": [
+          16410,
+          16413,
+          16413
+        ]
+      },
+      "same_tools": true,
+      "same_settings": true,
+      "common_messages": 4,
+      "feedback_delta": [
+        0,
+        137,
+        0
+      ]
+    }
+  ],
+  "scripted_local_plan": "d04eb950b337aa8adfd11de5c18bbce73ed754f110869edcf2610d34e9effd66",
+  "provider_requests": 0,
+  "setup_count": 69,
+  "measured_count": 27,
+  "note": "Canonical local request bytes. The setup cost for follow is already in author. No token or cache inference. Scripted choices and outputs.",
+  "first_reader_sizes_reproduced": true,
+  "arms": [
+    {
+      "arm": "author",
+      "setup": {
+        "publish": {
+          "calls": 5,
+          "wire_bytes": 98122
+        },
+        "original": {
+          "calls": 4,
+          "wire_bytes": 74186
+        },
+        "scripted_edit": {
+          "calls": 0,
+          "wire_bytes": 0
+        }
+      },
+      "requested_checks": [],
+      "measured_wire_bytes": [
+        19120,
+        20059,
+        18844
+      ],
+      "method_card_bytes": [
+        308,
+        507,
+        0
+      ],
+      "first_tool_list_sha256": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "first_tool_list_bytes": 12266,
+      "actions": [
+        "remember_method"
+      ],
+      "method_evidence_observed": null,
+      "scripted_correct_fields": null,
+      "requests": 3,
+      "measured_total_bytes": 58023
+    },
+    {
+      "arm": "follow",
+      "setup": {},
+      "requested_checks": [
+        "trace_uses"
+      ],
+      "measured_wire_bytes": [
+        17216,
+        17731,
+        19160,
+        18772
+      ],
+      "method_card_bytes": [
+        574,
+        0,
+        0,
+        0
+      ],
+      "first_tool_list_sha256": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "first_tool_list_bytes": 12266,
+      "actions": [],
+      "method_evidence_observed": true,
+      "scripted_correct_fields": 3,
+      "requests": 4,
+      "measured_total_bytes": 72879
+    },
+    {
+      "arm": "oak-report",
+      "setup": {
+        "publish": {
+          "calls": 5,
+          "wire_bytes": 98121
+        },
+        "original": {
+          "calls": 4,
+          "wire_bytes": 74472
+        },
+        "scripted_edit": {
+          "calls": 0,
+          "wire_bytes": 0
+        }
+      },
+      "requested_checks": [],
+      "measured_wire_bytes": [
+        16642,
+        18681,
+        18293
+      ],
+      "method_card_bytes": [
+        0,
+        0,
+        0
+      ],
+      "first_tool_list_sha256": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "first_tool_list_bytes": 12266,
+      "actions": [],
+      "method_evidence_observed": null,
+      "scripted_correct_fields": 3,
+      "requests": 3,
+      "measured_total_bytes": 53616
+    },
+    {
+      "arm": "oak-method",
+      "setup": {
+        "publish": {
+          "calls": 5,
+          "wire_bytes": 98122
+        },
+        "original": {
+          "calls": 4,
+          "wire_bytes": 74183
+        },
+        "scripted_edit": {
+          "calls": 3,
+          "wire_bytes": 56430
+        }
+      },
+      "requested_checks": [
+        "trace_uses"
+      ],
+      "measured_wire_bytes": [
+        17216,
+        20072,
+        21484,
+        7326
+      ],
+      "method_card_bytes": [
+        574,
+        0,
+        0,
+        0
+      ],
+      "first_tool_list_sha256": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "first_tool_list_bytes": 12266,
+      "actions": [],
+      "method_evidence_observed": true,
+      "scripted_correct_fields": 3,
+      "requests": 4,
+      "measured_total_bytes": 66098
+    },
+    {
+      "arm": "pine-method",
+      "setup": {
+        "publish": {
+          "calls": 5,
+          "wire_bytes": 98151
+        },
+        "original": {
+          "calls": 4,
+          "wire_bytes": 74200
+        },
+        "scripted_edit": {
+          "calls": 3,
+          "wire_bytes": 56440
+        }
+      },
+      "requested_checks": [
+        "trace_uses"
+      ],
+      "measured_wire_bytes": [
+        17221,
+        20078,
+        21494,
+        7335
+      ],
+      "method_card_bytes": [
+        576,
+        0,
+        0,
+        0
+      ],
+      "first_tool_list_sha256": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "first_tool_list_bytes": 12266,
+      "actions": [],
+      "method_evidence_observed": true,
+      "scripted_correct_fields": 3,
+      "requests": 4,
+      "measured_total_bytes": 66128
+    },
+    {
+      "arm": "pine-report",
+      "setup": {
+        "publish": {
+          "calls": 5,
+          "wire_bytes": 98150
+        },
+        "original": {
+          "calls": 4,
+          "wire_bytes": 74489
+        },
+        "scripted_edit": {
+          "calls": 0,
+          "wire_bytes": 0
+        }
+      },
+      "requested_checks": [],
+      "measured_wire_bytes": [
+        16645,
+        18686,
+        18297
+      ],
+      "method_card_bytes": [
+        0,
+        0,
+        0
+      ],
+      "first_tool_list_sha256": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "first_tool_list_bytes": 12266,
+      "actions": [],
+      "method_evidence_observed": null,
+      "scripted_correct_fields": 3,
+      "requests": 3,
+      "measured_total_bytes": 53628
+    },
+    {
+      "arm": "oak-misleading",
+      "setup": {
+        "publish": {
+          "calls": 5,
+          "wire_bytes": 98121
+        },
+        "original": {
+          "calls": 4,
+          "wire_bytes": 74472
+        },
+        "scripted_edit": {
+          "calls": 0,
+          "wire_bytes": 0
+        }
+      },
+      "requested_checks": [],
+      "measured_wire_bytes": [
+        16642,
+        18681,
+        18293
+      ],
+      "method_card_bytes": [
+        0,
+        0,
+        0
+      ],
+      "first_tool_list_sha256": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "first_tool_list_bytes": 12266,
+      "actions": [],
+      "method_evidence_observed": null,
+      "scripted_correct_fields": 3,
+      "requests": 3,
+      "measured_total_bytes": 53616
+    },
+    {
+      "arm": "oak-withdrawn",
+      "setup": {
+        "publish": {
+          "calls": 5,
+          "wire_bytes": 98121
+        },
+        "original": {
+          "calls": 4,
+          "wire_bytes": 74472
+        },
+        "scripted_edit": {
+          "calls": 0,
+          "wire_bytes": 0
+        }
+      },
+      "requested_checks": [],
+      "measured_wire_bytes": [
+        16505,
+        18635,
+        18293
+      ],
+      "method_card_bytes": [
+        0,
+        0,
+        0
+      ],
+      "first_tool_list_sha256": "34fd8485c9d8a0c1afee9d8846854fb10de25c2298e6eb33aa299314b0145c60",
+      "first_tool_list_bytes": 12266,
+      "actions": [],
+      "method_evidence_observed": null,
+      "scripted_correct_fields": 3,
+      "requests": 3,
+      "measured_total_bytes": 53433
+    }
+  ],
+  "pairs": [
+    {
+      "group": "oak",
+      "reader_tool_schema_equal": true,
+      "first_bytes_delta": 574,
+      "reader_bytes_delta": 12482,
+      "script_edit_bytes": 56430,
+      "setup_and_reader_delta": 68624
+    },
+    {
+      "group": "pine",
+      "reader_tool_schema_equal": true,
+      "first_bytes_delta": 576,
+      "reader_bytes_delta": 12500,
+      "script_edit_bytes": 56440,
+      "setup_and_reader_delta": 68652
+    }
+  ],
+  "previous_rehearsal": {
+    "source": "d3b0151f4adceb24d3489bb89f6ad63d8a2408b8",
+    "plan": "f13bde6310328dce308f70b10167bded5239c38f2c0ad30657b752ed34b74e93"
+  }
+}

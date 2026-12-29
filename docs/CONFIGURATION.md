@@ -585,6 +585,20 @@ mode extends `adaptive` and is off by default.
   The same eight-reply history protects active baselines and outstanding
   corrections. Checkpoints with `proposal` or `trials` need a compatible
   reader. See [conditional trials](AGENT_RUNTIME_SESSION.md#让模型提出可验证的取证经验).
+- The same opt-in profile supports conditional working methods after
+  a correction or a verified failed check. Following a standalone
+  `task.notes` list, `method_review` can identify rows eligible for
+  `manage_learning` with `remember_method` or `retire_method`. Both
+  the current list and the method card must reach the same decision.
+  The original task owns the private principle and counterexample.
+  Another task can receive a typed check for a name in its own question
+  when the guide, inputs and any required recipe still match.
+  Repeated unused opportunities, competing methods and contrary results
+  suspend the recommendation. A method never grants access or runs a
+  check. The 768-byte `working_method` and 3,072-byte `method_review`
+  are optional user-role messages subject to the existing request budget.
+  Checkpoints containing `grounding`, `method_use` or `method` require a
+  compatible reader. See [learning from failed work](AGENT_RUNTIME_SESSION.md#让模型从失败中提炼和修订工作方法).
 - On eligible inspections, `evidence_pace.effort` can offer a targeted
   check, a conditional independent review or an ordinary reply based on
   current originals, the remaining decision ceiling and the actual
