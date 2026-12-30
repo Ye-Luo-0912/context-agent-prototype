@@ -305,8 +305,17 @@ def checkpoint_rows(root, owner):
                     if "bindings" in entry:
                         check(1 <= len(entry["bindings"]) == len(entry["claim"]["cases"]) <= 3
                               and len(entry["stamp"]["case_plan"]) == 64
-                              and all(set(b) - {"policy_since"} == {"scope", "born", "revision"} and len(b["scope"]) == 64
+                              and all(set(b) - {"policy_since", "control"} == {"scope", "born", "revision"} and len(b["scope"]) == 64
                                       for b in entry["bindings"]), "invalid bindings")
+                        for binding in entry["bindings"]:
+                            if "control" not in binding:
+                                continue
+                            case = binding["control"]
+                            check(set(case) - {"replaces"} == {"id", "method_id", "case_scope", "revision", "state"}
+                                  and case["case_scope"] == binding["scope"] and case["method_id"] == binding["born"]
+                                  and case["id"] != case["method_id"] and case["revision"] > 0
+                                  and case["state"] == ("paused" if case["revision"] % 2 else "active")
+                                  and ("replaces" in case) == (case["revision"] > 1), "invalid case control")
                     if "reviewed" in entry:
                         ack = entry["reviewed"]
                         check(set(ack) - {"replaces", "review_after"} == {"id", "method_id", "revision", "basis"}

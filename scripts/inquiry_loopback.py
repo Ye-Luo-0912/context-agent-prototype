@@ -116,6 +116,8 @@ CARDS = {
     "method_review",
     "method_attention",
     "investigation_status",
+    "read_plan",
+    "read_selection",
     "working_method",
     "source_recheck",
     "guide_alternative",
