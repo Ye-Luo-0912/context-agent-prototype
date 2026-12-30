@@ -336,6 +336,16 @@ impl TaskNotes {
         id: agent_contracts::OperationId,
         state: agent_contracts::GuideMethodState,
     ) -> Option<Change> {
+        self.prepare_scoped_control(sample, menu, id, state, None)
+    }
+    pub(crate) fn prepare_scoped_control(
+        &self,
+        sample: Sample,
+        menu: guide_outcomes::methods::Menu,
+        id: agent_contracts::OperationId,
+        state: agent_contracts::GuideMethodState,
+        index: Option<usize>,
+    ) -> Option<Change> {
         use agent_contracts::GuideMethodState as Status;
         if !self.samples(sample.owner).contains(&sample)
             || self.guide_learning.paused(sample.key)
@@ -343,14 +353,31 @@ impl TaskNotes {
         {
             return None;
         }
-        let action = match state {
-            Status::Paused => GuideLearningAction::PauseMethod,
-            Status::Merged { .. } => GuideLearningAction::MergeMethod,
-            Status::Active => GuideLearningAction::RecheckMethod,
-        };
         let mut outcomes = self.guide_outcomes.clone();
-        let (control, verify_inputs, verify_check) =
-            outcomes.control_method(sample.owner, sample.key, menu, id, state)?;
+        let (action, (control, verify_inputs, verify_check)) = match index {
+            None => {
+                let action = match state {
+                    Status::Paused => GuideLearningAction::PauseMethod,
+                    Status::Merged { .. } => GuideLearningAction::MergeMethod,
+                    Status::Active => GuideLearningAction::RecheckMethod,
+                };
+                (
+                    action,
+                    outcomes.control_method(sample.owner, sample.key, menu, id, state)?,
+                )
+            }
+            Some(i) => {
+                let action = match state {
+                    Status::Paused if menu.case_count >= 2 => GuideLearningAction::PauseCase,
+                    Status::Active => GuideLearningAction::RecheckCase,
+                    _ => return None,
+                };
+                (
+                    action,
+                    outcomes.control_case(sample.owner, sample.key, menu, id, i, state)?,
+                )
+            }
+        };
         Some(Change {
             sample,
             action,

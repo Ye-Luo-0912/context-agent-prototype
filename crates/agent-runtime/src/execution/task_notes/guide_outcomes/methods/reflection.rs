@@ -8,6 +8,7 @@ use agent_contracts::GuideMethodReview as Kept;
 pub(crate) enum Reason {
     SourceWithdrawn,
     Counterexample,
+    IndependentCorrection,
     ShortcutCorrected,
     BroaderEvidence,
     StrategySuspended,
@@ -26,7 +27,7 @@ pub(crate) struct Attention {
     pub reason: Reason,
     pub counts: serde_json::Value,
     #[serde(skip_serializing_if = "Option::is_none")]
-    case_index: Option<usize>,
+    pub(crate) case_index: Option<usize>,
     #[serde(skip)]
     pub basis: ContentDigest,
     #[serde(skip)]
@@ -97,10 +98,45 @@ impl Study<'_> {
             ) => Some(Reason::StrategySuspended),
             _ => None,
         };
+        let mut independent = vec![HashSet::new(); mine.len()];
+        let mut review_facts = Vec::new();
+        for (i, source) in mine.iter().enumerate() {
+            if !source.active {
+                continue;
+            }
+            let Some(case) = source.independent_binding() else {
+                continue;
+            };
+            for r in self
+                .review_corrections
+                .iter()
+                .filter(|r| r.owner != source.owner && r.case == case)
+            {
+                independent[i].insert(r.owner);
+                review_facts.push(ContentDigest::sha256_bytes(
+                    &serde_json::to_vec(&(
+                        "review.correction.v1",
+                        r.turn,
+                        r.owner,
+                        r.case,
+                        r.feedback,
+                    ))
+                    .ok()?,
+                ));
+            }
+        }
         let (reason, case_index) = reviews
             .iter()
             .enumerate()
+            .filter(|(i, _)| !mine[*i].case_held)
             .filter_map(|(i, r)| Some((r.reason()?, r.scope.map(|_| i))))
+            .chain(
+                independent
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, owners)| !owners.is_empty())
+                    .map(|(i, _)| (Reason::IndependentCorrection, Some(i))),
+            )
             .chain(peer.into_iter().chain(change).map(|r| (r, None)))
             .min()
             // Losing the last qualifying report can also remove the very
@@ -113,6 +149,9 @@ impl Study<'_> {
         use serde_json::json;
         let counts = match reason {
             Reason::SourceWithdrawn => json!({"active_basis":0}),
+            Reason::IndependentCorrection => {
+                json!({"independent_corrected":independent[case_index?].len()})
+            }
             Reason::BroaderEvidence => json!({"expanded_tasks":r.expanded}),
             Reason::SupportChanged => json!({"previous_tasks":method.watched.len()}),
             Reason::CombineCases | Reason::StrategySupported | Reason::StrategySuspended => {
@@ -137,7 +176,7 @@ impl Study<'_> {
         };
         // Include exact reports, withdrawals, competing versions and the
         // original basis. A change can keep aggregate counts identical.
-        let mut facts = Vec::new();
+        let mut facts = review_facts;
         // Remember one position per participating task, not a copy of
         // every answer. Walk newest to oldest within each retained history.
         let mut watched = std::collections::BTreeSet::new();
@@ -147,8 +186,12 @@ impl Study<'_> {
         let mut new_owners = HashSet::new();
         let mut alert = false;
         for &r in self.rows.iter().rev() {
-            let expanded = mine.iter().any(|s| s.expanded(r));
-            if !expanded && !mine.iter().any(|s| s.grounded_response(r).is_some()) {
+            let expanded = mine.iter().any(|s| !s.case_held && s.expanded(r));
+            if !expanded
+                && !mine
+                    .iter()
+                    .any(|s| !s.case_held && s.grounded_response(r).is_some())
+            {
                 continue;
             }
             let usage = r.method_use.as_deref()?;

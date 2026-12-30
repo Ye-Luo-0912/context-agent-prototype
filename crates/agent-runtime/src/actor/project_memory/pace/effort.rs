@@ -210,6 +210,34 @@ fn calibrate(
             guidance: "An independently reviewed answer still needed correction. Check the actual branch yourself. Report any uncertainty.",
         });
     }
+    if let Some(pair) = prior.same_question
+        && prior.expanded == 0
+    {
+        use agent_contracts::ReplyResult::{NeedsCorrection, Worked};
+        match (pair.originals, pair.reviewed) {
+            (Worked, Worked)
+                if expected == Some(Expect::Independent)
+                    && pair.reviewed_rounds > pair.originals_rounds
+                    && !prior.needs_caution() =>
+            {
+                return Some(Choice {
+                    reason: "review_extra_work",
+                    action: "compare_sources",
+                    guidance: "Both answers to this exact question were rated useful. Review took more decisions. Keep any required review. If optional, check for a specific remaining dispute first.",
+                });
+            }
+            (NeedsCorrection, Worked)
+                if independent && actions >= 3 && prior.independent_corrected == 0 =>
+            {
+                return Some(Choice {
+                    reason: "review_comparison",
+                    action: "independent_if_needed",
+                    guidance: "On this question the reviewed answer was rated useful and the other needed correction. If a material dispute remains, consider a neutral independent check. Verify its interpretation.",
+                });
+            }
+            _ => {}
+        }
+    }
     if (prior.expanded > 0 || prior.originals_corrected > 0) && trace && actions >= 2 {
         return Some(Choice {
             reason: if prior.expanded > 0 {
@@ -244,6 +272,18 @@ fn calibrate(
             reason: "prior_gap",
             action: "compare_sources",
             guidance: "Check the exceptional condition against the current facts. Keep time to answer. Identify any remaining gap.",
+        });
+    }
+    if expected == Some(Expect::Originals)
+        && prior.other_fields.is_some_and(|s| s.corrected >= 2)
+        && prior.originals_worked == 0
+        && prior.checked_worked == 0
+        && prior.independent_worked == 0
+    {
+        return Some(Choice {
+            reason: "other_fields_corrected",
+            action: "compare_sources",
+            guidance: "Other field sets for this purpose had errors. Compare the conditions in this case. Do not copy an older conclusion or assume the same exception applies.",
         });
     }
     if expected == Some(Expect::Check) {

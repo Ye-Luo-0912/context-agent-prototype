@@ -796,6 +796,7 @@ impl RoundSurfacePlan {
         blocked.truncate(MAX_TOOL_SURFACE_REPORT_BLOCKED);
 
         ToolSurfacePlanReport {
+            memory_discovery: None,
             turn_id: context.turn_id,
             model_round: context.model_round,
             surface_revision: context.surface_revision,

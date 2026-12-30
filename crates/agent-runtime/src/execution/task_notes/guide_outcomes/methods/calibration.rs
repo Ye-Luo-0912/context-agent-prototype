@@ -87,6 +87,40 @@ struct Case {
     kind: Kind,
     policy_since: Option<u64>,
 }
+mod comparisons;
+use comparisons::{Comparison, Sample};
+pub(crate) use comparisons::{Pair, Similar};
+impl Source {
+    pub(super) fn independent_binding(self) -> Option<ContentDigest> {
+        Case {
+            born: self.born,
+            scope: self.scope?,
+            focus: self.focus,
+            purpose: self.purpose?,
+            kind: self.kind,
+            policy_since: self.policy_since,
+        }
+        .binding(self.inputs, self.evidence)
+    }
+    fn sibling(self, other: &Self) -> bool {
+        other.active
+            && other.scope.is_some()
+            && other.scope != self.scope
+            && self.owner == other.owner
+            && self.stamp.edit.id == other.stamp.edit.id
+            && self.focus == other.focus
+            && self.kind == other.kind
+            && self.purpose == other.purpose
+            && self.inputs == other.inputs
+            && self.evidence == other.evidence
+    }
+    fn matches_read(self, r: &Outcome, m: &Use) -> bool {
+        m.ids == [self.born]
+            && m.policy_since == self.policy_since
+            && (self.expanded(r)
+                || (r.evidence == self.evidence && self.grounded_response(r).is_some()))
+    }
+}
 impl Case {
     fn binding(&self, inputs: ContentDigest, evidence: ContentDigest) -> Option<ContentDigest> {
         let fields = ("independent-effort.v1", self, inputs, evidence);
@@ -229,6 +263,10 @@ pub(crate) struct Experience {
     /// describe past work, not the price or success of the next review.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub child_rounds_min_max: Option<[u16; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub same_question: Option<Pair>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other_fields: Option<Similar>,
     #[serde(skip_serializing_if = "zero")]
     pub expected_less: usize,
     #[serde(skip_serializing_if = "zero")]
@@ -338,6 +376,36 @@ impl Experience {
 }
 
 impl Study<'_> {
+    /// Owner diagnostics never join direct histories. Only a changed or
+    /// newly reported problem can prompt a review on this basis.
+    pub(crate) fn include_review_corrections<'b>(
+        mut self,
+        key: Key,
+        profile: ContentDigest,
+        others: impl Iterator<Item = (TaskId, &'b Reviews)>,
+    ) -> Option<Self> {
+        let mut turns = self.rows.iter().map(|v| v.turn).collect::<HashSet<_>>();
+        let mut owners = HashSet::new();
+        for (id, history) in others.take(OTHER_TASKS) {
+            if id == self.reader || !owners.insert(id) || history.0.len() > MAX_REVIEWS {
+                return None;
+            }
+            for row in history.0.iter().filter(|r| r.key == key) {
+                if id != row.owner || !turns.insert(row.turn) || !row.valid() {
+                    return None;
+                }
+                if row.forecast.profile == profile
+                    && row
+                        .feedback
+                        .is_some_and(|f| f.result == ReplyResult::NeedsCorrection)
+                {
+                    self.review_corrections.push(row.clone());
+                }
+            }
+        }
+        Some(self)
+    }
+
     /// Only a single currently applicable, explicitly scoped practice.
     /// Renaming a case, replacing its policy or changing models starts a
     /// fresh comparison. Preserve ordinary shared corrections separately.
@@ -365,6 +433,13 @@ impl Study<'_> {
             return None;
         }
         let mut tasks = HashMap::<TaskId, Contributions>::new();
+        let mut comparison = Comparison::default();
+        let others = self
+            .sources
+            .iter()
+            .filter(|s| source.sibling(s))
+            .collect::<Vec<_>>();
+        let question = review.question?;
         let mut turns = HashSet::new();
         for &r in &self.rows {
             if !turns.insert(r.turn) {
@@ -376,36 +451,43 @@ impl Study<'_> {
             let Some(m) = r.method_use.as_deref() else {
                 continue;
             };
-            if m.forecast.as_deref().is_none_or(|f| f.profile != profile)
+            if r.feedback.is_some_and(|f|f.result==ReplyResult::Withdrawn)
+                || m.forecast.as_deref().is_none_or(|f| f.profile != profile)
                 // The same two originals do not identify a test suite.
                 // Require the named recipe and current project digest.
                 || r.check.is_some_and(|c|verifier!=Some((c.recipe,c.source)))
-                || m.policy_since != source.policy_since
-                || m.ids != [*born]
             {
                 continue;
             }
-            if !(source.expanded(r)
-                || (r.evidence == source.evidence && source.grounded_response(r).is_some()))
-            {
+            let exact = source.matches_read(r, m);
+            if !exact && !others.iter().any(|s| s.matches_read(r, m)) {
                 continue;
             }
-            tasks
-                .entry(r.owner)
-                .or_default()
-                .observe(r.question, r.effort()?, r.feedback);
+            let effort = r.effort()?;
+            comparison.push(
+                exact,
+                question,
+                Sample {
+                    owner: r.owner,
+                    question: r.question,
+                    effort,
+                    feedback: r.feedback,
+                },
+            );
+            if exact {
+                tasks
+                    .entry(r.owner)
+                    .or_default()
+                    .observe(r.question, effort, r.feedback);
+            }
         }
         let mut selected = HashSet::new();
         // Also show contrary reports when general method use is dormant.
-        let case = Case {
-            born: *born,
-            scope: source.scope?,
-            focus: source.focus,
-            purpose: source.purpose?,
-            kind: source.kind,
-            policy_since: source.policy_since,
-        }
-        .binding(source.inputs, source.evidence)?;
+        let case = source.independent_binding()?;
+        let siblings = others
+            .iter()
+            .filter_map(|s| s.independent_binding())
+            .collect::<HashSet<_>>();
         let mut spent: Option<[u16; 2]> = None;
         for (owner, children) in children.take(OTHER_TASKS) {
             if owner == self.reader || owner == source.owner {
@@ -418,7 +500,25 @@ impl Study<'_> {
                 if owner != r.owner || !turns.insert(r.turn) || !r.valid() {
                     return None;
                 }
-                if r.forecast.profile == profile && r.case == case {
+                if r.forecast.profile != profile
+                    || r.feedback
+                        .is_some_and(|f| f.result == ReplyResult::Withdrawn)
+                {
+                    continue;
+                }
+                if r.case == case || siblings.contains(&r.case) {
+                    comparison.push(
+                        r.case == case,
+                        question,
+                        Sample {
+                            owner,
+                            question: r.question,
+                            effort: r.effort(),
+                            feedback: r.feedback,
+                        },
+                    );
+                }
+                if r.case == case {
                     if r.feedback
                         .is_some_and(|v| v.result != ReplyResult::Withdrawn)
                     {
@@ -435,6 +535,8 @@ impl Study<'_> {
         }
         Some(Experience {
             child_rounds_min_max: spent,
+            same_question: comparison.pair(),
+            other_fields: comparison.similar(&tasks),
             ..Experience::from_tasks(tasks)
         })
     }

@@ -50,7 +50,7 @@ pub use isolation::{
 pub use journal::WorkspaceEffectRecovery;
 pub use project_memory::{
     ProjectMemoryCandidate, ProjectMemoryCandidates, ProjectMemoryDiscovery, ProjectMemoryMatch,
-    valid_project_session_name,
+    ProjectMemoryProbe, valid_project_session_name,
 };
 pub use remote_journal::RemoteEffectAck;
 pub use runtime_facts::capture_host_runtime_facts;

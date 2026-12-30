@@ -253,6 +253,10 @@ pub(crate) struct Menu {
     pub existing: Option<Edit>,
     pub decision: Option<Decision>,
     pub control: Option<Control>,
+    // Bind a listing to every case, including a pause followed by reactivation.
+    case_edits: [Option<OperationId>; 3],
+    pub held: [bool; 3],
+    pub case_count: usize,
     reviewed: Option<OperationId>,
     strategy: Option<OperationId>,
     pub delayed: bool,
@@ -288,6 +292,11 @@ impl History {
                     && !ids.insert(c.id)
                 {
                     return false;
+                }
+                for c in m.bindings.iter().filter_map(|b| b.control.as_deref()) {
+                    if !ids.insert(c.id) {
+                        return false;
+                    }
                 }
                 if let Some(plan) = &m.strategy
                     && !ids.insert(plan.edit.id)
@@ -327,6 +336,9 @@ impl History {
             existing: None,
             decision: None,
             control: None,
+            case_edits: [None; 3],
+            held: [false; 3],
+            case_count: 0,
             reviewed: None,
             strategy: None,
             delayed: false,
@@ -339,6 +351,11 @@ impl History {
         {
             if let Some(method) = &r.method {
                 m.existing = Some(method.stamp);
+                m.case_count = method.bindings.len();
+                for (i, binding) in method.bindings.iter().enumerate() {
+                    *m.case_edits.get_mut(i)? = binding.control.as_ref().map(|v| v.id);
+                    m.held[i] = binding.held();
+                }
                 m.control = method.control.as_deref().copied();
                 m.reviewed = method.reviewed.as_ref().map(|r| r.id);
                 m.delayed = !method.watched.is_empty();
@@ -542,6 +559,7 @@ pub(crate) struct Review {
     pub contributors: usize,
     pub outcomes: Outcomes,
     pub judgments: Judgments,
+    question: Option<ContentDigest>,
     pub purpose: Option<Purpose>,
     focus: ContentDigest,
     pub value: super::value::Value,
@@ -592,6 +610,8 @@ struct Source {
     active: bool,
     basis_active: bool,
     has_strategy: bool,
+    case_held: bool,
+    any_held: bool,
     scope: Option<ContentDigest>,
     kind: Kind,
     born: OperationId,
@@ -612,6 +632,13 @@ impl Source {
             check: r.check,
             basis_active,
             has_strategy: r.method.as_ref()?.principle().is_some(),
+            case_held: false,
+            any_held: r
+                .method
+                .as_ref()?
+                .bindings
+                .iter()
+                .any(organization::Binding::held),
             active: basis_active
                 && r.method
                     .as_ref()?
@@ -709,6 +736,8 @@ pub(crate) struct Study<'a> {
     reader: TaskId,
     rows: Vec<&'a Outcome>,
     sources: Vec<Source>,
+    // Isolated adverse reports on independent deliveries for owner review.
+    review_corrections: Vec<calibration::Reviewed>,
 }
 
 impl<'a> Study<'a> {
@@ -751,6 +780,8 @@ impl<'a> Study<'a> {
                             }
                             sources.push(Source {
                                 scope: Some(b.scope),
+                                active: s.active && !b.held(),
+                                case_held: b.held(),
                                 focus: organization::subject(s.stamp.focus, case),
                                 purpose: case.purpose,
                                 kind: case.check,
@@ -768,6 +799,7 @@ impl<'a> Study<'a> {
             reader: owner,
             rows,
             sources,
+            review_corrections: Vec::new(),
         })
     }
 
@@ -957,6 +989,7 @@ impl<'a> Study<'a> {
             purpose: base.purpose,
             focus: base.focus,
             judgments: Judgments::default(),
+            question,
             contributors: sources.len(),
             outcomes: Outcomes::default(),
             value: Default::default(),

@@ -17,6 +17,7 @@ mod question;
 #[derive(Default)]
 pub(super) struct ViewUsage {
     pub(super) pressure: read_view::Pressure,
+    pub(super) background: read_view::BackgroundReads,
     pub(super) reopened: Option<Box<read_view::Reopened>>,
     /// Only an explicit choice on this directive can be extended.
     pub(super) selection_revision: Option<u64>,

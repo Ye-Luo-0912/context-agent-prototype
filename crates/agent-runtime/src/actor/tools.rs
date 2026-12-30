@@ -1856,6 +1856,7 @@ impl RuntimeActor {
                         turn.view_usage
                             .pressure
                             .consumed(windows, turn.turn_frame.steps.len());
+                        turn.acknowledge_background(completion.operation.operation_id);
                         turn.consume_review_focus(completion.operation.operation_id);
                         turn.consume_learning(completion.operation.operation_id);
                         if self.services.effort_profile().is_some() {

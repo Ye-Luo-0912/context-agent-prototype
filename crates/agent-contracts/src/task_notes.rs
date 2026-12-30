@@ -205,6 +205,10 @@ pub enum GuideLearningAction {
     RememberMethod,
     RetireMethod,
     PauseMethod,
+    /// Suspend one explicitly listed field set. The other cases keep their own lineage.
+    PauseCase,
+    /// Recheck the owner's original evidence before enabling a suspended case.
+    RecheckCase,
     MergeMethod,
     RecheckMethod,
     /// Keep this version after reviewing its current, bounded evidence.
@@ -320,6 +324,10 @@ pub struct GuideMethodControl {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaces: Option<crate::OperationId>,
     pub state: GuideMethodState,
+    /// Present only for a single case. In that event method_id identifies
+    /// the edit that introduced this case, even across sibling edits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub case_scope: Option<ContentDigest>,
 }
 
 /// An owner's acknowledgment of the observed outcomes. The basis is
@@ -535,6 +543,8 @@ pub enum TaskNoteRequest {
         candidate: String,
         action: GuideLearningAction,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        case_index: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         method: Option<Box<GuideMethod>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         skip_reason: Option<GuideMethodSkipReason>,
@@ -622,6 +632,7 @@ struct TaskNoteArguments {
     reply: Option<String>,
     verdict: Option<GuideVerdict>,
     action: Option<GuideLearningAction>,
+    case_index: Option<u8>,
     method: Option<Box<GuideMethod>>,
     skip_reason: Option<GuideMethodSkipReason>,
     review_after: Option<u8>,
@@ -640,6 +651,14 @@ struct TaskNoteArguments {
     rejected: Option<String>,
 }
 
+fn case_argument(action: GuideLearningAction, index: Option<u8>) -> bool {
+    match action {
+        GuideLearningAction::PauseCase | GuideLearningAction::RecheckCase => {
+            matches!(index, Some(0..=2))
+        }
+        _ => index.is_none(),
+    }
+}
 impl TaskNoteArguments {
     fn request(self) -> AgentResult<TaskNoteRequest> {
         if self.reply.is_some() && self.op != "retain" {
@@ -649,6 +668,7 @@ impl TaskNoteArguments {
         }
         if self.verdict.is_some()
             || self.action.is_some()
+            || self.case_index.is_some()
             || self.method.is_some()
             || self.skip_reason.is_some()
             || self.review_after.is_some()
@@ -658,7 +678,7 @@ impl TaskNoteArguments {
             let invalid = || {
                 AgentError::InvalidRequest(
                     if self.op == "manage_learning" {
-                        "Use a current candidate and action. Match method to remember_method, skip_reason to skip_method, strategy to generalize_method and review_after to keep_method."
+                        "Use the listed candidate and action. Match method to remember_method, skip_reason to skip_method, strategy to generalize_method, review_after to keep_method and case_index to pause_case or recheck_case."
                     } else {
                         "assess_guide takes only the current candidate and verdict"
                     }
@@ -685,12 +705,14 @@ impl TaskNoteArguments {
                     if self.method.is_none()
                         && self.skip_reason.is_none()
                         && self.strategy.is_none()
+                        && self.case_index.is_none()
                         && self.review_after.is_none() =>
                 {
                     Ok(TaskNoteRequest::AssessGuide { candidate, verdict })
                 }
                 ("manage_learning", None, Some(action)) => {
-                    if (action == GuideLearningAction::RememberMethod) != self.method.is_some()
+                    if !case_argument(action, self.case_index)
+                        || (action == GuideLearningAction::RememberMethod) != self.method.is_some()
                         || (action == GuideLearningAction::SkipMethod) != self.skip_reason.is_some()
                         || (action == GuideLearningAction::GeneralizeMethod)
                             != self.strategy.is_some()
@@ -704,6 +726,7 @@ impl TaskNoteArguments {
                         candidate,
                         action,
                         method: self.method,
+                        case_index: self.case_index,
                         skip_reason: self.skip_reason,
                         review_after: self.review_after,
                         strategy: self.strategy,
@@ -916,7 +939,14 @@ impl TaskNoteRequest {
                 skip_reason,
                 review_after,
                 strategy,
+                case_index,
             } => {
+                if !case_argument(*action, *case_index) {
+                    return Err(
+                        "Only pause_case and recheck_case require a listed case_index from 0 to 2."
+                            .into(),
+                    );
+                }
                 if review_after.is_some_and(|n| {
                     *action != GuideLearningAction::KeepMethod || !matches!(n, 2 | 4)
                 }) {
@@ -1195,6 +1225,32 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn guide_case_operations_require_one_bounded_index_and_no_unrelated_fields() {
+        for action in ["pause_case", "recheck_case"] {
+            let mut request =
+                json!({"op":"manage_learning","candidate":"7".repeat(32),"action":action});
+            let parse = TaskNoteRequest::from_tool_arguments;
+            assert!(parse(&request).is_err());
+            for index in [0, 1, 2] {
+                request["case_index"] = json!(index);
+                let decoded = parse(&request).unwrap();
+                decoded.validate().unwrap();
+                assert_eq!(serde_json::to_value(decoded).unwrap(), request);
+            }
+            for value in [json!(-1), json!("0"), json!(3), json!(null), json!(false)] {
+                request["case_index"] = value;
+                assert!(parse(&request).is_err());
+            }
+            request["case_index"] = json!(0);
+            request["review_after"] = json!(2);
+            assert!(parse(&request).is_err());
+        }
+        let mut other = json!({"op":"manage_learning","candidate":"7".repeat(32),"action":"pause_method","case_index":0});
+        assert!(TaskNoteRequest::from_tool_arguments(&other).is_err());
+        other = json!({"op":"list","case_index":2});
+        assert!(TaskNoteRequest::from_tool_arguments(&other).is_err());
+    }
+    #[test]
     fn guide_method_review_timing_and_strategy_are_scoped_to_their_actions() {
         let read = TaskNoteRequest::from_tool_arguments;
         let keep = json!({"op":"manage_learning","action":"keep_method","candidate":"a".repeat(32),"review_after":2});
@@ -1376,6 +1432,7 @@ mod tests {
             assert!(decode(&invalid).is_err());
         }
         args["reply"] = serde_json::Value::Null;
+        args["case_index"] = serde_json::Value::Null;
         assert!(decode(&args).is_ok());
         assert!(decode(&json!({"op":"list","action":null})).is_ok());
     }

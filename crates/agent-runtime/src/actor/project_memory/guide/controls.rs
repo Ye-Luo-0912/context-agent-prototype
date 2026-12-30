@@ -478,6 +478,7 @@ impl ActiveTurn {
             skip_reason,
             review_after,
             strategy,
+            case_index,
         } = request
         else {
             return Err(missing());
@@ -520,6 +521,8 @@ impl ActiveTurn {
                 | GuideLearningAction::GeneralizeMethod
                 | GuideLearningAction::WithdrawStrategy
                 | GuideLearningAction::PauseMethod
+                | GuideLearningAction::PauseCase
+                | GuideLearningAction::RecheckCase
                 | GuideLearningAction::MergeMethod
                 | GuideLearningAction::RecheckMethod
         ) {
@@ -536,6 +539,22 @@ impl ActiveTurn {
                 .is_some_and(|s| s.specs.iter().any(super::methods::enabled))
             {
                 return Err(missing());
+            }
+            if let Some(index) = case_index {
+                let index = usize::from(*index);
+                if allowed.cases.get(index) != Some(&Some(action)) {
+                    return Err(missing());
+                }
+                let state = match action {
+                    GuideLearningAction::PauseCase => agent_contracts::GuideMethodState::Paused,
+                    GuideLearningAction::RecheckCase => agent_contracts::GuideMethodState::Active,
+                    _ => return Err(missing()),
+                };
+                return self
+                    .execution
+                    .task_notes
+                    .prepare_scoped_control(*sample, *menu, operation_id, state, Some(index))
+                    .ok_or_else(missing);
             }
             if matches!(
                 action,

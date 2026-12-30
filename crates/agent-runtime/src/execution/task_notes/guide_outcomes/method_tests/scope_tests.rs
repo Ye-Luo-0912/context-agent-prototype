@@ -2,6 +2,7 @@ use super::*;
 use crate::execution::task_notes::guide_outcomes::related::Stage;
 use agent_contracts::{GuideMethodCase, GuideMethodState as Status};
 
+mod case_control;
 mod purpose;
 mod reflection;
 mod stewardship;

@@ -56,6 +56,7 @@ pub(crate) enum StrategyState {
     Available,
     Trial,
     Supported,
+    CasePaused,
     EvidenceChanged,
     Counterexample,
     BroaderEvidence,
@@ -136,21 +137,32 @@ impl Shared {
             .as_ref()
             .filter(|_| !conflict && !self.corrected && self.expanded == 0);
         let state = if withdraw {
-            Some(if conflict {
-                Conflict
-            } else if self.corrected {
-                Counterexample
-            } else if self.expanded > 0 {
-                BroaderEvidence
-            } else if available.is_none_or(|c| c.active.is_none()) {
-                EvidenceChanged
-            } else if self.stats.searched_worked >= 2 && self.positives.len() < self.stats.pairs {
-                SearchRetained
-            } else if self.positives.len() == self.stats.pairs {
-                Supported
-            } else {
-                Trial
-            })
+            Some(
+                if method
+                    .bindings
+                    .iter()
+                    .any(|b| b.held() && b.policy_since.is_some())
+                {
+                    // This was an intentional narrowing. Do not manufacture
+                    // a source change or repeatedly prompt a second review.
+                    CasePaused
+                } else if conflict {
+                    Conflict
+                } else if self.corrected {
+                    Counterexample
+                } else if self.expanded > 0 {
+                    BroaderEvidence
+                } else if available.is_none_or(|c| c.active.is_none()) {
+                    EvidenceChanged
+                } else if self.stats.searched_worked >= 2 && self.positives.len() < self.stats.pairs
+                {
+                    SearchRetained
+                } else if self.positives.len() == self.stats.pairs {
+                    Supported
+                } else {
+                    Trial
+                },
+            )
         } else if method.strategy.is_some() {
             Some(Withdrawn)
         } else if available.is_some() {
@@ -243,7 +255,9 @@ impl<'a> Study<'a> {
         method: &Method,
     ) -> Shared {
         let mut out = Shared::default();
-        if mine.iter().filter(|s| s.policy_since.is_some()).count() < 2 {
+        if mine.iter().any(|s| s.case_held && s.policy_since.is_some())
+            || mine.iter().filter(|s| s.policy_since.is_some()).count() < 2
+        {
             return out;
         }
         out.expanded = self

@@ -64,6 +64,34 @@ pub(super) struct Binding {
     // Earlier contrasts cannot authorize a newly enabled transfer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) policy_since: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) control: Option<Box<Control>>,
+}
+
+impl Binding {
+    pub(super) fn held(&self) -> bool {
+        self.control
+            .as_deref()
+            .is_some_and(|c| c.state == Status::Paused)
+    }
+    fn valid_control(&self) -> bool {
+        self.control.as_deref().is_none_or(|c| {
+            c.method_id == self.born
+                && c.case_scope == Some(self.scope)
+                && !c.id.0.is_nil()
+                && c.id != self.born
+                && c.revision > 0
+                && (c.revision > 1) == c.replaces.is_some()
+                && c.replaces
+                    .is_none_or(|id| !id.0.is_nil() && id != self.born && id != c.id)
+                && c.state
+                    == if c.revision.is_multiple_of(2) {
+                        Status::Active
+                    } else {
+                        Status::Paused
+                    }
+        })
+    }
 }
 
 impl Method {
@@ -96,6 +124,7 @@ impl Method {
                     .unwrap_or(Binding {
                         scope: key,
                         born: stamp.edit.id,
+                        control: None,
                         revision: stamp.edit.revision,
                         policy_since: None,
                     });
@@ -124,11 +153,18 @@ impl Method {
             || self.stamp.case_plan != plan(&self.claim)
             || self.claim.cases.len() != self.bindings.len()
             || (!self.bindings.is_empty() && row.check.is_some())
+            || self
+                .bindings
+                .iter()
+                .filter_map(|b| b.control.as_deref())
+                .fold(0u64, |n, c| n.saturating_add(c.revision))
+                > self.prior_actions
         {
             return false;
         }
         if let Some(c) = self.control.as_deref()
             && (c.id.0.is_nil()
+                || c.case_scope.is_some()
                 || c.method_id != id.id
                 || c.id == id.id
                 || c.revision == 0
@@ -146,6 +182,7 @@ impl Method {
             .zip(&self.bindings)
             .all(|(case, b)| {
                 !b.born.0.is_nil()
+                    && b.valid_control()
                     && b.policy_since.is_some() == case.try_related
                     && b.policy_since
                         .is_none_or(|v| (b.revision..=id.revision).contains(&v))
@@ -171,6 +208,59 @@ impl Menu {
 }
 
 impl History {
+    /// A pause is local to this exact binding. An active sibling must
+    /// not lose its history. Restore needs the same evidence as the owner.
+    pub(in crate::execution::task_notes) fn control_case(
+        &mut self,
+        owner: TaskId,
+        key: Key,
+        menu: Menu,
+        id: OperationId,
+        index: usize,
+        state: Status,
+    ) -> Option<(Control, Option<ContentDigest>, Option<Check>)> {
+        if self.menu(owner, key, false)? != menu
+            || menu.parked()
+            || !matches!(state, Status::Paused | Status::Active)
+        {
+            return None;
+        }
+        let stamp = menu.existing?;
+        let row = self
+            .0
+            .iter_mut()
+            .find(|r| r.owner == owner && r.key == key && r.turn == stamp.edit.basis_turn)?;
+        let inputs = if state == Status::Active {
+            if row.method_basis() != Some(stamp.basis) {
+                return None;
+            }
+            Some(row.inputs?)
+        } else {
+            None
+        };
+        let method = row.method.as_mut()?;
+        let binding = method.bindings.get_mut(index)?;
+        if binding.held() != (state == Status::Active) {
+            return None;
+        }
+        let ctrl = Control {
+            id,
+            method_id: binding.born,
+            case_scope: Some(binding.scope),
+            state,
+            revision: binding
+                .control
+                .as_ref()
+                .map_or(0, |c| c.revision)
+                .checked_add(1)?,
+            replaces: binding.control.as_ref().map(|c| c.id),
+        };
+        binding.control = Some(Box::new(ctrl));
+        method.prior_actions = method.prior_actions.checked_add(1)?;
+        method.clear_review();
+        self.validate(Some(owner)).ok()?;
+        Some((ctrl, inputs, None))
+    }
     pub(in crate::execution::task_notes) fn control_method(
         &mut self,
         owner: TaskId,
@@ -199,6 +289,7 @@ impl History {
         let c = Control {
             id,
             method_id: e.edit.id,
+            case_scope: None,
             state,
             revision: menu.control.map_or(0, |v| v.revision).checked_add(1)?,
             replaces: menu.control.map(|v| v.id),
@@ -214,9 +305,13 @@ impl History {
 #[derive(Debug, Serialize)]
 pub(crate) struct CaseSummary {
     index: usize,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    paused: bool,
     state: State,
     observed: usize,
     corrected: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    independent_corrected: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     related: Option<super::super::related::Stats>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -242,6 +337,8 @@ pub(crate) struct OwnerReview {
 impl Source {
     fn same_plan(&self, peer: &Self) -> bool {
         !self.has_strategy
+            && !self.any_held
+            && !peer.any_held
             && !peer.has_strategy
             && self.stamp.focus == peer.stamp.focus
             && self.stamp.when_quoted == peer.stamp.when_quoted
@@ -251,6 +348,9 @@ impl Source {
             && self.inputs == peer.inputs
     }
     pub(super) fn overlaps(&self, other: &Self) -> bool {
+        if self.case_held || other.case_held {
+            return false;
+        }
         if self.focus != other.focus || self.inputs != other.inputs {
             return false;
         }
@@ -292,7 +392,8 @@ impl Study<'_> {
                         continue;
                     };
                     if !m.claim.cases.iter().zip(&m.bindings).any(|(case, b)| {
-                        case.alternate_focus.as_deref().map(token) == Some(name)
+                        !b.held()
+                            && case.alternate_focus.as_deref().map(token) == Some(name)
                             && case.purpose.is_some()
                             && b.scope == requested
                     }) {
@@ -329,8 +430,19 @@ impl Study<'_> {
                 cases.push(CaseSummary {
                     index,
                     state: view.state,
+                    paused: s.case_held,
                     observed: view.outcomes.observed,
                     corrected: view.outcomes.corrected,
+                    independent_corrected: s.independent_binding().and_then(|case| {
+                        let n = self
+                            .review_corrections
+                            .iter()
+                            .filter(|r| r.case == case && r.owner != owner)
+                            .map(|r| r.owner)
+                            .collect::<HashSet<_>>()
+                            .len();
+                        (n > 0).then_some(n)
+                    }),
                     related: view.value.related.stats(),
                     purpose: s.purpose,
                     decisions: s.purpose.map(|_| view.judgments),

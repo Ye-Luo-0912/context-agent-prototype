@@ -2209,6 +2209,11 @@ impl RuntimeActor {
                 "type":"string","enum":["auto","focus","background"],
                 "description":"Optional priority for restoring this exact read after context rolls. Focus prefers the body, background prefers a reference. Does not change file access."
             }));
+            if self.mixed_read_view() && self.services.effort_profile().is_some() {
+                props["context"]["description"] = serde_json::json!(
+                    "Optional priority. With selected ranges, background can replace a seen page by a reference later. This may shorten the shared prefix. Keep key inputs in focus."
+                );
+            }
             if self.services.follow_fields {
                 props.insert("review_fields".into(),serde_json::json!({
                     "type":"array","maxItems":8,"items":{"type":"integer","minimum":1,"maximum":8},
@@ -3866,6 +3871,7 @@ impl RuntimeActor {
                 final_inputs.actual.body_cache_stats.restored_project_call = Some(call_id);
             }
         }
+        let mut lead_proposed = false;
         let mut lead_shown = false;
         let mut strategy = None;
         if let Some((notice, proposed)) = self
@@ -3882,6 +3888,7 @@ impl RuntimeActor {
                     .map(|m| (m, None))
             })
         {
+            lead_proposed = notice.name.as_deref() == Some("project_memory_lead");
             (lead_shown, strategy) = final_inputs.append_discovery(
                 notice,
                 proposed,
@@ -4390,6 +4397,7 @@ impl RuntimeActor {
                 turn,
                 &final_inputs.actual.input.tool_schemas,
                 &final_inputs.actual.body_cache_stats.file_body_windows,
+                self.services.effort_profile().is_some() && self.services.context_choices,
             )
         {
             let priced =
@@ -4694,6 +4702,28 @@ impl RuntimeActor {
             )
         {
             let priced = final_inputs.price_decision(self, status, extra_note_limit, wire.as_ref());
+            final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        // Give all evidence, closeout options and actual gaps first claim
+        // on space. One optional selection never forces another read.
+        if self.services.context_choices
+            && !settlement_projection_diagnostics
+            && materialized.required_misses.is_empty()
+            && !self.round_verification().is_some_and(|p| p.due)
+            && !read_hint_included
+            && !indexed_choice
+            && admitted_quotes.is_none()
+            && let Some(plan) = self.read_plan(
+                &final_inputs.actual.input,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+                extra_note_limit
+                    .saturating_sub(final_inputs.actual.total.max(final_inputs.packed_total())),
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(plan, extra_note_limit, wire.as_ref(), |i| {
+                    self.closeout_body_bytes(i)
+                });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
         }
         if let Some(room) = wire.as_ref() {
@@ -5114,13 +5144,18 @@ impl RuntimeActor {
             return AfterMaterialization::Stop(reason);
         }
 
-        let report = surface_plan.ready_report(SurfaceReportContext {
+        let mut report = surface_plan.ready_report(SurfaceReportContext {
             turn_id,
             model_round,
             surface_revision,
             estimated_input_tokens,
             input_budget_tokens: max_input_budget,
         });
+        report.memory_discovery = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|t| t.discovery_report(model_round, &input, lead_proposed, lead_shown));
         let model_finalization = surface_plan.text_only_finalization();
         // A budget finalization round can carry the same evidence as a
         // suite-only round. Bind the answer to what was put on the wire.
@@ -5234,6 +5269,12 @@ impl RuntimeActor {
                 opened_fields,
                 continued_focus,
             );
+        }
+        if self.services.effort_profile().is_some()
+            && self.services.context_choices
+            && self.services.read_view
+        {
+            turn.stage_background(operation_id, &input);
         }
         turn.stage_controls(&input, operation_id, controls);
         turn.stage_recall(operation_id, recalled_lines);

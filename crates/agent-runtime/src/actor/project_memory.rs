@@ -53,6 +53,7 @@ pub(super) struct ProjectRecall {
     available_until: usize,
     observation_offer: Option<(usize, ProjectMemoryMatch)>,
     directive_offer: Option<(usize, ProjectMemoryMatch)>,
+    directive_probe: Option<(usize, IndexProbe)>,
     alternate_lead: bool,
     result_offer: Option<Box<results::Offer>>,
     /// Ephemeral acknowledgement of the last parent packet only.
@@ -281,6 +282,93 @@ fn project_memory_continuation_message(output: &ToolOutput) -> Option<ModelMessa
     Some(message)
 }
 
+const DISCOVERY_MS: u32 = 35;
+#[derive(Clone, Copy)]
+struct IndexProbe {
+    status: agent_contracts::MemoryIndexOutcome,
+    micros: u64,
+}
+impl IndexProbe {
+    async fn run(
+        lookup: impl std::future::Future<Output = AgentResult<agent_workspace::ProjectMemoryProbe>>,
+    ) -> (Self, Option<ProjectMemoryMatch>) {
+        use agent_contracts::MemoryIndexOutcome as Status;
+        use agent_workspace::ProjectMemoryProbe as Found;
+        let started = Instant::now();
+        let (status, entry) = match tokio::time::timeout(
+            std::time::Duration::from_millis(DISCOVERY_MS.into()),
+            lookup,
+        )
+        .await
+        {
+            Ok(Ok(Found::Match(v))) => (Status::Match, Some(v)),
+            Ok(Ok(Found::NoCatalog)) => (Status::NoCatalog, None),
+            Ok(Ok(Found::NoMatch)) => (Status::NoMatch, None),
+            Ok(Err(_)) => (Status::Unavailable, None),
+            Err(_) => (Status::TimedOut, None),
+        };
+        (
+            Self {
+                status,
+                micros: u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
+            },
+            entry,
+        )
+    }
+    fn allows_alternate(self) -> bool {
+        matches!(
+            self.status,
+            agent_contracts::MemoryIndexOutcome::NoCatalog
+                | agent_contracts::MemoryIndexOutcome::NoMatch
+        )
+    }
+}
+impl ActiveTurn {
+    pub(super) fn discovery_report(
+        &self,
+        round: usize,
+        input: &ModelInput,
+        proposed: bool,
+        packed: bool,
+    ) -> Option<agent_contracts::MemoryDiscoveryReport> {
+        use agent_contracts::MemoryLeadPacking as Packing;
+        let recall = &self.project_recall;
+        let (attempt, probe) = recall.directive_probe?;
+        if attempt != round
+            || recall.directive_revision != Some(self.execution.directive_revision)
+            || self.turn_frame.user_message != input.turn_frame.user_message
+        {
+            return None;
+        }
+        let search_on_surface = input.tool_schemas.iter().any(|s| {
+            s.name == PROJECT_MEMORY_TOOL
+                && s.input_schema["properties"]["op"]["enum"]
+                    .as_array()
+                    .is_some_and(|ops| ops.iter().any(|op| op == "search"))
+        });
+        let lead = if packed
+            && input
+                .current_state_frame
+                .iter()
+                .any(|m| m.name.as_deref() == Some("project_memory_lead"))
+        {
+            Packing::Included
+        } else if proposed {
+            Packing::DidNotFit
+        } else {
+            Packing::NotProposed
+        };
+        Some(agent_contracts::MemoryDiscoveryReport {
+            index: probe.status,
+            lookup_micros: probe.micros,
+            deadline_ms: DISCOVERY_MS,
+            alternate_matched: recall.alternate_lead,
+            search_on_surface,
+            lead,
+        })
+    }
+}
+
 enum Discovery<'a> {
     Directive(&'a str),
     Observations(Vec<String>),
@@ -313,10 +401,13 @@ impl RuntimeActor {
                 Discovery::Observations(items) => workspace.discover_project_match(items).await,
             }
         };
-        tokio::time::timeout(std::time::Duration::from_millis(35), lookup)
-            .await
-            .map_err(|_| ())?
-            .map_err(|_| ())
+        tokio::time::timeout(
+            std::time::Duration::from_millis(DISCOVERY_MS.into()),
+            lookup,
+        )
+        .await
+        .map_err(|_| ())?
+        .map_err(|_| ())
     }
 
     /// Recheck only new native observations. The search tool remains the
@@ -356,22 +447,30 @@ impl RuntimeActor {
             return true;
         }
         let mut alternate = None;
-        let from_directive = if fresh_directive {
-            match self
-                .project_memory_match(Discovery::Directive(directive))
-                .await
-            {
-                Ok(Some(entry)) => Some(entry),
-                Ok(None) if self.services.deliberate_guides() => {
-                    Box::pin(self.alternate_method(directive))
-                        .await
-                        .map(|(entry, offer)| {
-                            alternate = Some(offer);
-                            entry
-                        })
-                }
-                _ => None,
+        let from_directive = if fresh_directive && self.services.deliberate_guides() {
+            let Some(workspace) = self.services.project_memory_workspace() else {
+                return false;
+            };
+            let (probe, hit) =
+                IndexProbe::run(workspace.probe_project_directive(directive.to_owned())).await;
+            if let Some(turn) = self.state.turn.as_mut() {
+                turn.project_recall.directive_probe = Some((round, probe));
             }
+            if probe.allows_alternate() {
+                Box::pin(self.alternate_method(directive))
+                    .await
+                    .map(|(entry, offer)| {
+                        alternate = Some(offer);
+                        entry
+                    })
+            } else {
+                hit
+            }
+        } else if fresh_directive {
+            self.project_memory_match(Discovery::Directive(directive))
+                .await
+                .ok()
+                .flatten()
         } else {
             None
         };
@@ -1289,6 +1388,27 @@ pub(super) fn refuse(output: &mut ToolOutput, error: AgentError) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn guide_directive_probe_separates_empty_index_from_timeout_and_failure() {
+        use agent_contracts::MemoryIndexOutcome as State;
+        use agent_workspace::ProjectMemoryProbe as Probe;
+        for (probe, expected) in [
+            (Probe::NoCatalog, State::NoCatalog),
+            (Probe::NoMatch, State::NoMatch),
+        ] {
+            let (report, entry) = IndexProbe::run(async { Ok(probe) }).await;
+            assert!(entry.is_none() && report.allows_alternate());
+            assert_eq!(report.status, expected);
+        }
+        let (failed, _) =
+            IndexProbe::run(async { Err(AgentError::Internal("unreadable".into())) }).await;
+        assert_eq!(failed.status, State::Unavailable);
+        assert!(!failed.allows_alternate());
+        let (late, _) = IndexProbe::run(std::future::pending()).await;
+        assert_eq!(late.status, State::TimedOut);
+        assert!(!late.allows_alternate());
+    }
 
     #[test]
     fn unavailable_lookup_never_certifies_absence_or_a_body() {

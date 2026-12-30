@@ -2835,9 +2835,42 @@ pub enum ToolSurfacePlanStatus {
     Unsatisfiable { reason: ToolSurfaceBlockReason },
 }
 
+/// Outcome of the single optional index lookup for the current directive.
+/// A timeout is not a negative answer. These host facts never enter the prompt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MemoryIndexOutcome {
+    NoCatalog,
+    NoMatch,
+    Match,
+    TimedOut,
+    Unavailable,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MemoryLeadPacking {
+    NotProposed,
+    DidNotFit,
+    Included,
+}
+
+/// Correlate with ModelStarted and context consumption before attributing
+/// a model choice. Availability of a schema grants no write authority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemoryDiscoveryReport {
+    pub index: MemoryIndexOutcome,
+    pub lookup_micros: u64,
+    pub deadline_ms: u32,
+    pub alternate_matched: bool,
+    pub search_on_surface: bool,
+    pub lead: MemoryLeadPacking,
+}
 /// Bounded, schema-free audit record for one round's surface decision.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ToolSurfacePlanReport {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_discovery: Option<MemoryDiscoveryReport>,
     pub turn_id: TurnId,
     pub model_round: usize,
     pub surface_revision: u64,

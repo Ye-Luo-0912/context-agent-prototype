@@ -151,6 +151,21 @@ pub struct ProjectMemoryMatch {
     pub guide_revision: Option<(u64, ContentDigest)>,
 }
 
+/// Distinguish a missing catalog from a completed search of a catalog.
+/// Consumers that need only a lead keep their existing optional result.
+pub enum ProjectMemoryProbe {
+    NoCatalog,
+    NoMatch,
+    Match(ProjectMemoryMatch),
+}
+impl ProjectMemoryProbe {
+    fn into_match(self) -> Option<ProjectMemoryMatch> {
+        match self {
+            Self::Match(v) => Some(v),
+            _ => None,
+        }
+    }
+}
 pub fn valid_project_session_name(value: &str) -> bool {
     (1..=64).contains(&value.len())
         && value.as_bytes()[0].is_ascii_alphanumeric()
@@ -312,7 +327,9 @@ impl Workspace {
         &self,
         observations: Vec<String>,
     ) -> AgentResult<Option<ProjectMemoryMatch>> {
-        self.discover_match(observations, false).await
+        self.discover_match(observations, false)
+            .await
+            .map(ProjectMemoryProbe::into_match)
     }
 
     /// A deliberate, user-named investigation may discover a single
@@ -322,6 +339,15 @@ impl Workspace {
         &self,
         directive: String,
     ) -> AgentResult<Option<ProjectMemoryMatch>> {
+        self.probe_project_directive(directive)
+            .await
+            .map(ProjectMemoryProbe::into_match)
+    }
+
+    pub async fn probe_project_directive(
+        &self,
+        directive: String,
+    ) -> AgentResult<ProjectMemoryProbe> {
         self.discover_match(vec![directive], true).await
     }
 
@@ -329,11 +355,11 @@ impl Workspace {
         &self,
         observations: Vec<String>,
         named_guide: bool,
-    ) -> AgentResult<Option<ProjectMemoryMatch>> {
+    ) -> AgentResult<ProjectMemoryProbe> {
         let scope = self.project_memory_scope()?;
         tokio::task::spawn_blocking(move || {
             let Some(catalog) = scope.search_catalog()? else {
-                return Ok(None);
+                return Ok(ProjectMemoryProbe::NoCatalog);
             };
             let related = observations
                 .iter()
@@ -402,7 +428,8 @@ impl Workspace {
                     !fallback
                         || matched.guide_revision.is_some()
                             && matched.guide_files.is_some_and(|n| n >= 2)
-                }))
+                })
+                .map_or(ProjectMemoryProbe::NoMatch, ProjectMemoryProbe::Match))
         })
         .await
         .map_err(|error| storage("discovery worker", error))?

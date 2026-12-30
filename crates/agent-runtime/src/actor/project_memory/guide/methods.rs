@@ -22,6 +22,7 @@ pub(super) struct Allowed {
     pub watch: Option<Vec<ContentDigest>>,
     pub strategy: Option<methods::StrategyOffer>,
     pub withdraw_strategy: bool,
+    pub cases: [Option<Action>; 3],
     pause: bool,
     merge: Option<ContentDigest>,
     recheck: bool,
@@ -150,7 +151,8 @@ fn fit(
     // Show the author's exact scopes next to any invitation to generalize.
     // Never crowd out a withdrawal for a private explanation.
     for i in order {
-        if details[i].get("generalize_method").is_some()
+        if (details[i].get("generalize_method").is_some()
+            || details[i].get("case_controls").is_some())
             && let Some(claim) = details[i].get("private_claim")
         {
             listing["rows"][i]["private_claim"] = claim.clone();
@@ -159,6 +161,7 @@ fn fit(
             }
         }
         for field in [
+            "case_controls",
             "generalize_method",
             "keep_method",
             "management",
@@ -172,7 +175,9 @@ fn fit(
             "private_strategy",
             "private_claim",
         ] {
-            if field == "generalize_method" && listing["rows"][i].get("private_claim").is_none() {
+            if matches!(field, "generalize_method" | "case_controls")
+                && listing["rows"][i].get("private_claim").is_none()
+            {
                 continue;
             }
             if let Some(value) = details[i].get(field) {
@@ -216,6 +221,8 @@ impl RuntimeActor {
         let mut watch = false;
         let mut propose = false;
         let mut withdraw = false;
+        let mut can_pause = false;
+        let mut can_recheck = false;
         for sample in notes.samples(owner) {
             let Some(menu) = notes
                 .outcomes_for(sample.key)
@@ -226,6 +233,10 @@ impl RuntimeActor {
             if menu.existing.is_none() || menu.parked() {
                 continue;
             }
+            can_pause |= self.services.effort_profile().is_some()
+                && menu.case_count >= 2
+                && menu.held[..menu.case_count].contains(&false);
+            can_recheck |= menu.held.contains(&true);
             if let Some(catalog) = self.owner_method_review(owner, sample.key) {
                 watch |= catalog.attention.is_some_and(|a| a.watch.is_some());
                 propose |= catalog.strategy.offer.is_some() && sample.state.is_none();
@@ -244,11 +255,21 @@ impl RuntimeActor {
             json!(Action::RecheckMethod),
             json!(Action::KeepMethod),
         ]);
+        if can_pause {
+            actions.push(json!(Action::PauseCase));
+        }
+        if can_recheck {
+            actions.push(json!(Action::RecheckCase));
+        }
         if propose {
             actions.push(json!(Action::GeneralizeMethod));
         }
         if withdraw {
             actions.push(json!(Action::WithdrawStrategy));
+        }
+        if can_pause || can_recheck {
+            properties["case_index"] = json!({"type":"integer","minimum":0,"maximum":2,
+              "description":"Only with pause_case or recheck_case. Use a listed zero-based case_controls index. Affects that case alone. Recheck needs current sources."});
         }
         if watch {
             properties["review_after"] = json!({"type":"integer","enum":[2,4],
@@ -317,20 +338,40 @@ impl RuntimeActor {
         owner: TaskId,
         key: crate::execution::task_notes::observations::Key,
     ) -> Option<methods::OwnerReview> {
+        self.method_study(owner, key)?.owner(owner, &[])
+    }
+
+    fn method_study(
+        &self,
+        owner: TaskId,
+        key: crate::execution::task_notes::observations::Key,
+    ) -> Option<Study<'_>> {
         let notes = &self.state.turn.as_ref()?.execution.task_notes;
-        Study::new(
+        let other = self
+            .state
+            .tasks
+            .list_records()
+            .iter()
+            .rev()
+            .filter(|t| t.id != owner);
+        let base = Study::new(
             owner,
             key,
             notes.outcomes_for(key),
-            self.state
-                .tasks
-                .list_records()
-                .iter()
-                .rev()
-                .filter(|t| t.id != owner)
+            other
+                .clone()
                 .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key))),
-        )?
-        .owner(owner, &[])
+        )?;
+        let Some((_, profile)) = self.services.effort_profile() else {
+            return Some(base);
+        };
+        base.include_review_corrections(
+            key,
+            profile,
+            other
+                .take(32)
+                .filter_map(|t| Some((t.id, t.resume.task_notes.shared_reviews(key)?))),
+        )
     }
 
     pub(in crate::actor) async fn method_listing(
@@ -380,24 +421,12 @@ impl RuntimeActor {
                 watch: None,
                 strategy: None,
                 withdraw_strategy: false,
+                cases: [None; 3],
                 pause: false,
                 merge: None,
                 recheck: false,
             };
-            let study = || {
-                Study::new(
-                    owner,
-                    key,
-                    notes.outcomes_for(key),
-                    self.state
-                        .tasks
-                        .list_records()
-                        .iter()
-                        .rev()
-                        .filter(|t| t.id != owner)
-                        .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key))),
-                )
-            };
+            let study = || self.method_study(owner, key);
             if let Some((turn_id, basis)) = menu.source {
                 let source = notes.guide_outcomes.row(owner, key, turn_id)?;
                 let names = source.grounding.as_ref()?;
@@ -504,6 +533,29 @@ impl RuntimeActor {
                             allowed.merge = catalog.merge;
                         }
                     }
+                    if !menu.parked() && props["case_index"]["type"] == "integer" {
+                        let mut options = json!({});
+                        for (action, permit) in [
+                            (
+                                Action::PauseCase,
+                                menu.case_count >= 2 && self.services.effort_profile().is_some(),
+                            ),
+                            (Action::RecheckCase, confirmed && catalog.basis_active),
+                        ] {
+                            if !permit || !actions.contains(&json!(action)) {
+                                continue;
+                            }
+                            let indices = (0..menu.case_count)
+                                .filter(|&i| menu.held[i] == (action == Action::RecheckCase))
+                                .collect::<Vec<_>>();
+                            if !indices.is_empty() {
+                                options[json!(action).as_str()?] = json!(indices);
+                            }
+                        }
+                        if !options.as_object()?.is_empty() {
+                            more["case_controls"] = options;
+                        }
+                    }
                     allowed.render(&mut row);
                     if !catalog.cases.is_empty() {
                         more["cases"] = json!(catalog.cases);
@@ -566,6 +618,18 @@ impl RuntimeActor {
         let rendered: Value = serde_json::from_str(&content).ok()?;
         for (index, entry) in menus.iter_mut().enumerate() {
             let r = &rendered["rows"][index];
+            if r.get("private_claim").is_some() {
+                for action in [Action::PauseCase, Action::RecheckCase] {
+                    if let Some(indices) = r["case_controls"][json!(action).as_str()?].as_array() {
+                        for i in indices {
+                            let slot = entry.cases.get_mut(usize::try_from(i.as_u64()?).ok()?)?;
+                            if slot.replace(action).is_some() {
+                                return None;
+                            }
+                        }
+                    }
+                }
+            }
             if r.get("keep_method").is_none() {
                 entry.keep = None;
             }

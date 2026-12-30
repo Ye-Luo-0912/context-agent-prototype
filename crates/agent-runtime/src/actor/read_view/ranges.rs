@@ -238,7 +238,10 @@ pub(in crate::actor) fn recheck_ranges(turn: &mut ActiveTurn, priority: &mut Vec
         return;
     };
     recheck(turn, priority, &windows);
-    let background = super::selection::background(turn);
+    let mut background = super::selection::background(turn);
+    if turn.view_usage.selection_revision == Some(turn.execution.directive_revision) {
+        background.extend(turn.view_usage.background.windows().cloned());
+    }
     recheck(turn, priority, &background);
 }
 
@@ -280,12 +283,16 @@ impl RuntimeActor {
             return;
         };
         let (directive, _) = turn.verification_directives(task);
-        let background =
-            if self.mixed_read_view() && windows.iter().all(|w| current(&turn.execution, w)) {
-                super::selection::background(turn)
-            } else {
-                Vec::new()
-            };
+        let eligible = self.mixed_read_view()
+            && windows.iter().all(|w| current(&turn.execution, w))
+            && turn.view_usage.selection_revision == Some(turn.execution.directive_revision);
+        let background = if eligible {
+            super::selection::background(turn)
+        } else {
+            Vec::new()
+        };
+        let recent = &turn.view_usage.background;
+        let has_recent = eligible && recent.windows().next().is_some();
         let mut protected = turn
             .execution
             .validation_source_paths(&task.anchor.validation_checks, turn.model_round);
@@ -297,6 +304,7 @@ impl RuntimeActor {
             if windows
                 .iter()
                 .chain(&background)
+                .chain(recent.windows().filter(|_| has_recent))
                 .any(|w| w.path == prior.path && w.revision != prior.revision)
                 && !protected.contains(&prior.path)
             {
@@ -359,7 +367,7 @@ impl RuntimeActor {
         }
         // A view can background optional bodies, never the sources of a
         // prior lookup, an explicit task input, or a validation requirement.
-        let linked: HashSet<_> = if background.is_empty() {
+        let linked: HashSet<_> = if background.is_empty() && !has_recent {
             HashSet::new()
         } else {
             turn.turn_frame
@@ -394,8 +402,8 @@ impl RuntimeActor {
                 .iter()
                 .find(|w| w.path == source.path && w.revision == source.revision)
             else {
-                if i < selection_batch
-                    && background.contains(&source)
+                if ((i < selection_batch && background.contains(&source))
+                    || (has_recent && recent.matches(i, &source)))
                     && considered.insert(source.path.clone())
                     && !linked.contains(source.path.as_str())
                     && optional(&source)

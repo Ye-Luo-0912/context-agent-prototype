@@ -8,7 +8,7 @@ use agent_contracts::{
 };
 use serde_json::Value;
 
-pub(super) fn offered(spec: &ToolSpec) -> bool {
+pub(in crate::actor) fn offered(spec: &ToolSpec) -> bool {
     let fields = &spec.input_schema["properties"];
     spec.name == CONTEXT_MANAGE
         && fields["op"]["enum"]

@@ -145,6 +145,14 @@ pub(in crate::actor) fn offer_on_read(
             props[KEY]["description"] = json!(
                 "Each read: [\"this\"] or [\"3-5\"] replaces, [\"extend\",\"3-5\"] adds files, [\"revise\",\"3-5\"] edits. One mode per batch. Or one [\"a:4-8\"]. [] clears. This turn, 8 files, 64 lines, 4096 bytes."
             );
+            if services.context_choices
+                && services.effort_profile().is_some()
+                && turn.has_quoted_names()
+            {
+                props[KEY]["description"] = json!(
+                    "Each read chooses [\"this\"], [\"3-5\"], [\"extend\",\"3-5\"] or [\"revise\",\"3-5\"]. On all 2-4 initial full reads, [\"quoted\"] keeps literal mentions and two nearby lines for later. Check exceptions. One mode, 8 files, 64 lines, 4096 bytes. Or one [\"a:4-8\"]. [] clears."
+                );
+            }
         } else if services.adaptive_guides() {
             props[KEY]["description"] = json!(
                 "Keep lines this turn. Mark every fs.read in a read-only batch with [\"this\"] or [\"3-5\"] on its own page. Absolute lines, distinct files. Or one read selects [\"a:4-8\"]. Replaces selection, [] clears. 64 lines, 4096 bytes total."
@@ -167,6 +175,7 @@ pub(in crate::actor) fn read_note(
     turn: &ActiveTurn,
     specs: &[ToolSpec],
     windows: &[FileBodyWindow],
+    describe_coverage: bool,
 ) -> Option<(ModelMessage, bool)> {
     let latest = &turn.turn_frame.steps[latest_batch(turn)?.0..];
     for step in latest.iter().rev() {
@@ -185,6 +194,42 @@ pub(in crate::actor) fn read_note(
                     false,
                 ));
             }
+            if describe_coverage
+                && status["applied"] == true
+                && output.metadata["read_range_view"] == true
+                && let Ok(selection) =
+                    serde_json::from_value::<ReadView>(output.metadata["read_view"].clone())
+            {
+                let mut receipt = status.clone();
+                let selected = &selection.focus;
+                let shown = selected
+                    .iter()
+                    .filter(|w| ranges::current(&turn.execution, w) && visible(windows, w))
+                    .count();
+                if status["selection"] == "quoted_mentions" {
+                    let compact = selected
+                        .iter()
+                        .map(|w| json!([w.path, w.start_line, w.end_line]))
+                        .collect::<Vec<_>>();
+                    if json!(compact).to_string().len() <= 300 {
+                        receipt["selected_lines"] = json!(compact);
+                    }
+                }
+                receipt["visible_now"] = json!(shown);
+                receipt["unconfirmed_or_outside"] = json!(selected.len() - shown);
+                if selected.len() > shown {
+                    receipt["optional"] = json!(
+                        "Some selected lines are missing or stale. Recheck decisive gaps or report them."
+                    );
+                } else if !selected.is_empty() {
+                    receipt["optional"] = json!(
+                        "Check for omitted conditions. Replace or clear the selection if it no longer fits the task."
+                    );
+                }
+                if let Some(message) = note("read_selection", receipt) {
+                    return Some((message, false));
+                }
+            }
             return Some((note("read_selection", status.clone())?, false));
         }
     }
@@ -198,6 +243,26 @@ pub(in crate::actor) fn read_note(
     Some((note("read_pressure", data)?, true))
 }
 
+/// Preflight the very same argument shape and source lookup as a path-qualified
+/// keep_lines. Nothing is selected here and the next call must still rebind.
+pub(in crate::actor) fn selection_size(turn: &ActiveTurn, items: &[Value]) -> Option<usize> {
+    let steps = &turn.turn_frame.steps;
+    let ranges = items
+        .iter()
+        .map(line_range)
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
+    let view = ranges::bind(steps, &turn.execution, ranges, None).ok()?;
+    view.focus.iter().try_fold(0usize, |n, w| {
+        let range = ranges::LineRange {
+            path: w.path.clone(),
+            start_line: w.start_line?,
+            end_line: w.end_line?,
+        };
+        let (out, source) = ranges::source_page(steps, &turn.execution, &range, None).ok()?;
+        n.checked_add(ranges::excerpt(out, &source, w)?.len())
+    })
+}
 fn line_range(value: &Value) -> Result<ranges::LineRange, &'static str> {
     let bad = "Use path:first-last or path:line with positive absolute line numbers";
     let (path, lines) = value.as_str().and_then(|s| s.rsplit_once(':')).ok_or(bad)?;
@@ -218,12 +283,14 @@ fn line_range(value: &Value) -> Result<ranges::LineRange, &'static str> {
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum Mark {
     Replace,
+    Quoted,
     Extend,
     Revise,
 }
 
 fn local_mark(call: &agent_contracts::ToolCall) -> Option<(&str, Mark)> {
     let (one, mode) = match call.arguments.get(KEY)?.as_array()?.as_slice() {
+        [one] if one == "quoted" => (one, Mark::Quoted),
         [one] => (one, Mark::Replace),
         [mode, one] if mode == "extend" => (one, Mark::Extend),
         [mode, one] if mode == "revise" => (one, Mark::Revise),
@@ -325,6 +392,46 @@ fn joint(
         pages.push((old, w));
     }
     pages.push((output, current));
+    if mode == Mark::Quoted {
+        if !(2..=4).contains(&calls.len())
+            || turn
+                .project_recall
+                .directive_start(turn.execution.directive_revision)
+                != Some(batch)
+            || pages.iter().any(|(p, w)| {
+                !p.ok
+                    || p.artifact_ref.is_some()
+                    || !w.complete
+                    || !w.covers_file
+                    || !calls
+                        .iter()
+                        .any(|c| c.id == p.call_id && c.arguments["path"] == w.path)
+            })
+        {
+            return Err("Use quoted only on all initial full reads on this directive");
+        }
+        if pages.len() < calls.len() {
+            return Ok(None);
+        }
+        let requested = turn
+            .quoted_batch_ranges(&pages)
+            .ok_or("Each original needs a mention and all quoted identifiers must appear")?
+            .into_iter()
+            .map(|(path, start_line, end_line)| ranges::LineRange {
+                path,
+                start_line,
+                end_line,
+            })
+            .collect();
+        return ranges::bind_resolved(requested, |r| {
+            pages
+                .iter()
+                .find(|(_, w)| w.path == r.path)
+                .map(|(p, w)| (*p, w.clone()))
+                .ok_or(invalid)
+        })
+        .map(Some);
+    }
     let mut wanted = if mode != Mark::Replace {
         prior_selection(turn, batch)?
     } else {
@@ -395,6 +502,13 @@ fn bind(
     {
         if mode != Mark::Replace && !services.deliberate_guides() {
             return Err("Extending or revising a selection is unavailable");
+        }
+        if mode == Mark::Quoted
+            && (!services.context_choices
+                || services.effort_profile().is_none()
+                || !turn.has_quoted_names())
+        {
+            return Err("Quoted line selection is unavailable");
         }
         let facts = output
             .native_execution_facts()
@@ -468,6 +582,9 @@ impl RuntimeActor {
                 output.metadata["read_range_view"] = json!(true);
                 output.metadata["read_view"] = json!(view);
                 output.metadata["keep_lines_status"] = json!({"applied":true,"selected_files":view.focus.len(),"scope":"this turn, subject to version and space"});
+                if mode == Some(Mark::Quoted) {
+                    output.metadata["keep_lines_status"]["selection"] = json!("quoted_mentions");
+                }
                 if matches!(mode, Some(Mark::Extend | Mark::Revise)) {
                     output.metadata["keep_lines_status"]["carried_files"] = json!(carried);
                     if mode == Some(Mark::Revise) {

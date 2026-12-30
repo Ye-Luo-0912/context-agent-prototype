@@ -242,14 +242,23 @@ impl RuntimeActor {
                 Some((catalog.attention?, catalog.accounting))
             })
             .min_by_key(|(a, _)| a.reason)?;
-        let content = json!({
+        let mut details = json!({
             "reason":attention.reason,"counts":attention.counts,
             "min_management_rounds":work.min_management_rounds,
             "later_decisions_saved":work.later_decisions_saved,"later_tasks_faster":work.later_tasks_faster,
             "tool":self.services.model_transport().model_tool_name("task.notes"),
             "op":"list","tool_rounds_at_most":rounds, "budget_basis":basis,
             "optional":"Later differences exclude control runs. Weigh errors and future reuse against upkeep. List only if worth reviewing now."
-        }).to_string();
+        });
+        if self.services.effort_profile().is_some()
+            && let Some(i) = attention.case_index
+        {
+            details["case_index"] = json!(i);
+            details["optional"] = json!(
+                "Check the affected case against the current evidence. List to revise, hold a case or keep the method if useful. Other cases may still apply."
+            );
+        }
+        let content = details.to_string();
         if content.len() > 512 {
             return None;
         }
@@ -490,6 +499,11 @@ impl RuntimeActor {
                 if e != Default::default() {
                     body["same_profile"] = json!(e);
                 }
+                if e.same_question.is_some() && exposure.is_some() && review.expanded == 0 {
+                    body["optional"] = json!(
+                        "Same question and originals, two tasks. Reviewed rounds include the child. Decide from current evidence."
+                    );
+                }
                 let familiar = exposure.as_ref().is_some_and(|m| {
                     use crate::execution::task_notes::guide_outcomes::related::Stage;
                     m.check == Kind::ReadTogether
@@ -556,6 +570,15 @@ impl RuntimeActor {
         }
         if body.to_string().len() > 768 {
             body.as_object_mut()?.remove("review");
+        }
+        if body.to_string().len() > 768
+            && let Some(c) = calibration
+            && let Some(pair) = c.experience.same_question
+        {
+            body["same_profile"] = json!({"same_question":pair});
+            if c.experience.needs_caution() {
+                body["prior_gap"] = json!(true);
+            }
         }
         if body.to_string().len() > 768
             && let Some(c) = calibration

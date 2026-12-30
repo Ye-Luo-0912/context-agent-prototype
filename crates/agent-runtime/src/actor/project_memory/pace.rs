@@ -8,6 +8,7 @@ mod after_search;
 mod coverage;
 mod effort;
 pub(super) mod methods;
+mod preview;
 mod sources;
 mod status;
 pub(super) use coverage::RecalledLines;
