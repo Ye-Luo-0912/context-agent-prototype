@@ -1,0 +1,180 @@
+{
+  "base_commit": "9252358b282f7f21acb9dd882804f8c9fa21d24a",
+  "source": "fe9026b9758ff9b732f64bceb265d057f5650e9a",
+  "scripted": true,
+  "external_model_calls": 0,
+  "matching_outcomes_and_packet_counts": true,
+  "runs": {
+    "checkup": {
+      "record_sha256": "5818389cef4d5ecb2b311915c9c8cb18d8eeed4df1f289d6ef150d6f0a2b5633",
+      "reverse": false,
+      "turns": 78,
+      "parent": 266,
+      "children": 10,
+      "body_bytes": 5332414,
+      "child_bytes": 28263,
+      "absent": 0,
+      "approvals": {
+        "project.memory": 10
+      },
+      "lookup_micros": {
+        "publish": 150,
+        "original": 9702,
+        "manual": 1155
+      }
+    },
+    "repeat": {
+      "record_sha256": "15511a3e9f5e052219d5493e6b6a11c494c57108084813774899b5bf713ae970",
+      "reverse": true,
+      "turns": 78,
+      "parent": 266,
+      "children": 10,
+      "body_bytes": 5332414,
+      "child_bytes": 28263,
+      "absent": 0,
+      "approvals": {
+        "project.memory": 10
+      },
+      "lookup_micros": {
+        "publish": 126,
+        "original": 7112,
+        "manual": 1090
+      }
+    }
+  },
+  "data": {
+    "results": {
+      "paired": {
+        "dispute": {
+          "turns": 6,
+          "requests": 24,
+          "children": 2,
+          "comparison": {
+            "originals": "needs_correction",
+            "originals_rounds": 3,
+            "reviewed": "worked",
+            "reviewed_rounds": 6
+          },
+          "reason": "review_comparison"
+        },
+        "agreement": {
+          "turns": 6,
+          "requests": 24,
+          "children": 2,
+          "comparison": {
+            "originals": "worked",
+            "originals_rounds": 3,
+            "reviewed": "worked",
+            "reviewed_rounds": 6
+          },
+          "reason": "review_extra_work"
+        },
+        "contrary": {
+          "turns": 6,
+          "requests": 24,
+          "children": 2,
+          "comparison": {
+            "originals": "worked",
+            "originals_rounds": 3,
+            "reviewed": "needs_correction",
+            "reviewed_rounds": 6
+          },
+          "reason": "review_needed_correction"
+        },
+        "different": {
+          "turns": 6,
+          "requests": 24,
+          "children": 2,
+          "comparison": null,
+          "reason": "review_forecast"
+        }
+      },
+      "narrow": {
+        "turns": 17,
+        "requests": 54,
+        "children": 0,
+        "same_purpose": {
+          "corrected": 0,
+          "expected_less": 0,
+          "expected_more": 0,
+          "tasks": 2
+        },
+        "kept": 2,
+        "refused": 3,
+        "sibling_preserved": true,
+        "no_grade_transfer": true,
+        "withdrawal_applied": true
+      },
+      "adverse_review": {
+        "turns": 9,
+        "requests": 30,
+        "children": 2,
+        "owner_alert": "independent_correction",
+        "paused": true,
+        "recheck_preserved_error": true,
+        "withdrawn": true
+      },
+      "revised_risk": {
+        "turns": 7,
+        "requests": 24,
+        "children": 0,
+        "warning": true,
+        "local_corrections": 0,
+        "warning_withdrawn": true
+      },
+      "strategy": {
+        "turns": 12,
+        "requests": 41,
+        "children": 0,
+        "inactive_during_hold": true,
+        "restored_from_controls": true
+      },
+      "discovery": {
+        "turns": 3,
+        "requests": 12,
+        "children": 0,
+        "stages": [
+          {
+            "alternate_matched": false,
+            "deadline_ms": 35,
+            "index": "no_catalog",
+            "lead": "not_proposed",
+            "search_on_surface": true
+          },
+          {
+            "alternate_matched": false,
+            "deadline_ms": 35,
+            "index": "match",
+            "lead": "included",
+            "search_on_surface": true
+          },
+          {
+            "alternate_matched": false,
+            "deadline_ms": 35,
+            "index": "no_match",
+            "lead": "not_proposed",
+            "search_on_surface": true
+          }
+        ],
+        "explicit_search_usable": true
+      },
+      "compatibility": {
+        "turns": 6,
+        "requests": 19,
+        "children": 0,
+        "old_history": true,
+        "opt_in_only": true,
+        "recheck_available": true
+      }
+    },
+    "totals": {
+      "turns": 78,
+      "requests": 276,
+      "children": 10
+    },
+    "binary": "ec2a8f76547666c3356a764d0e3b07d353973eeaeee7faf39a462dc305bb5e03",
+    "helper": "0cb827284b8c46f953855492fd81e51a0863a25c8656d5593a6d141293ceb852",
+    "base": "151f6ef5da45b1365f4ce2391fd6f478de75b26abdb5a7bcde61b918424c3bab",
+    "scripted": true
+  }
+}

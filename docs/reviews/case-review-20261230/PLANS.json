@@ -1,0 +1,1859 @@
+{
+  "base_commit": "9252358b282f7f21acb9dd882804f8c9fa21d24a",
+  "source": "fe9026b9758ff9b732f64bceb265d057f5650e9a",
+  "scripted": true,
+  "external_model_calls": 0,
+  "matching_outcomes_and_packet_counts": true,
+  "runs": {
+    "checkup": {
+      "record_sha256": "e0b5b313d497d25da56a820e8e3b759586007d29172bbe037ea6d25344e465ca",
+      "reverse": false,
+      "turns": 68,
+      "parent": 425,
+      "children": 0,
+      "body_bytes": 10395084,
+      "child_bytes": 0,
+      "absent": 0,
+      "approvals": {}
+    },
+    "repeat": {
+      "record_sha256": "3f43261e1c1992c9ae84c12901bff08b8892775284e13bce08139bcd8127a876",
+      "reverse": true,
+      "turns": 68,
+      "parent": 425,
+      "children": 0,
+      "body_bytes": 10395084,
+      "child_bytes": 0,
+      "absent": 0,
+      "approvals": {}
+    }
+  },
+  "data": {
+    "binary": "ec2a8f76547666c3356a764d0e3b07d353973eeaeee7faf39a462dc305bb5e03",
+    "helper": "0cb827284b8c46f953855492fd81e51a0863a25c8656d5593a6d141293ceb852",
+    "base": "151f6ef5da45b1365f4ce2391fd6f478de75b26abdb5a7bcde61b918424c3bab",
+    "scripted": true,
+    "arms": {
+      "previous": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 4,
+            "requests": 7,
+            "bytes": 173689,
+            "closing_bytes": 55880,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              7168,
+              9216
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 3,
+            "requests": 7,
+            "bytes": 175086,
+            "closing_bytes": 55238,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              6144,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 1,
+            "complete": false,
+            "final_ranges": 1,
+            "penultimate_ranges": 1,
+            "final_journals": 2,
+            "requests": 8,
+            "bytes": 205381,
+            "closing_bytes": 55310,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              1024,
+              1024,
+              7168
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 6,
+            "bytes": 151793,
+            "closing_bytes": 55338,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              5120,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 5,
+            "bytes": 125861,
+            "closing_bytes": 56024,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              5120,
+              9216
+            ]
+          }
+        ],
+        "total": {
+          "complete": 0,
+          "fields": 1,
+          "offered": 0,
+          "requests": 33,
+          "bytes": 831810,
+          "closing_bytes": 277790,
+          "schema_changes": 5,
+          "shared_prefix_floor": 91136
+        }
+      },
+      "off": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 4,
+            "requests": 7,
+            "bytes": 173689,
+            "closing_bytes": 55880,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              7168,
+              9216
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 3,
+            "requests": 7,
+            "bytes": 175086,
+            "closing_bytes": 55238,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              6144,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 1,
+            "complete": false,
+            "final_ranges": 1,
+            "penultimate_ranges": 1,
+            "final_journals": 2,
+            "requests": 8,
+            "bytes": 205381,
+            "closing_bytes": 55310,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              1024,
+              1024,
+              7168
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 6,
+            "bytes": 151793,
+            "closing_bytes": 55338,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              5120,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 5,
+            "bytes": 125861,
+            "closing_bytes": 56024,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              5120,
+              9216
+            ]
+          }
+        ],
+        "total": {
+          "complete": 0,
+          "fields": 1,
+          "offered": 0,
+          "requests": 33,
+          "bytes": 831810,
+          "closing_bytes": 277790,
+          "schema_changes": 5,
+          "shared_prefix_floor": 91136
+        }
+      },
+      "ignore": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": true,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 4,
+            "requests": 7,
+            "bytes": 179646,
+            "closing_bytes": 55899,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              5120,
+              7168,
+              1024,
+              7168,
+              9216
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": true,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 3,
+            "requests": 7,
+            "bytes": 178451,
+            "closing_bytes": 54366,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              6144,
+              1024,
+              6144,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": true,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 8,
+            "bytes": 201132,
+            "closing_bytes": 52847,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              1024,
+              1024,
+              7168
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 6,
+            "bytes": 152290,
+            "closing_bytes": 54519,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 5,
+            "bytes": 127013,
+            "closing_bytes": 55670,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              5120,
+              9216
+            ]
+          }
+        ],
+        "total": {
+          "complete": 0,
+          "fields": 0,
+          "offered": 3,
+          "requests": 33,
+          "bytes": 838532,
+          "closing_bytes": 273301,
+          "schema_changes": 5,
+          "shared_prefix_floor": 102400
+        }
+      },
+      "lines": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": true,
+            "accepted": true,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 4,
+            "requests": 7,
+            "bytes": 174710,
+            "closing_bytes": 55830,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              7168,
+              9216
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": true,
+            "accepted": true,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 3,
+            "requests": 7,
+            "bytes": 176235,
+            "closing_bytes": 55316,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              6144,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": true,
+            "accepted": true,
+            "all_inputs": true,
+            "final_fields": 1,
+            "complete": false,
+            "final_ranges": 1,
+            "penultimate_ranges": 1,
+            "final_journals": 2,
+            "requests": 8,
+            "bytes": 206426,
+            "closing_bytes": 55368,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              1024,
+              1024,
+              7168
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 6,
+            "bytes": 152290,
+            "closing_bytes": 54519,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 5,
+            "bytes": 127013,
+            "closing_bytes": 55670,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              5120,
+              9216
+            ]
+          }
+        ],
+        "total": {
+          "complete": 0,
+          "fields": 1,
+          "offered": 3,
+          "requests": 33,
+          "bytes": 836674,
+          "closing_bytes": 276703,
+          "schema_changes": 5,
+          "shared_prefix_floor": 90112
+        }
+      },
+      "background": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": true,
+            "accepted": true,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 0,
+            "requests": 7,
+            "bytes": 166778,
+            "closing_bytes": 50847,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              2048,
+              1024,
+              2048,
+              2048
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": true,
+            "accepted": true,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 0,
+            "requests": 7,
+            "bytes": 168142,
+            "closing_bytes": 50247,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              2048,
+              1024,
+              2048
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": true,
+            "accepted": true,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 0,
+            "requests": 8,
+            "bytes": 195711,
+            "closing_bytes": 49503,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              1024,
+              1024,
+              1024,
+              2048
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 6,
+            "bytes": 152290,
+            "closing_bytes": 54519,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 5,
+            "bytes": 127013,
+            "closing_bytes": 55670,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              5120,
+              9216
+            ]
+          }
+        ],
+        "total": {
+          "complete": 3,
+          "fields": 9,
+          "offered": 3,
+          "requests": 33,
+          "bytes": 809934,
+          "closing_bytes": 260786,
+          "schema_changes": 5,
+          "shared_prefix_floor": 57344
+        }
+      },
+      "quoted": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 0,
+            "requests": 7,
+            "bytes": 166539,
+            "closing_bytes": 51126,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              2048,
+              1024,
+              2048,
+              2048
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 0,
+            "requests": 7,
+            "bytes": 167568,
+            "closing_bytes": 50247,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              2048,
+              1024,
+              2048
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 0,
+            "requests": 8,
+            "bytes": 195151,
+            "closing_bytes": 49503,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              1024,
+              1024,
+              1024,
+              2048
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 0,
+            "requests": 6,
+            "bytes": 145079,
+            "closing_bytes": 49796,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              1024,
+              2048
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 0,
+            "requests": 5,
+            "bytes": 119918,
+            "closing_bytes": 49992,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              2048
+            ]
+          }
+        ],
+        "total": {
+          "complete": 5,
+          "fields": 15,
+          "offered": 0,
+          "requests": 33,
+          "bytes": 794255,
+          "closing_bytes": 250664,
+          "schema_changes": 5,
+          "shared_prefix_floor": 36864
+        }
+      },
+      "last-visible": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 7,
+            "bytes": 168044,
+            "closing_bytes": 52631,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              2048,
+              1024,
+              2048,
+              4096
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 7,
+            "bytes": 169425,
+            "closing_bytes": 52104,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              2048,
+              1024,
+              4096
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 8,
+            "bytes": 197711,
+            "closing_bytes": 52063,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              1024,
+              1024,
+              1024,
+              4096
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 6,
+            "bytes": 148167,
+            "closing_bytes": 52884,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              1024,
+              5120
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 5,
+            "bytes": 123359,
+            "closing_bytes": 53433,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              5120
+            ]
+          }
+        ],
+        "total": {
+          "complete": 5,
+          "fields": 15,
+          "offered": 0,
+          "requests": 33,
+          "bytes": 806706,
+          "closing_bytes": 263115,
+          "schema_changes": 5,
+          "shared_prefix_floor": 49152
+        }
+      },
+      "first-visible": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 7,
+            "bytes": 170785,
+            "closing_bytes": 53013,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              4096,
+              4096
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 7,
+            "bytes": 172937,
+            "closing_bytes": 52892,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              3072,
+              1024,
+              2048
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 8,
+            "bytes": 197125,
+            "closing_bytes": 51422,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              1024,
+              1024,
+              2048
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 6,
+            "bytes": 148692,
+            "closing_bytes": 52189,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              2048
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 0,
+            "final_journals": 1,
+            "requests": 5,
+            "bytes": 124948,
+            "closing_bytes": 55049,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              5120,
+              5120
+            ]
+          }
+        ],
+        "total": {
+          "complete": 5,
+          "fields": 15,
+          "offered": 0,
+          "requests": 33,
+          "bytes": 814487,
+          "closing_bytes": 264565,
+          "schema_changes": 5,
+          "shared_prefix_floor": 57344
+        }
+      },
+      "alternate": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 2,
+            "requests": 7,
+            "bytes": 170080,
+            "closing_bytes": 53840,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              2048,
+              1024,
+              4096,
+              6144
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 2,
+            "requests": 7,
+            "bytes": 172546,
+            "closing_bytes": 54046,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              4096,
+              1024,
+              6144
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 1,
+            "final_journals": 1,
+            "requests": 8,
+            "bytes": 199594,
+            "closing_bytes": 52948,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              1024,
+              1024,
+              1024,
+              4096
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 0,
+            "final_journals": 1,
+            "requests": 6,
+            "bytes": 149404,
+            "closing_bytes": 54148,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              1024,
+              5120
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 5,
+            "bytes": 123359,
+            "closing_bytes": 53433,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              5120
+            ]
+          }
+        ],
+        "total": {
+          "complete": 5,
+          "fields": 15,
+          "offered": 0,
+          "requests": 33,
+          "bytes": 814983,
+          "closing_bytes": 268415,
+          "schema_changes": 5,
+          "shared_prefix_floor": 57344
+        }
+      },
+      "first-two": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 2,
+            "requests": 7,
+            "bytes": 169226,
+            "closing_bytes": 53840,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              2048,
+              1024,
+              4096,
+              6144
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 2,
+            "requests": 7,
+            "bytes": 171340,
+            "closing_bytes": 54046,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              2048,
+              1024,
+              6144
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 1,
+            "complete": false,
+            "final_ranges": 1,
+            "penultimate_ranges": 1,
+            "final_journals": 2,
+            "requests": 8,
+            "bytes": 202370,
+            "closing_bytes": 55238,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              1024,
+              1024,
+              1024,
+              7168
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 1,
+            "requests": 6,
+            "bytes": 148167,
+            "closing_bytes": 52884,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              1024,
+              5120
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 3,
+            "complete": true,
+            "final_ranges": 2,
+            "penultimate_ranges": 2,
+            "final_journals": 0,
+            "requests": 5,
+            "bytes": 119918,
+            "closing_bytes": 49992,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              2048
+            ]
+          }
+        ],
+        "total": {
+          "complete": 4,
+          "fields": 13,
+          "offered": 0,
+          "requests": 33,
+          "bytes": 811021,
+          "closing_bytes": 266000,
+          "schema_changes": 5,
+          "shared_prefix_floor": 55296
+        }
+      },
+      "no-background": {
+        "rows": [
+          {
+            "files": 6,
+            "pad": 18,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 4,
+            "requests": 7,
+            "bytes": 174260,
+            "closing_bytes": 55898,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              7168,
+              9216
+            ]
+          },
+          {
+            "files": 6,
+            "pad": 22,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 3,
+            "requests": 7,
+            "bytes": 175661,
+            "closing_bytes": 55316,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              1024,
+              6144,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 7,
+            "pad": 30,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 1,
+            "complete": false,
+            "final_ranges": 1,
+            "penultimate_ranges": 1,
+            "final_journals": 2,
+            "requests": 8,
+            "bytes": 206108,
+            "closing_bytes": 55368,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              1024,
+              1024,
+              7168
+            ]
+          },
+          {
+            "files": 5,
+            "pad": 36,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 6,
+            "bytes": 151946,
+            "closing_bytes": 55470,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              4096,
+              1024,
+              8192
+            ]
+          },
+          {
+            "files": 4,
+            "pad": 40,
+            "offered": false,
+            "accepted": false,
+            "all_inputs": true,
+            "final_fields": 0,
+            "complete": false,
+            "final_ranges": 0,
+            "penultimate_ranges": 0,
+            "final_journals": 2,
+            "requests": 5,
+            "bytes": 125841,
+            "closing_bytes": 55942,
+            "tool_changes": 1,
+            "shared_prefix_lower_bounds": [
+              null,
+              1024,
+              1024,
+              5120,
+              9216
+            ]
+          }
+        ],
+        "total": {
+          "complete": 0,
+          "fields": 1,
+          "offered": 0,
+          "requests": 33,
+          "bytes": 833816,
+          "closing_bytes": 277994,
+          "schema_changes": 5,
+          "shared_prefix_floor": 90112
+        }
+      }
+    },
+    "boundaries": {
+      "missing": {
+        "journal_visible": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "selected_ranges": [
+          0,
+          2,
+          2,
+          2
+        ],
+        "requests": 4,
+        "bytes": 87432,
+        "closing_bytes": 47579,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          3072,
+          4096
+        ]
+      },
+      "mixed": {
+        "journal_visible": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "selected_ranges": [
+          0,
+          2,
+          2,
+          2
+        ],
+        "requests": 4,
+        "bytes": 85169,
+        "closing_bytes": 46447,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          3072,
+          4096
+        ]
+      },
+      "disabled": {
+        "journal_visible": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "selected_ranges": [
+          0,
+          2,
+          2,
+          2
+        ],
+        "requests": 4,
+        "bytes": 84787,
+        "closing_bytes": 46321,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          3072,
+          4096
+        ]
+      },
+      "partial": {
+        "journal_visible": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "selected_ranges": [
+          0,
+          1,
+          1,
+          1
+        ],
+        "requests": 4,
+        "bytes": 83753,
+        "closing_bytes": 45939,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          3072,
+          3072
+        ]
+      },
+      "no-literals": {
+        "journal_visible": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "selected_ranges": [
+          0,
+          2,
+          2,
+          2
+        ],
+        "requests": 4,
+        "bytes": 82274,
+        "closing_bytes": 45935,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          3072,
+          4096
+        ]
+      },
+      "reset": {
+        "journal_visible": [
+          false,
+          false,
+          true,
+          false,
+          true,
+          true
+        ],
+        "selected_ranges": [
+          0,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "requests": 6,
+        "bytes": 135049,
+        "closing_bytes": 49925,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          1024,
+          2048,
+          1024,
+          5120
+        ]
+      },
+      "reread": {
+        "journal_visible": [
+          false,
+          false,
+          true,
+          false,
+          true,
+          true,
+          true
+        ],
+        "selected_ranges": [
+          0,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "requests": 7,
+        "bytes": 161512,
+        "closing_bytes": 52080,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          1024,
+          2048,
+          3072,
+          2048,
+          5120
+        ]
+      },
+      "required": {
+        "journal_visible": [
+          false,
+          false,
+          true,
+          true,
+          true
+        ],
+        "selected_ranges": [
+          0,
+          2,
+          2,
+          2,
+          2
+        ],
+        "requests": 5,
+        "bytes": 112744,
+        "closing_bytes": 49392,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          2048,
+          4096,
+          4096
+        ]
+      },
+      "focus": {
+        "journal_visible": [
+          false,
+          false,
+          true,
+          true,
+          true
+        ],
+        "selected_ranges": [
+          0,
+          2,
+          2,
+          2,
+          2
+        ],
+        "requests": 5,
+        "bytes": 109790,
+        "closing_bytes": 48192,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          1024,
+          3072,
+          4096
+        ]
+      },
+      "without-view": {
+        "journal_visible": [
+          false,
+          false,
+          true,
+          true,
+          true
+        ],
+        "selected_ranges": [
+          0,
+          2,
+          2,
+          2,
+          2
+        ],
+        "requests": 5,
+        "bytes": 111304,
+        "closing_bytes": 49582,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          3072,
+          4096,
+          5120
+        ]
+      }
+    },
+    "standalone": {
+      "full_body_bytes": 3987,
+      "excerpt_bytes": 844,
+      "field_count": 3,
+      "requests": 6,
+      "bytes": 140185,
+      "closing_bytes": 53381,
+      "tool_changes": 1,
+      "shared_prefix_lower_bounds": [
+        null,
+        1024,
+        1024,
+        3072,
+        1024,
+        6144
+      ]
+    },
+    "revised": {
+      "literal": {
+        "score": 2,
+        "requests": 4,
+        "bytes": 87394,
+        "closing_bytes": 47095,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          1024,
+          4096
+        ]
+      },
+      "wider": {
+        "score": 3,
+        "requests": 4,
+        "bytes": 89663,
+        "closing_bytes": 49364,
+        "tool_changes": 1,
+        "shared_prefix_lower_bounds": [
+          null,
+          1024,
+          1024,
+          5120
+        ]
+      }
+    },
+    "turns": 68,
+    "requests": 425
+  }
+}

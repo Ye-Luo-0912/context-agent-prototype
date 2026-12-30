@@ -676,6 +676,25 @@ mode extends `adaptive` and is off by default.
   stay out of direct route comparisons. Optional space estimates and
   earlier measured cache reads are distinct from available credit.
   See [forecasts and feedback](AGENT_RUNTIME_SESSION.md#让模型核对自己对取证成本的预判).
+- An opted-in owner can use `pause_case` and `recheck_case` with the
+  current candidate and its listed `case_index`. This preserves the
+  remaining practice and its reports. Recheck needs current evidence.
+  A stored hold survives disabling forecasts. The local owner can still
+  recheck it in a deliberate session. Reviewed and direct answers are
+  compared only with matching questions, full evidence, serving profile
+  and initial expectation. Reports on other field sets remain separate.
+- With effort guidance, context blocks and context choices, the optional
+  `read_plan` can offer exact ranges from a first complete batch. Enable
+  `FOCUS_AGENT_READ_TOGETHER=1` to request `keep_lines=["quoted"]` on
+  every read of that initial batch or apply chosen ranges on a later
+  read. Enable `FOCUS_AGENT_READ_VIEW=1` for a separate view decision.
+  With an active range view, a background-marked auxiliary body can
+  give way to a reference after acknowledged delivery. This can shorten
+  a common prefix. Clearing the view does not erase evidence.
+- `tool_surface_planned.report.memory_discovery` can record the initial
+  deliberate index result, measured lookup time, packing and search
+  availability. Confirm actual consumption before interpreting a choice.
+  See [case controls and read priorities](AGENT_RUNTIME_SESSION.md#按交付结果调整分组与读取范围).
 - On eligible inspections, `evidence_pace.effort` can offer a targeted
   check, a conditional independent review or an ordinary reply based on
   current originals, the remaining decision ceiling and the actual
