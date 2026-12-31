@@ -249,6 +249,48 @@ fn calibrate(
             guidance: "Earlier answers on this setup needed wider evidence or correction. Check whether a real caller changes this answer. Trace only a decisive gap.",
         });
     }
+    if !prior.needs_caution()
+        && prior.same_question.is_none()
+        && let Some(c) = prior.other_guides
+        && c.unless.is_some()
+        && expected == Some(c.predicted)
+    {
+        use crate::execution::task_notes::guide_outcomes::methods::calibration::lessons::Pattern;
+        match c.pattern {
+            Pattern::OriginalsCorrected if independent && actions >= 3 => {
+                return Some(Choice {
+                    reason: "other_guides_review_helped",
+                    action: "independent_if_needed",
+                    guidance: "On two other guides only reviewed answers were rated useful. Check the rule's exception and this case first. If a material inference remains disputed, consider a neutral independent check.",
+                });
+            }
+            Pattern::OriginalsCorrected => {
+                return Some(Choice {
+                    reason: "other_guides_review_limited",
+                    action: "compare_sources",
+                    guidance: "Answers on other sources needed correction without review. Check the decisive branch yourself. Preserve time to reply and state unresolved uncertainty.",
+                });
+            }
+            Pattern::ReviewCorrected => {
+                return Some(Choice {
+                    reason: "other_guides_review_corrected",
+                    action: "compare_sources",
+                    guidance: "Reviewed answers on two other guides needed correction. Check the guard and the current branch yourself, including after any required review.",
+                });
+            }
+            Pattern::BothWorked
+                if c.reviewed_rounds > c.originals_rounds
+                    && expected == Some(Expect::Independent) =>
+            {
+                return Some(Choice {
+                    reason: "other_guides_review_cost",
+                    action: "compare_sources",
+                    guidance: "Both routes worked elsewhere. Independent review took more decisions. Keep required checks. Ask what a further optional review could settle here.",
+                });
+            }
+            _ => {}
+        }
+    }
     if expected == Some(Expect::Independent) || prior.checked_corrected > 0 {
         if actions >= 3 && independent && prior.independent_corrected == 0 {
             return Some(Choice {
@@ -600,6 +642,81 @@ impl RuntimeActor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn guide_cross_task_rule_needs_visible_guard_current_forecast_and_real_review_room() {
+        use crate::execution::task_notes::guide_outcomes::methods::calibration::{
+            Experience,
+            lessons::{Across, Pattern},
+        };
+        use agent_contracts::{GuideExpectation as E, GuideStrategyGuard as Guard};
+        let mut across = Across {
+            pairs: 2,
+            predicted: E::Originals,
+            pattern: Pattern::OriginalsCorrected,
+            originals_rounds: 4,
+            reviewed_rounds: 10,
+            child_rounds: 4,
+            unless: None,
+            receipt: None,
+        };
+        let advice = |view, forecast, rounds, available| {
+            calibrate(
+                Experience {
+                    other_guides: Some(view),
+                    ..Default::default()
+                },
+                forecast,
+                rounds,
+                available,
+                true,
+            )
+        };
+        let forecast = Some(E::Originals);
+        assert!(advice(across, forecast, 4, true).is_none());
+        across.unless = Some(Guard::DifferentConditions);
+        assert!(advice(across, None, 4, true).is_none());
+        assert_eq!(
+            advice(across, Some(E::Check), 4, true).unwrap().reason,
+            "check_forecast"
+        );
+        for (n, allowed) in [(1, true), (2, true), (5, false)] {
+            assert_eq!(
+                advice(across, forecast, n, allowed).unwrap().action,
+                "compare_sources"
+            );
+        }
+        assert_eq!(
+            advice(across, forecast, 3, true).unwrap().action,
+            "independent_if_needed"
+        );
+        across.pattern = Pattern::Mixed;
+        assert!(advice(across, forecast, 5, true).is_none());
+        across.pattern = Pattern::ReviewCorrected;
+        assert_eq!(
+            advice(across, forecast, 3, true).unwrap().reason,
+            "other_guides_review_corrected"
+        );
+        across.pattern = Pattern::BothWorked;
+        across.predicted = E::Independent;
+        assert_eq!(
+            advice(across, Some(E::Independent), 3, true)
+                .unwrap()
+                .reason,
+            "other_guides_review_cost"
+        );
+        let caution = Experience {
+            other_guides: Some(across),
+            independent_corrected: 1,
+            ..Default::default()
+        };
+        assert_eq!(
+            calibrate(caution, Some(E::Independent), 5, true, true)
+                .unwrap()
+                .reason,
+            "review_needed_correction"
+        );
+    }
+
     #[test]
     fn guide_calibration_reserves_reply_and_challenges_disputed_review() {
         use crate::execution::task_notes::guide_outcomes::methods::calibration::Experience;

@@ -493,6 +493,112 @@ pub(in crate::actor) async fn confirmed_inputs(
     )
 }
 
+/// Verify each historical comparison against its own publication, then
+/// perform one bounded check of all files. Never infer independence from
+/// different titles, aliases of the same path or duplicated file bodies.
+pub(in crate::actor) async fn confirmed_comparisons(
+    services: &RuntimeServices,
+    sources: crate::execution::task_notes::guide_outcomes::methods::calibration::lessons::Sources,
+    reader: Option<(Key, ContentDigest)>,
+) -> bool {
+    let until = Instant::now() + std::time::Duration::from_millis(100);
+    let verify = async {
+        let mut ids = std::collections::HashSet::new();
+        let mut sets = Vec::new();
+        for (key, inputs) in sources.0.into_iter().chain(reader) {
+            if !ids.insert(key.memory_id) {
+                return None;
+            }
+            let guide = head(services, key.memory_id, key.revision, until)
+                .await
+                .ok()?;
+            if guide.key != key {
+                return None;
+            }
+            sets.push((guide.files, inputs));
+        }
+        let expected = comparison_files(sets)?;
+        check_versions(services, &expected, until).await.ok()
+    };
+    matches!(tokio::time::timeout_at(until, verify).await, Ok(Some(())))
+}
+
+fn comparison_files(
+    sets: Vec<(Vec<FileBodyWindow>, ContentDigest)>,
+) -> Option<std::collections::BTreeMap<String, Option<String>>> {
+    use crate::execution::task_notes::guide_outcomes::results::inputs;
+    if !(2..=3).contains(&sets.len()) {
+        return None;
+    }
+    let mut names = std::collections::HashSet::new();
+    let mut versions = std::collections::HashSet::new();
+    let mut expected = std::collections::BTreeMap::new();
+    for (files, digest) in sets {
+        if !(2..=MAX_TASK_NOTE_SOURCES).contains(&files.len())
+            || inputs(
+                files
+                    .iter()
+                    .map(|w| (w.path.as_str(), w.revision.as_deref().unwrap_or_default())),
+            )? != digest
+        {
+            return None;
+        }
+        let mut here = std::collections::HashSet::new();
+        for w in files {
+            let revision = w.revision?;
+            if !names.insert(w.path.to_lowercase()) || versions.contains(&revision) {
+                return None;
+            }
+            here.insert(revision.clone());
+            expected.insert(w.path, Some(revision));
+        }
+        versions.extend(here);
+    }
+    Some(expected)
+}
+
+#[test]
+fn guide_review_comparisons_reject_mirrors_overlaps_and_wrong_inputs_on_either_side() {
+    let pair = |left: &str, right: &str, a: &str, b: &str| {
+        let files = [(left, a), (right, b)]
+            .into_iter()
+            .map(|(path, text)| FileBodyWindow {
+                path: path.into(),
+                revision: Some(ContentDigest::sha256_bytes(text.as_bytes()).to_string()),
+                complete: true,
+                covers_file: true,
+                start_line: Some(1),
+                end_line: Some(6),
+            })
+            .collect::<Vec<_>>();
+        let digest = crate::execution::task_notes::guide_outcomes::results::inputs(
+            files
+                .iter()
+                .map(|w| (w.path.as_str(), w.revision.as_deref().unwrap())),
+        )
+        .unwrap();
+        (files, digest)
+    };
+    let original = pair("a", "b", "one", "two");
+    let other = pair("c", "d", "three", "four");
+    let current = pair("e", "f", "five", "six");
+    assert_eq!(
+        comparison_files(vec![original.clone(), other.clone(), current.clone()])
+            .unwrap()
+            .len(),
+        6
+    );
+    for bad in [
+        pair("A", "g", "seven", "eight"),
+        pair("x", "y", "two", "copy"),
+        (current.0.clone(), other.1),
+        pair("u", "U", "first", "second"),
+    ] {
+        assert!(comparison_files(vec![original.clone(), bad.clone()]).is_none());
+        assert!(comparison_files(vec![original.clone(), other.clone(), bad]).is_none());
+    }
+}
+
 async fn confirm_sources(
     services: &RuntimeServices,
     keys: &[Key],
@@ -512,6 +618,15 @@ async fn confirm_sources(
             }
         }
     }
+    check_versions(services, &expected, until).await?;
+    Ok(expected)
+}
+
+async fn check_versions(
+    services: &RuntimeServices,
+    expected: &std::collections::BTreeMap<String, Option<String>>,
+    until: Instant,
+) -> AgentResult<()> {
     let observed = check_resource_revisions_until(
         services.resource_version_oracle().ok_or_else(unavailable)?,
         expected.keys().cloned().collect(),
@@ -525,7 +640,7 @@ async fn confirm_sources(
     {
         return Err(unavailable());
     }
-    Ok(expected)
+    Ok(())
 }
 
 /// Consider only the same source set. Both guides must add a location.

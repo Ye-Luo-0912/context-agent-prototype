@@ -199,7 +199,8 @@ impl ActiveTurn {
         {
             return None;
         }
-        let profile = self.received_method(owner)?.calibration?.profile;
+        let seen = self.received_method(owner)?.calibration?;
+        let profile = seen.profile;
         let TurnFrameStep::AssistantToolCalls { calls, .. } =
             self.turn_frame.steps.get(trace.through)?
         else {
@@ -218,7 +219,16 @@ impl ActiveTurn {
             "independent" => agent_contracts::GuideExpectation::Independent,
             _ => return None,
         };
-        Some(Forecast { profile, expected })
+        let review_rule = seen
+            .experience
+            .other_guides
+            .filter(|v| v.unless.is_some() && v.predicted == expected)
+            .and_then(|v| v.receipt);
+        Some(Forecast {
+            profile,
+            expected,
+            review_rule,
+        })
     }
     fn pending_expansion(&self, owner: TaskId, input: &ModelInput) -> Option<Box<Expansion>> {
         let usage = self.received_method(owner)?.exposure.as_ref()?;

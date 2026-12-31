@@ -1,4 +1,5 @@
 use super::*;
+mod review_rules;
 use crate::execution::task_notes::guide_outcomes::methods::calibration::{
     Experience, Forecast, Reviewed, Reviews,
 };
@@ -9,6 +10,7 @@ fn predicted(rows: &[Outcome], q: &str, search: bool) -> Outcome {
     r.method_use.as_mut().unwrap().forecast = Some(Box::new(Forecast {
         profile: digest("current"),
         expected: Expect::Originals,
+        review_rule: None,
     }));
     assert!(r.valid());
     r

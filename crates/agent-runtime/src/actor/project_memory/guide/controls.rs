@@ -520,6 +520,8 @@ impl ActiveTurn {
                 | GuideLearningAction::KeepMethod
                 | GuideLearningAction::GeneralizeMethod
                 | GuideLearningAction::WithdrawStrategy
+                | GuideLearningAction::DistillReviewRule
+                | GuideLearningAction::WithdrawReviewRule
                 | GuideLearningAction::PauseMethod
                 | GuideLearningAction::PauseCase
                 | GuideLearningAction::RecheckCase
@@ -570,6 +572,26 @@ impl ActiveTurn {
                     .execution
                     .task_notes
                     .prepare_method_control(*sample, *menu, operation_id, state)
+                    .ok_or_else(missing);
+            }
+            if matches!(
+                action,
+                GuideLearningAction::DistillReviewRule | GuideLearningAction::WithdrawReviewRule
+            ) {
+                let proposal = if action == GuideLearningAction::DistillReviewRule {
+                    Some((
+                        *allowed.rule.as_deref().ok_or_else(missing)?,
+                        strategy.as_deref().ok_or_else(missing)?,
+                    ))
+                } else if allowed.withdraw_rule {
+                    None
+                } else {
+                    return Err(missing());
+                };
+                return self
+                    .execution
+                    .task_notes
+                    .prepare_review_rule(*sample, *menu, operation_id, proposal)
                     .ok_or_else(missing);
             }
             if matches!(

@@ -3,6 +3,7 @@
 //! rolling observation window. They never change the public head.
 use super::*;
 use agent_contracts::GuideLearningAction;
+use guide_outcomes::methods::calibration::lessons;
 use observations::Key;
 
 const MAX_HOLDS: usize = 8;
@@ -70,6 +71,7 @@ pub(crate) struct Change {
     pub strategy: Option<agent_contracts::GuideStrategyEdit>,
     pub verify_check: Option<guide_outcomes::results::Check>,
     pub verify_inputs: Option<ContentDigest>,
+    pub verify_rule: Option<Box<lessons::Sources>>,
     holds: Holds,
     history: guide_history::History,
     outcomes: guide_outcomes::History,
@@ -250,6 +252,7 @@ impl TaskNotes {
             method_decision: Some(decision),
             method_control: None,
             method_review: None,
+            verify_rule: None,
             strategy: None,
             method: None,
             trial: None,
@@ -283,9 +286,47 @@ impl TaskNotes {
             method_decision: None,
             method_control: None,
             method_review: Some(review),
+            verify_rule: None,
             strategy: None,
             verify_inputs: Some(inputs),
             verify_check: check,
+            holds: self.guide_learning.clone(),
+            history: self.guide_history.clone(),
+            outcomes,
+        })
+    }
+
+    pub(crate) fn prepare_review_rule(
+        &self,
+        sample: Sample,
+        menu: guide_outcomes::methods::Menu,
+        id: agent_contracts::OperationId,
+        proposal: Option<(lessons::Candidate, &agent_contracts::GuideStrategy)>,
+    ) -> Option<Change> {
+        if !self.samples(sample.owner).contains(&sample)
+            || self.guide_learning.paused(sample.key)
+            || (proposal.is_some() && sample.state.is_some())
+        {
+            return None;
+        }
+        let mut outcomes = self.guide_outcomes.clone();
+        let edit = outcomes.change_rule(sample.owner, sample.key, menu, id, proposal)?;
+        Some(Change {
+            sample,
+            action: if proposal.is_some() {
+                GuideLearningAction::DistillReviewRule
+            } else {
+                GuideLearningAction::WithdrawReviewRule
+            },
+            strategy: Some(edit),
+            verify_rule: proposal.map(|(p, _)| Box::new(p.sources)),
+            verify_inputs: None,
+            verify_check: None,
+            trial: None,
+            method: None,
+            method_decision: None,
+            method_control: None,
+            method_review: None,
             holds: self.guide_learning.clone(),
             history: self.guide_history.clone(),
             outcomes,
@@ -315,6 +356,7 @@ impl TaskNotes {
             } else {
                 GuideLearningAction::WithdrawStrategy
             },
+            verify_rule: None,
             strategy: Some(strategy),
             verify_inputs,
             verify_check: None,
@@ -386,6 +428,7 @@ impl TaskNotes {
             method_decision: None,
             method_control: Some(control),
             method_review: None,
+            verify_rule: None,
             strategy: None,
             verify_inputs,
             verify_check,
@@ -420,6 +463,7 @@ impl TaskNotes {
             method: Some(edit.stamp),
             method_control: None,
             method_review: None,
+            verify_rule: None,
             strategy: None,
             method_decision: None,
             verify_inputs: edit.inputs,
@@ -460,6 +504,7 @@ impl TaskNotes {
             trial: Some(trial),
             method_control: None,
             method_review: None,
+            verify_rule: None,
             strategy: None,
             method_decision: None,
             method: None,
@@ -530,6 +575,7 @@ impl TaskNotes {
             outcomes,
             method_control: None,
             method_review: None,
+            verify_rule: None,
             strategy: None,
         })
     }

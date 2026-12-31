@@ -6,6 +6,125 @@ use crate::actor::read_view;
 use crate::execution::body_cache::compact_whole_read;
 use std::collections::BTreeSet;
 
+/// Look for a call-shaped name in a chosen interval that occurs again
+/// outside it. There is no parser or claim that either site is a definition.
+/// Keep all names private and return only a possible wider line range.
+fn repeated_calls(text: &str, lo: u32, hi: u32) -> Option<(u32, u32)> {
+    fn names(line: &str) -> impl Iterator<Item = &str> {
+        line.match_indices('(').filter_map(|(i, _)| {
+            let word = line[..i]
+                .trim_end()
+                .rsplit(|c: char| !c.is_alphanumeric() && c != '_')
+                .next()?;
+            ((3..=64).contains(&word.len())
+                && word.starts_with(|c: char| c.is_alphabetic() || c == '_'))
+            .then_some(word)
+        })
+    }
+    let mut inside = BTreeSet::new();
+    for line in text
+        .lines()
+        .skip((lo - 1) as usize)
+        .take((hi - lo + 1) as usize)
+    {
+        for name in names(line) {
+            inside.insert(name);
+            if inside.len() > 64 {
+                return None;
+            }
+        }
+    }
+    if inside.is_empty() {
+        return None;
+    }
+    let mut expanded = (lo, hi);
+    let mut end = 0;
+    for (i, line) in text.lines().enumerate() {
+        end = u32::try_from(i + 1).ok()?;
+        if !(lo..=hi).contains(&end) && names(line).any(|w| inside.contains(w)) {
+            expanded.0 = expanded.0.min(end.saturating_sub(2).max(1));
+            expanded.1 = expanded.1.max(end.saturating_add(2));
+        }
+    }
+    expanded.1 = expanded.1.min(end);
+    (expanded != (lo, hi)).then_some(expanded)
+}
+
+impl ActiveTurn {
+    /// Subordinate to coverage, existing constraints and the ordinary reply
+    /// reserve. Omit an unaffordable expansion rather than providing a
+    /// partially valid read command.
+    pub(in crate::actor) fn quoted_gap(
+        &self,
+        input: &ModelInput,
+        visible: &[FileBodyWindow],
+        selected: &[FileBodyWindow],
+    ) -> Option<serde_json::Value> {
+        let start = self
+            .project_recall
+            .directive_start(self.execution.directive_revision)?;
+        let steps = self.turn_frame.steps.get(start..)?;
+        let calls = sources::recent_batch(self, input, visible)?;
+        if calls.len() != selected.len()
+            || steps.len() != calls.len() + 1
+            || input.turn_frame.user_message != self.turn_frame.user_message
+            || calls
+                .iter()
+                .any(|c| c.arguments["keep_lines"] != json!(["quoted"]))
+            || !input.tool_schemas.iter().any(|s| {
+                s.name == "fs.read"
+                    && s.risk == ToolRisk::ReadOnly
+                    && s.input_schema["properties"]["keep_lines"]["items"]["type"] == "string"
+            })
+        {
+            return None;
+        }
+        let mut prior = Vec::new();
+        let mut wider = Vec::new();
+        let mut changes = Vec::new();
+        sources::original_batch(self, steps, |w, out| {
+            if !super::super::startup::plain_path(&w.path) || out.model_content.len() > 32 * 1024 {
+                return None;
+            }
+            let (i, original) = selected
+                .iter()
+                .enumerate()
+                .find(|(_, o)| o.path == w.path && o.revision == w.revision)?;
+            let (a, b) = (original.start_line?, original.end_line?);
+            if a == 0 || a > b || b > w.end_line? {
+                return None;
+            }
+            let body = compact_whole_read(w, &out.model_content)?;
+            let (lo, hi) = if let Some(span) = repeated_calls(&body, a, b) {
+                changes.push([i as u32, span.0, span.1]);
+                span
+            } else {
+                (a, b)
+            };
+            prior.push(json!(format!("{}:{a}-{b}", w.path)));
+            wider.push(json!(format!("{}:{lo}-{hi}", w.path)));
+            Some(())
+        })?;
+        if changes.is_empty() {
+            return None;
+        }
+        let before = read_view::selection_size(self, &prior)?;
+        let mut detail = if let Some(after) = read_view::selection_size(self, &wider) {
+            json!({"on_next_read":{"keep_lines":wider},"excerpt_bytes":[before,after]})
+        } else {
+            json!({"wider_ranges_do_not_fit":true,"file_index_and_span":changes})
+        };
+        if let Some((_, total, cached)) = self
+            .project_recall
+            .prior_parent_cache
+            .filter(|(rev, _, _)| *rev == self.execution.directive_revision)
+        {
+            detail["previous_parent_input"] = json!({"total":total,"cached":cached});
+        }
+        Some(detail)
+    }
+}
+
 fn span<'a>(
     text: &str,
     names: &BTreeSet<&'a str>,
@@ -173,6 +292,22 @@ impl RuntimeActor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn guide_read_plan_expands_repeated_names_without_asserting_an_override() {
+        let s = "def assign(weekend):\n return 'x'\n\n\nprior = assign\ndef assign(flag):\n return prior(flag)\n";
+        assert_eq!(repeated_calls(s, 1, 2), Some((1, 7)));
+        assert_eq!(repeated_calls(s, 6, 7), Some((1, 7)));
+        assert_eq!(repeated_calls(s, 1, 7), None);
+        assert_eq!(
+            repeated_calls("pick(x)\nrepick(x)\npickable(a)\npick", 1, 1),
+            None
+        );
+        assert_eq!(
+            repeated_calls("展示路径(a)\n\n\n展示路径 (b)", 1, 1),
+            Some((1, 4))
+        );
+    }
+
     #[test]
     fn guide_read_plan_includes_separated_mentions_and_refuses_missing_names() {
         let names = BTreeSet::from(["rate", "tax"]);

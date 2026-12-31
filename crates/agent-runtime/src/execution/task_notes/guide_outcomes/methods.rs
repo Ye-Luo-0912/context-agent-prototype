@@ -103,6 +103,8 @@ pub(crate) struct Method {
     watched: Vec<ContentDigest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     strategy: Option<Box<strategy::Proposal>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    review_rule: Option<Box<calibration::lessons::Rule>>,
     /// Earlier non-authoring edits whose latest marker has been replaced.
     #[serde(default, skip_serializing_if = "returns::zero")]
     prior_actions: u64,
@@ -259,6 +261,7 @@ pub(crate) struct Menu {
     pub case_count: usize,
     reviewed: Option<OperationId>,
     strategy: Option<OperationId>,
+    review_rule: Option<OperationId>,
     pub delayed: bool,
 }
 
@@ -303,6 +306,11 @@ impl History {
                 {
                     return false;
                 }
+                if let Some(rule) = &m.review_rule
+                    && !ids.insert(rule.edit.id)
+                {
+                    return false;
+                }
                 if let Some(a) = &m.reviewed
                     && !ids.insert(a.id)
                 {
@@ -341,6 +349,7 @@ impl History {
             case_count: 0,
             reviewed: None,
             strategy: None,
+            review_rule: None,
             delayed: false,
         };
         for r in self
@@ -360,6 +369,7 @@ impl History {
                 m.reviewed = method.reviewed.as_ref().map(|r| r.id);
                 m.delayed = !method.watched.is_empty();
                 m.strategy = method.strategy.as_ref().map(|s| s.edit.id);
+                m.review_rule = method.review_rule.as_ref().map(|s| s.edit.id);
             }
             if !paused
                 && m.source.is_none()

@@ -2171,6 +2171,7 @@ impl RuntimeActor {
                 self.services.named_views(),
                 self.services.resource_version_oracle().is_some(),
                 self.mixed_read_view(),
+                self.services.view_evidence() && self.checkpoint_store().is_some(),
             );
         }
         if self.services.read_together()
@@ -4393,20 +4394,26 @@ impl RuntimeActor {
         let mut read_hint_included = false;
         if self.services.read_together()
             && let Some(turn) = self.state.turn.as_ref()
-            && let Some((message, hint)) = super::read_view::read_note(
+            && let Some((message, hint, fallback)) = super::read_view::read_note(
                 turn,
-                &final_inputs.actual.input.tool_schemas,
+                &final_inputs.actual.input,
                 &final_inputs.actual.body_cache_stats.file_body_windows,
                 self.services.effort_profile().is_some() && self.services.context_choices,
+                || !turn.autonomous_review_pending && self.trial_room().is_some_and(|r| r.0 > 0),
             )
         {
-            let priced =
-                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
-                    self.closeout_body_bytes(input)
-                });
-            read_hint_included =
-                final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut())
-                    && hint;
+            for option in std::iter::once(message).chain(fallback) {
+                let priced = final_inputs.price_state_note(
+                    option,
+                    extra_note_limit,
+                    wire.as_ref(),
+                    |input| self.closeout_body_bytes(input),
+                );
+                if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                    read_hint_included = hint;
+                    break;
+                }
+            }
         }
         let mut mapped_reads = false;
         let mut recalled_lines = Vec::new();

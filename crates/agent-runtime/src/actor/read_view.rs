@@ -35,11 +35,25 @@ struct Request {
     focus: Option<Vec<String>>,
     background: Option<Vec<String>>,
     ranges: Option<Vec<ranges::LineRange>>,
+    #[serde(default, deserialize_with = "explicit_plan")]
+    remember_lines: Option<Vec<ranges::LineRange>>,
     name: Option<String>,
     question: Option<String>,
 }
 
-pub(super) fn offer(spec: &mut ToolSpec, named: bool, allow_ranges: bool, allow_background: bool) {
+fn explicit_plan<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Vec<ranges::LineRange>>, D::Error> {
+    Vec::deserialize(d).map(Some)
+}
+
+pub(super) fn offer(
+    spec: &mut ToolSpec,
+    named: bool,
+    allow_ranges: bool,
+    allow_background: bool,
+    allow_plan: bool,
+) {
     let props = &mut spec.input_schema["properties"];
     let Some(ops) = props["op"]["enum"].as_array_mut() else {
         return;
@@ -65,6 +79,14 @@ pub(super) fn offer(spec: &mut ToolSpec, named: bool, allow_ranges: bool, allow_
     }
     if allow_ranges {
         props["ranges"] = ranges::schema();
+        if named && allow_plan {
+            let mut plan = ranges::schema();
+            plan["minItems"] = json!(1);
+            plan["description"] = json!(
+                "op=view with name and optional question only. Save references at commit. On a later mention of this name prefer these lines if current. One interval of 1-9 lines per visible whole file (>=2048 bytes), under half and <=1536 bytes each, 64 lines/4096 bytes total."
+            );
+            props["remember_lines"] = plan;
+        }
         if allow_background {
             props["ranges"]["description"] = json!(
                 "op=view with ranges. Optionally background other paths as references. One interval per file, 8 paths, 64 lines, 4096 bytes. Replaces this turn's view. [] alone clears."
@@ -124,12 +146,78 @@ pub(super) fn selections(turn: &ActiveTurn) -> &[Investigation] {
         .unwrap_or(&turn.execution.investigations)
 }
 
+/// Reuse the native range binder, but save exact full-page references.
+/// Only the interval is optional on a future, explicitly named question.
+/// The current request keeps the original page and its normal protections.
+fn remember(
+    turn: &ActiveTurn,
+    previous: &[TurnFrameStep],
+    name: String,
+    question: Option<String>,
+    ranges: Vec<ranges::LineRange>,
+    task_id: agent_contracts::TaskId,
+    input_id: agent_contracts::RuntimeInputId,
+) -> Result<Selection, &'static str> {
+    use crate::execution::read_views::Citation;
+    let pressure = &turn.view_usage.pressure;
+    if ranges.is_empty() || pressure.consumed_steps() != previous.len() {
+        return Err("Plan lines only from whole originals in the last received request");
+    }
+    let mut entry = Investigation {
+        task_id,
+        input_id,
+        name,
+        question,
+        view: ReadView::default(),
+        citations: vec![],
+        planned: vec![],
+    };
+    ranges::bind_resolved(ranges, |r| {
+        let (out, source) = ranges::source_page(previous, &turn.execution, r, None)?;
+        let c = Citation {
+            slot: entry.view.focus.len(),
+            first: r.start_line,
+            last: r.end_line,
+        };
+        if !source.covers_file || !pressure.previous().contains(&source) {
+            return Err("Plan lines only from whole originals in the last received request");
+        }
+        if !super::view_evidence::can_plan(&source, &out.model_content, c) {
+            return Err(
+                "Choose 1-9 lines under half of a visible full file of at least 2048 bytes, up to 1536 bytes per selection",
+            );
+        }
+        entry.view.focus.push(source.clone());
+        entry.planned.push(c);
+        Ok((out, source))
+    })?;
+    validate_entry(turn, &entry)?;
+    Ok(Selection {
+        view: entry.view.clone(),
+        named: Some(entry),
+        save: true,
+        ranges: false,
+    })
+}
+
+fn validate_entry(turn: &ActiveTurn, entry: &Investigation) -> Result<(), &'static str> {
+    if !entry.valid() {
+        return Err("Named views require a nonempty focus and a bounded question");
+    }
+    if selections(turn).len() >= MAX_VIEWS && !selections(turn).iter().any(|v| v.name == entry.name)
+    {
+        return Err("Four task views already exist. Replace one by name");
+    }
+    Ok(())
+}
+
 fn bind(
     turn: &ActiveTurn,
     identity: &ToolOperationIdentity,
     source: Option<agent_contracts::RuntimeInputId>,
     allow_ranges: bool,
     allow_background: bool,
+    allow_plan: bool,
 ) -> Result<Selection, &'static str> {
     let steps = &turn.turn_frame.steps;
     let batch = steps
@@ -152,6 +240,26 @@ fn bind(
         serde_json::from_value(call.arguments.clone()).map_err(|_| "Invalid view fields")?;
     if args.op != "view" || (args.question.is_some() && args.name.is_none()) {
         return Err("Invalid view request");
+    }
+    if let Some(plan) = args.remember_lines {
+        if !allow_plan
+            || !allow_ranges
+            || calls.len() != 1
+            || args.ranges.is_some()
+            || args.focus.is_some()
+            || args.background.is_some()
+        {
+            return Err("Save planned lines in a separate offered named view");
+        }
+        return remember(
+            turn,
+            &steps[..batch],
+            args.name.ok_or("Missing view name")?,
+            args.question,
+            plan,
+            identity.task_id.ok_or("No active task")?,
+            source.ok_or("No active user input")?,
+        );
     }
     if let Some(ranges) = args.ranges {
         if !allow_ranges
@@ -259,16 +367,10 @@ fn bind(
             name,
             question: args.question,
             citations: Vec::new(),
+            planned: Vec::new(),
             view: view.clone(),
         };
-        if !entry.valid() {
-            return Err("Named views require a nonempty focus and a bounded question");
-        }
-        if selections(turn).len() >= MAX_VIEWS
-            && !selections(turn).iter().any(|v| v.name == entry.name)
-        {
-            return Err("Four task views already exist. Replace one by name");
-        }
+        validate_entry(turn, &entry)?;
         Some(entry)
     } else {
         None
@@ -393,8 +495,21 @@ impl RuntimeActor {
                     .tool_surface
                     .as_ref()
                     .is_some_and(|s| s.specs.iter().any(selection::offered));
-            let selected = bind(turn, id, source, allow_ranges, allow_background)?;
+            let allow_plan = self.services.view_evidence()
+                && self.checkpoint_store().is_some()
+                && turn.tool_surface.as_ref().is_some_and(|s| {
+                    s.specs.iter().any(|spec| {
+                        spec.name == CONTEXT_MANAGE
+                            && spec.input_schema["properties"]["remember_lines"]["type"] == "array"
+                            && spec.input_schema["properties"]["name"]["type"] == "string"
+                    })
+                });
+            let selected = bind(turn, id, source, allow_ranges, allow_background, allow_plan)?;
             let text = match &selected.named {
+                Some(v) if !v.planned.is_empty()=>json!({"name":v.name,"question":v.question,
+                    "selection":selected.view,"planned_lines":v.planned.iter().map(|c|[c.first,c.last]).collect::<Vec<_>>(),
+                    "scope":"Only references. Mention the name on a later question to prefer these lines when retained and current.",
+                    "state":if selected.save {"staged_until_turn_commit"} else {"selected"}}).to_string(),
                 Some(v)=>json!({"name":v.name,"question":v.question,
                     "selection":selected.view, "state":if selected.save {"staged_until_turn_commit"} else {"selected"}}).to_string(),
                 None if selected.ranges && !selected.view.background.is_empty() => json!({

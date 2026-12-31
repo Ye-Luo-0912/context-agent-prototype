@@ -80,6 +80,7 @@ impl Method {
             .saturating_add(self.reviewed.as_ref().map_or(0, |a| a.revision))
             .saturating_add(self.control.as_ref().map_or(0, |c| c.revision))
             .saturating_add(self.strategy.as_ref().map_or(0, |p| p.edit.revision))
+            .saturating_add(self.review_rule.as_ref().map_or(0, |p| p.edit.revision))
     }
     pub(super) fn clear_review(&mut self) {
         if let Some(old) = self.reviewed.take() {

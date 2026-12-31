@@ -11,6 +11,9 @@ use std::collections::{HashMap, VecDeque};
 pub(crate) struct Forecast {
     pub profile: ContentDigest,
     pub expected: GuideExpectation,
+    /// Acknowledged, same-forecast exposure. No claim of adherence or success.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_rule: Option<ContentDigest>,
 }
 
 impl Forecast {
@@ -18,6 +21,7 @@ impl Forecast {
         let m = r.method_use.as_deref()?;
         let g = r.grounding.as_deref()?;
         if self.profile.as_bytes() == &[0; 32]
+            || self.review_rule.is_some_and(|id| id.as_bytes() == &[0; 32])
             || r.route != Route::Direct
             || m.ids.len() != 1
             || m.purpose.is_none()
@@ -88,6 +92,7 @@ struct Case {
     policy_since: Option<u64>,
 }
 mod comparisons;
+pub(crate) mod lessons;
 use comparisons::{Comparison, Sample};
 pub(crate) use comparisons::{Pair, Similar};
 impl Source {
@@ -156,6 +161,10 @@ impl Reviewed {
             && !self.turn.0.is_nil()
             && self.key.revision > 0
             && self.forecast.profile.as_bytes() != &[0; 32]
+            && self
+                .forecast
+                .review_rule
+                .is_none_or(|id| id.as_bytes() != &[0; 32])
             && self.case.as_bytes() != &[0; 32]
             && (3..=MAX_STEPS).contains(&self.parent_decisions)
             && (2..=agent_contracts::MAX_RESEARCH_DECISIONS)
@@ -267,6 +276,10 @@ pub(crate) struct Experience {
     pub same_question: Option<Pair>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub other_fields: Option<Similar>,
+    /// Separate observations from two other publications. These are never
+    /// votes for the current case, route, cost savings or correctness.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other_guides: Option<lessons::Across>,
     #[serde(skip_serializing_if = "zero")]
     pub expected_less: usize,
     #[serde(skip_serializing_if = "zero")]

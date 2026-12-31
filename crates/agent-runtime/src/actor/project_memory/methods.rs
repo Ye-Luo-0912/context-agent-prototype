@@ -229,6 +229,50 @@ impl RuntimeActor {
             return None;
         }
         let notes = &turn.execution.task_notes;
+        // A report after an acknowledged comparison may warrant revisiting
+        // the author's rule. It does not indict the underlying practice.
+        let mut comparisons = None;
+        for sample in notes
+            .samples(owner)
+            .into_iter()
+            .filter(|v| v.state.is_none())
+        {
+            let history = notes.shared_outcomes(sample.key);
+            let Some(menu) = history.menu(owner, sample.key, false) else {
+                continue;
+            };
+            if menu.parked() {
+                continue;
+            }
+            let Some(method) = menu
+                .existing
+                .and_then(|m| history.row(owner, sample.key, m.edit.basis_turn))
+                .and_then(|r| r.method.as_deref())
+                .filter(|m| m.review_principle().is_some())
+            else {
+                continue;
+            };
+            let Some(book) = comparisons
+                .get_or_insert_with(|| self.review_catalog(owner))
+                .as_ref()
+            else {
+                break;
+            };
+            let status = book.owner(method);
+            if status.later.corrected > 0 {
+                let content=json!({
+                    "reason":"later_review_rule_correction","counts":status.later,
+                    "tool":self.services.model_transport().model_tool_name("task.notes"),
+                    "op":"list","tool_rounds_at_most":rounds,"budget_basis":basis,
+                    "optional":"A later answer after seeing the comparison needed correction. Cause unknown. The rule is suspended. List to examine or withdraw it."
+                }).to_string();
+                if content.len() <= 512 {
+                    let mut message = ModelMessage::user(content);
+                    message.name = Some("method_attention".into());
+                    return Some(message);
+                }
+            }
+        }
         let (attention, work) = notes
             .samples(owner)
             .iter()
@@ -499,6 +543,11 @@ impl RuntimeActor {
                 if e != Default::default() {
                     body["same_profile"] = json!(e);
                 }
+                if e.other_guides.is_some() {
+                    body["optional"] = json!(
+                        "Two pairs on other guides. Reviewed rounds include child work. Check the guard and current evidence. No grades transfer."
+                    );
+                }
                 if e.same_question.is_some() && exposure.is_some() && review.expanded == 0 {
                     body["optional"] = json!(
                         "Same question and originals, two tasks. Reviewed rounds include the child. Decide from current evidence."
@@ -588,6 +637,16 @@ impl RuntimeActor {
             if c.experience.needs_caution() {
                 body["prior_gap"] = json!(true);
             }
+        }
+        // A crowded first packet cannot silently steer a later choice.
+        if let Some(c) = calibration.as_mut()
+            && body
+                .get("same_profile")
+                .and_then(|s| s.get("other_guides"))
+                .is_none()
+            && c.experience.other_guides.take().is_some()
+        {
+            body["optional"] = json!("Check the purpose and current evidence.");
         }
         let content = body.to_string();
         if content.len() > 768 {

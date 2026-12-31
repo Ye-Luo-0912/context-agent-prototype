@@ -217,6 +217,10 @@ pub enum GuideLearningAction {
     /// three independently evaluated cases of the same practice.
     GeneralizeMethod,
     WithdrawStrategy,
+    /// A separate hypothesis about the value of independent review on
+    /// two explicitly compared practices. Only its typed guard can travel.
+    DistillReviewRule,
+    WithdrawReviewRule,
     /// Decline to generalize this particular correction. Never grades
     /// the answer or withdraws a working method.
     SkipMethod,
@@ -651,6 +655,12 @@ struct TaskNoteArguments {
     rejected: Option<String>,
 }
 
+impl GuideLearningAction {
+    fn needs_strategy(self) -> bool {
+        matches!(self, Self::GeneralizeMethod | Self::DistillReviewRule)
+    }
+}
+
 fn case_argument(action: GuideLearningAction, index: Option<u8>) -> bool {
     match action {
         GuideLearningAction::PauseCase | GuideLearningAction::RecheckCase => {
@@ -678,7 +688,7 @@ impl TaskNoteArguments {
             let invalid = || {
                 AgentError::InvalidRequest(
                     if self.op == "manage_learning" {
-                        "Use the listed candidate and action. Match method to remember_method, skip_reason to skip_method, strategy to generalize_method, review_after to keep_method and case_index to pause_case or recheck_case."
+                        "Use the listed candidate and action. Match method to remember_method, skip_reason to skip_method, strategy to generalize_method or distill_review_rule, review_after to keep_method and case_index to pause_case or recheck_case."
                     } else {
                         "assess_guide takes only the current candidate and verdict"
                     }
@@ -714,8 +724,7 @@ impl TaskNoteArguments {
                     if !case_argument(action, self.case_index)
                         || (action == GuideLearningAction::RememberMethod) != self.method.is_some()
                         || (action == GuideLearningAction::SkipMethod) != self.skip_reason.is_some()
-                        || (action == GuideLearningAction::GeneralizeMethod)
-                            != self.strategy.is_some()
+                        || action.needs_strategy() != self.strategy.is_some()
                         || self.review_after.is_some_and(|n| {
                             action != GuideLearningAction::KeepMethod || !matches!(n, 2 | 4)
                         })
@@ -952,8 +961,10 @@ impl TaskNoteRequest {
                 }) {
                     return Err("Only keep_method can set review_after to 2 or 4.".into());
                 }
-                if (*action == GuideLearningAction::GeneralizeMethod) != strategy.is_some() {
-                    return Err("Only generalize_method requires strategy.".into());
+                if action.needs_strategy() != strategy.is_some() {
+                    return Err(
+                        "Only generalize_method and distill_review_rule require strategy.".into(),
+                    );
                 }
                 if let Some(strategy) = strategy {
                     strategy.validate()?;
@@ -1250,6 +1261,33 @@ mod tests {
         other = json!({"op":"list","case_index":2});
         assert!(TaskNoteRequest::from_tool_arguments(&other).is_err());
     }
+    #[test]
+    fn guide_review_rule_reuses_private_strategy_and_never_takes_source_ids() {
+        let parse = TaskNoteRequest::from_tool_arguments;
+        let mut op = json!({"op":"manage_learning","action":"distill_review_rule","candidate":"2".repeat(32)});
+        assert!(parse(&op).is_err());
+        let claim = json!({"principle":"Check disputed inferences.",
+            "counterexample":"Both readings can share a mistake.","unless":"different_conditions"});
+        op["strategy"] = claim;
+        let request = parse(&op).unwrap();
+        request.validate().unwrap();
+        assert_eq!(serde_json::to_value(&request).unwrap(), op);
+        for (k, v) in [
+            ("case_index", json!(0)),
+            ("review_after", json!(4)),
+            ("basis", json!("3".repeat(64))),
+            ("grade", json!("worked")),
+        ] {
+            let mut bad = op.clone();
+            bad[k] = v;
+            assert!(parse(&bad).is_err());
+        }
+        op["action"] = json!("withdraw_review_rule");
+        assert!(parse(&op).is_err());
+        op.as_object_mut().unwrap().remove("strategy");
+        parse(&op).unwrap().validate().unwrap();
+    }
+
     #[test]
     fn guide_method_review_timing_and_strategy_are_scoped_to_their_actions() {
         let read = TaskNoteRequest::from_tool_arguments;

@@ -480,8 +480,20 @@ impl RuntimeActor {
                 .task_id
                 .ok_or_else(|| AgentError::InvalidRequest("missing task".into()))?;
             let change = turn.prepare_learning_control(owner, &request, identity.operation_id)?;
+            if let Some(sources) = change.verify_rule.as_deref()
+                && !self
+                    .current_review_rule(owner, change.sample.key)
+                    .is_some_and(|p| {
+                        p.sources == *sources && change.strategy.is_some_and(|e| p.matches(e))
+                    })
+            {
+                return Err(AgentError::InvalidRequest(
+                    "The review comparisons changed. List again before distilling a rule.".into(),
+                ));
+            }
             if let Some(edit) = change.strategy
                 && edit.unless.is_some()
+                && change.action == agent_contracts::GuideLearningAction::GeneralizeMethod
                 && !self
                     .owner_method_review(owner, change.sample.key)
                     .and_then(|v| v.strategy.offer)
@@ -706,6 +718,11 @@ impl RuntimeActor {
                             && !super::project_memory::current_check(&services, expected).await
                         {
                             return Err(AgentError::InvalidRequest("The failed check needs the same registered recipe and project inputs.".into()));
+                        }
+                        if let Some(sources) = edit.verify_rule.as_deref()
+                            && !management::confirmed_comparisons(&services, *sources, None).await
+                        {
+                            return Err(AgentError::InvalidRequest("The review rule needs two distinct publications with current sources. Recheck the originals.".into()));
                         }
                         if let Some(expected) = edit.verify_inputs
                             && management::confirmed_inputs(&services, edit.sample.key).await
@@ -1180,6 +1197,13 @@ fn format_change_response(
             if let Some(edit) = change.strategy {
                 output.metadata["strategy"] = serde_json::json!({"revision":edit.revision,"withdrawn":edit.unless.is_none(),
                     "unless":edit.unless,"other_tasks_changed":false,"operator_feedback_changed":false});
+                if matches!(
+                    change.action,
+                    agent_contracts::GuideLearningAction::DistillReviewRule
+                        | agent_contracts::GuideLearningAction::WithdrawReviewRule
+                ) {
+                    output.metadata["strategy"]["scope"] = serde_json::json!("review_comparisons");
+                }
                 output.metadata["session_eligible"] =
                     serde_json::json!(edit.unless.is_some() && sample.state.is_none());
             }

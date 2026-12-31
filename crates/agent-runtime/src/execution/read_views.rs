@@ -35,6 +35,10 @@ pub struct Investigation {
     pub(crate) view: ReadView,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) citations: Vec<Citation>,
+    /// Intervals explicitly chosen by the reader for the next question.
+    /// They do not claim a later write, verification or completed result.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) planned: Vec<Citation>,
 }
 
 impl Investigation {
@@ -48,10 +52,20 @@ impl Investigation {
                 !q.trim().is_empty() && q.chars().count() <= 160 && !q.chars().any(char::is_control)
             })
             && !self.view.focus.is_empty()
+            && (self.planned.is_empty()
+                || self.view.background.is_empty()
+                    && self.planned.len() == self.view.focus.len()
+                    && self.planned.iter().enumerate().all(|(i, p)| p.slot == i)
+                    && self
+                        .planned
+                        .iter()
+                        .map(|p| u64::from(p.last.saturating_sub(p.first)) + 1)
+                        .sum::<u64>()
+                        <= 64)
             && self.citations.len() <= self.view.focus.len()
-            && self.citations.iter().all(|c| {
-                slots.insert(c.slot)
-                    && c.first > 0
+            && self.citations.iter().all(|c| slots.insert(c.slot))
+            && self.citations.iter().chain(&self.planned).all(|c| {
+                c.first > 0
                     && c.first <= c.last
                     && c.last - c.first < MAX_EXCERPT_LINES
                     && self.view.focus.get(c.slot).is_some_and(|w| {
@@ -110,6 +124,7 @@ mod tests {
             input_id: RuntimeInputId::new(),
             question: Some("Which records changed?".into()),
             citations: Vec::new(),
+            planned: Vec::new(),
             view: ReadView {
                 focus: vec![FileBodyWindow {
                     path: "data.txt".into(),
@@ -146,6 +161,56 @@ mod tests {
         let mut oversized = original;
         oversized.question = Some("查".repeat(161));
         assert!(!oversized.valid());
+    }
+
+    #[test]
+    fn guide_planned_lines_need_exact_whole_sources_and_are_not_write_citations() {
+        let mut v = sample();
+        let interval = Citation {
+            slot: 0,
+            first: 6,
+            last: 9,
+        };
+        v.planned.push(interval);
+        assert!(!v.valid());
+        let w = &mut v.view.focus[0];
+        w.covers_file = true;
+        w.start_line = Some(1);
+        w.end_line = Some(25);
+        assert!(v.valid());
+        let encoded = serde_json::to_value(&v).unwrap();
+        assert!(encoded.get("citations").is_none());
+        assert_eq!(serde_json::from_value::<Investigation>(encoded).unwrap(), v);
+        for bad in [
+            Citation {
+                slot: 1,
+                ..interval
+            },
+            Citation {
+                first: 0,
+                ..interval
+            },
+            Citation {
+                first: 12,
+                ..interval
+            },
+            Citation {
+                last: 26,
+                ..interval
+            },
+            Citation {
+                last: 15,
+                ..interval
+            },
+        ] {
+            v.planned[0] = bad;
+            assert!(!v.valid());
+        }
+        v.planned[0] = interval;
+        v.planned.push(interval);
+        assert!(!v.valid());
+        v.planned.clear();
+        assert!(serde_json::to_value(&v).unwrap().get("planned").is_none());
     }
 
     #[test]

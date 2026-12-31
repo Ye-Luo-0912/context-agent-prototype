@@ -182,7 +182,7 @@ pub(super) fn selection(turn: &ActiveTurn, enabled: bool) -> Option<&Investigati
     // A unique explicit mention can retrieve old citations in a later
     // directive. An anonymous selection, including reset, always wins.
     let mut named = read_view::selections(turn).iter().filter(|v| {
-        !v.citations.is_empty()
+        (!v.citations.is_empty() || !v.planned.is_empty())
             && crate::execution::task_notes::mentions_note_id(
                 &turn.turn_frame.user_message,
                 &v.name,
@@ -273,6 +273,12 @@ fn slice(body: &str, c: Citation) -> Option<&str> {
         .then_some(excerpt)
 }
 
+/// Check the exact same size, line and byte constraints at save and
+/// restore. A plan never creates a citation from a model assertion.
+pub(super) fn can_plan(w: &FileBodyWindow, body: &str, plan: Citation) -> bool {
+    original(w, body).is_some_and(|raw| slice(&raw, plan).is_some())
+}
+
 fn written<'a>(turn: &'a ActiveTurn, output: &ToolOutput, digest: &str) -> Option<&'a str> {
     if !turn.view_usage.acknowledged
         || turn.view_usage.shown.is_empty()
@@ -351,12 +357,13 @@ fn current(turn: &ActiveTurn, w: &FileBodyWindow) -> bool {
     })
 }
 
-fn citation(turn: &ActiveTurn, v: &Investigation, w: &FileBodyWindow) -> Option<Citation> {
+fn excerpt_interval(turn: &ActiveTurn, v: &Investigation, w: &FileBodyWindow) -> Option<Citation> {
     if !turn.view_usage.used && read_view::active(turn).is_some() {
         return None;
     }
     v.citations
         .iter()
+        .chain(&v.planned)
         .copied()
         .find(|c| v.view.focus.get(c.slot) == Some(w))
 }
@@ -377,7 +384,7 @@ fn project(turn: &ActiveTurn, v: &Investigation, row: &mut ProtocolBodyRow) -> b
         return true;
     }
     row.view_focus = true;
-    let Some(c) = citation(turn, v, w) else {
+    let Some(c) = excerpt_interval(turn, v, w) else {
         return read_view::active(turn).is_some();
     };
     let Some(raw) = original(w, &row.body) else {
@@ -410,7 +417,7 @@ pub(super) fn project_rows(turn: &ActiveTurn, v: &Investigation, rows: &mut Vec<
         if let Some((_, true)) = extra.as_ref()
             && row.carried
             && row.window.as_ref().is_some_and(|w| {
-                turn.investigation_only.contains(w) && citation(turn, v, w).is_some()
+                turn.investigation_only.contains(w) && excerpt_interval(turn, v, w).is_some()
             })
         {
             return false;
@@ -442,7 +449,7 @@ pub(super) fn reference(
     if !turn.investigation_only.contains(w) || !turn.protocol_bodies.has_carried_window(w) {
         return None;
     }
-    slice(&raw, citation(turn, v, w)?)?;
+    slice(&raw, excerpt_interval(turn, v, w)?)?;
     Some(json!({"view":v.name,"body_in_this_entry":false}).to_string())
 }
 
@@ -461,7 +468,7 @@ pub(super) fn describe(
                 _ => "unconfirmed",
             }
         );
-    } else if let Some(c) = citation(turn, v, w)
+    } else if let Some(c) = excerpt_interval(turn, v, w)
         && visible.iter().any(|seen| {
             seen.path == w.path
                 && seen.revision == w.revision
@@ -472,6 +479,9 @@ pub(super) fn describe(
         })
     {
         row["excerpt_lines"] = json!([c.first, c.last]);
+        if !v.citations.contains(&c) {
+            row["basis"] = json!("reader_plan");
+        }
     }
     if let Some(selected) = &turn.view_usage.question {
         selected.describe(v, w, visible, row);

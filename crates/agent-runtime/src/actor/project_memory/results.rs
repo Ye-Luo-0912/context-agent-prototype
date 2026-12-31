@@ -374,7 +374,7 @@ impl RuntimeActor {
                 && let Some((mode, profile)) = self.services.effort_profile()
                 && self.checkpoint_store().is_some()
                 && !notes.guide_learning.paused(key)
-                && let Some(experience) = study.experience(
+                && let Some(mut experience) = study.experience(
                     review,
                     key,
                     profile,
@@ -389,6 +389,30 @@ impl RuntimeActor {
                         .filter_map(|t| Some((t.id, t.resume.task_notes.shared_reviews(key)?))),
                 )
             {
+                // Keep exact evidence, specific exceptions, and a committed
+                // within-method comparison ahead of any broader hypothesis.
+                if experience.same_question.is_none()
+                    && !experience.needs_caution()
+                    && !experience.can_shorten
+                    && !experience.reconsider_check
+                    && !experience.other_fields.is_some_and(|s| s.corrected > 0)
+                    && review.expanded == 0
+                    && review.value.read_first.is_none()
+                    && review.value.related.offer.is_none()
+                    && review.exposure().is_some()
+                    && notes.shared_reviews(key).is_some()
+                    && let Some((sources, summary)) = self
+                        .review_catalog(owner)
+                        .and_then(|c| c.for_reader(&study, key, review))
+                    && guide::management::confirmed_comparisons(
+                        &self.services,
+                        sources,
+                        Some((key, observed)),
+                    )
+                    .await
+                {
+                    experience.other_guides = Some(summary);
+                }
                 calibration = Some(super::methods::Calibration {
                     profile,
                     experience,

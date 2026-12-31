@@ -173,10 +173,12 @@ fn note(name: &str, data: Value) -> Option<ModelMessage> {
 
 pub(in crate::actor) fn read_note(
     turn: &ActiveTurn,
-    specs: &[ToolSpec],
+    input: &agent_contracts::ModelInput,
     windows: &[FileBodyWindow],
     describe_coverage: bool,
-) -> Option<(ModelMessage, bool)> {
+    can_read: impl FnOnce() -> bool,
+) -> Option<(ModelMessage, bool, Option<ModelMessage>)> {
+    let specs = &input.tool_schemas;
     let latest = &turn.turn_frame.steps[latest_batch(turn)?.0..];
     for step in latest.iter().rev() {
         if let TurnFrameStep::ToolResult { output, .. } = step
@@ -192,6 +194,7 @@ pub(in crate::actor) fn read_note(
                         json!({"applied":false,"view_unchanged":true,"reason":"Batch selection incomplete"}),
                     )?,
                     false,
+                    None,
                 ));
             }
             if describe_coverage
@@ -226,11 +229,47 @@ pub(in crate::actor) fn read_note(
                         "Check for omitted conditions. Replace or clear the selection if it no longer fits the task."
                     );
                 }
+                if status["selection"] == "quoted_mentions"
+                    && selected.len() == shown
+                    && can_read()
+                    && let Some(gap) = turn.quoted_gap(input, windows, selected)
+                {
+                    let mut wider = receipt.clone();
+                    wider["optional"] = json!(if gap.get("on_next_read").is_some() {
+                        "A call name recurs outside the lines. Check whether it changes the answer. If another read is needed, you can widen then."
+                    } else {
+                        "A call name recurs beyond the lines. Wider ranges exceed the limits. Check the full page now or select decisive lines."
+                    });
+                    wider["possible_gap"] = gap;
+                    if wider.to_string().len() > 768 {
+                        wider["possible_gap"]
+                            .as_object_mut()?
+                            .remove("previous_parent_input");
+                    }
+                    // Price a shorter warning too. A useful comparison
+                    // should never crowd out the actual coverage count.
+                    let fallback = note(
+                        "read_selection",
+                        json!({
+                            "applied":true,"selected_files":selected.len(),"visible_now":shown,
+                            "unconfirmed_or_outside":0,"call_name_outside":true,
+                            "optional":"Check the repeated call before relying on these lines."
+                        }),
+                    );
+                    if let Some(message) = note("read_selection", wider) {
+                        return Some((message, false, fallback));
+                    }
+                    receipt["optional"] =
+                        json!("Check a call name that also occurs beyond the selection.");
+                    if let Some(message) = note("read_selection", receipt.clone()) {
+                        return Some((message, false, fallback));
+                    }
+                }
                 if let Some(message) = note("read_selection", receipt) {
-                    return Some((message, false));
+                    return Some((message, false, None));
                 }
             }
-            return Some((note("read_selection", status.clone())?, false));
+            return Some((note("read_selection", status.clone())?, false, None));
         }
     }
     if turn.view_usage.pressure.hints >= 2 || !exposed(specs) || last_selection(turn).is_some() {
@@ -240,7 +279,7 @@ pub(in crate::actor) fn read_note(
     let row = |w: FileBodyWindow| json!({"path":w.path,"lines":[w.start_line,w.end_line]});
     let data = json!({"returned":row(back),"no_longer_fully_covered":row(out),
         "option":"To compare files without repeating whole reads, choose short ranges together with fs.read.keep_lines. Omit to skip."});
-    Some((note("read_pressure", data)?, true))
+    Some((note("read_pressure", data)?, true, None))
 }
 
 /// Preflight the very same argument shape and source lookup as a path-qualified

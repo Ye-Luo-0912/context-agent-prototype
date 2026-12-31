@@ -142,6 +142,7 @@ impl Method {
             reviewed: None,
             watched: Vec::new(),
             strategy: None,
+            review_rule: None,
             prior_actions,
         }
     }
@@ -150,6 +151,7 @@ impl Method {
         let id = self.stamp.edit;
         if !self.valid_review()
             || !self.valid_strategy()
+            || !self.valid_rule(row)
             || self.stamp.case_plan != plan(&self.claim)
             || self.claim.cases.len() != self.bindings.len()
             || (!self.bindings.is_empty() && row.check.is_some())
