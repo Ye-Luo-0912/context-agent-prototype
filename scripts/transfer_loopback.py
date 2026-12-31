@@ -183,7 +183,7 @@ class Lab:
             question=options.pop("question", ORIGIN),
             answer=options.pop("answer", response),
             inspect_wire=observe,
-            research_paths=PATHS[:2],
+            research_paths=options.pop("research_paths", PATHS[:2]),
             child_reads=options.pop("child_reads", CHILD),
             child_reply=options.pop("child_reply", json.dumps(CLAIMS)),
             **options,

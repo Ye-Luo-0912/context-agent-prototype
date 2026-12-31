@@ -115,6 +115,7 @@ CARDS = {
     "guide_learning",
     "method_review",
     "method_attention",
+    "investigation_views",
     "investigation_status",
     "read_plan",
     "read_selection",
@@ -243,6 +244,7 @@ async def run(
     autonomy=True,
     withdraw=False,
     views=False,
+    named_evidence=False,
     context_choices=False,
     committed_replies=False,
     additional=None,
@@ -395,6 +397,10 @@ async def run(
             cfg["environment"].update(FOCUS_AGENT_CONTEXT_BLOCKS="1", FOCUS_AGENT_READ_TOGETHER="1")
         if views:
             cfg["environment"].update(FOCUS_AGENT_CONTEXT_BLOCKS="1", FOCUS_AGENT_READ_VIEW="1")
+        if named_evidence:
+            check(views and delegate is None, "named evidence is a local view fixture")
+            cfg["environment"].update(FOCUS_AGENT_INVESTIGATION_VIEWS="1", FOCUS_AGENT_VIEW_EVIDENCE="1",
+                                      FOCUS_AGENT_VERIFIED_FILES="1")
         if context_choices:
             cfg["environment"].update(FOCUS_AGENT_CONTEXT_BLOCKS="1", FOCUS_AGENT_CONTEXT_CHOICES="1")
         if committed_replies:
