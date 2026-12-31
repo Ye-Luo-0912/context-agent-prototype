@@ -1,0 +1,135 @@
+{
+  "base_commit": "f4ee0883b60f4707209cc033a922c9ddb4811665",
+  "source": "d297f92b8aed55362d25276dabe0dcc08fc13905",
+  "scripted": true,
+  "external_model_calls": 0,
+  "matching_outcomes_and_packet_counts": true,
+  "runs": {
+    "primary": {
+      "record_sha256": "583cdae7b15537c89407c9a9f9afc916e33b5c228ddfbee8e1b7dffbe92581d1",
+      "reverse": false,
+      "turns": 70,
+      "parent": 223,
+      "children": 4,
+      "body_bytes": 4553142,
+      "child_bytes": 11282,
+      "absent": 0,
+      "approvals": {
+        "project.memory": 7
+      }
+    },
+    "repeat": {
+      "record_sha256": "a8dc793086a7c364b695ad124a0f8cc3a495a1147c1992ad893422a75d0b4993",
+      "reverse": true,
+      "turns": 70,
+      "parent": 223,
+      "children": 4,
+      "body_bytes": 4553142,
+      "child_bytes": 11282,
+      "absent": 0,
+      "approvals": {
+        "project.memory": 7
+      }
+    }
+  },
+  "data": {
+    "binary": "374eb1bbae30ef248f14215408c24a49cc38a0bdec52cafedd0144740e453e80",
+    "helper": "ee3015d6866926403942c34344873487b18d6874240f63679acf9348d0ceca8b",
+    "base": "9ce3117dd29a92450cae345907dd5de970e36d431c85cceebd152d3a6ec086ec",
+    "scripted": true,
+    "cases": {
+      "compatibility": {
+        "turns": 6,
+        "requests": 21,
+        "children": 0,
+        "bytes": 408097,
+        "previous_grade_preserved": true
+      },
+      "shelf": {
+        "turns": 24,
+        "requests": 68,
+        "children": 0,
+        "bytes": 1461239,
+        "correction": {
+          "corrected": 1,
+          "index": 0,
+          "missed_condition": 1,
+          "questions": 2,
+          "tasks": 3
+        },
+        "recurrence": {
+          "corrected": 0,
+          "index": 0,
+          "questions": 2,
+          "tasks": 3
+        },
+        "active_tool_bytes": 16237,
+        "shelved_tool_bytes": 13792,
+        "temporary_omissions": 13,
+        "recovered": 13,
+        "list_input": 6978,
+        "list_budget": 7168,
+        "refused": 3,
+        "old_votes": 1,
+        "acknowledgment_preserved": true,
+        "new_period": true
+      },
+      "manual": {
+        "turns": 11,
+        "requests": 35,
+        "children": 0,
+        "bytes": 716071,
+        "manual_pause": true,
+        "disabled_recheck": true,
+        "model_grading_rejected": true
+      },
+      "condition": {
+        "turns": 7,
+        "requests": 22,
+        "children": 0,
+        "bytes": 424547,
+        "cause": "missed_condition",
+        "initial_score": 2,
+        "choice": "inspect_uses",
+        "refusals": 6,
+        "revised": true,
+        "withdrawn": true
+      },
+      "premature": {
+        "turns": 7,
+        "requests": 22,
+        "children": 0,
+        "bytes": 424480,
+        "cause": "premature_answer",
+        "initial_score": 2,
+        "choice": "compare_sources",
+        "refusals": 6,
+        "revised": true,
+        "withdrawn": true
+      },
+      "search": {
+        "turns": 8,
+        "requests": 29,
+        "children": 0,
+        "bytes": 571471,
+        "early": "check_forecast",
+        "after": "search_cost_reported",
+        "after_withdraw": "check_forecast",
+        "verification": "verification_requested"
+      },
+      "review": {
+        "turns": 7,
+        "requests": 30,
+        "children": 4,
+        "bytes": 547237,
+        "before": "review_forecast",
+        "after": "review_cost_reported",
+        "after_correction": "review_needed_correction"
+      }
+    },
+    "turns": 70,
+    "requests": 227,
+    "children": 4,
+    "bytes": 4553142
+  }
+}

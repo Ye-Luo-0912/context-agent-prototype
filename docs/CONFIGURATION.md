@@ -716,6 +716,25 @@ mode extends `adaptive` and is off by default.
   against received full pages. Task ownership, source input retention
   and current file versions still apply. See
   [planning lines across turns](AGENT_RUNTIME_SESSION.md#给下次调查留下行号).
+- An eligible owner can `shelve_method` from a consumed method listing.
+  A shelved practice remains in the original bounded history. A correction
+  or two independently rated questions on the same case can invite the
+  author back. Acknowledgment with `keep_method` keeps it inactive.
+  `recheck_method` needs current evidence. An ordinary pause stays quiet.
+  On a requested maintenance list the runtime can reserve up to one eighth
+  of input space, capped at 768 estimated tokens, from optional history
+  and references. See [shelving a practice](AGENT_RUNTIME_SESSION.md#让方法暂时退出日常提示).
+- The idle operator's `report_guide_result` accepts an optional `reason`.
+  Use `missed_condition` or `premature_answer` with a correction.
+  A useful answer can carry `unproductive_search` or `redundant_review`
+  only for a recorded search or independent review respectively.
+  The corresponding adjustment is limited to the same profile and case.
+  See [operator explanations](AGENT_RUNTIME_SESSION.md#告诉模型一次交付哪里可以改进).
+- Under the initial quoted selection settings, the next single read can
+  request `keep_lines=["also","path:84-87"]` for one disjoint interval
+  of 1–9 lines on an already received page. This shares the existing
+  total selection limits. Actual delivery is separately priced and the
+  gap remains unobserved. See [two intervals](AGENT_RUNTIME_SESSION.md#保留相隔较远的两段原文).
 - On eligible inspections, `evidence_pace.effort` can offer a targeted
   check, a conditional independent review or an ordinary reply based on
   current originals, the remaining decision ceiling and the actual

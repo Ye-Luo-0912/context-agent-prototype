@@ -1,0 +1,505 @@
+{
+  "base_commit": "f4ee0883b60f4707209cc033a922c9ddb4811665",
+  "source": "d297f92b8aed55362d25276dabe0dcc08fc13905",
+  "scripted": true,
+  "external_model_calls": 0,
+  "matching_outcomes_and_packet_counts": true,
+  "runs": {
+    "primary": {
+      "record_sha256": "d10ef8ca158c786c72354ae941966c0a2a680e1507cb067eac30aca8ccea6c40",
+      "reverse": false,
+      "turns": 28,
+      "parent": 119,
+      "children": 0,
+      "body_bytes": 2699798,
+      "child_bytes": 0,
+      "absent": 0,
+      "approvals": {}
+    },
+    "repeat": {
+      "record_sha256": "112a6c5ca7e042869a074e28082691681a8fa3d88d91a41454cd15a232b510b8",
+      "reverse": true,
+      "turns": 28,
+      "parent": 119,
+      "children": 0,
+      "body_bytes": 2699798,
+      "child_bytes": 0,
+      "absent": 0,
+      "approvals": {}
+    }
+  },
+  "data": {
+    "binary": "374eb1bbae30ef248f14215408c24a49cc38a0bdec52cafedd0144740e453e80",
+    "base": "9ce3117dd29a92450cae345907dd5de970e36d431c85cceebd152d3a6ec086ec",
+    "helper": "ee3015d6866926403942c34344873487b18d6874240f63679acf9348d0ceca8b",
+    "scripted": true,
+    "cases": {
+      "original-ignore": {
+        "score": 2,
+        "plan": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              87
+            ]
+          ],
+          "separate": {
+            "keep_lines": [
+              "also",
+              "harbor/dispatch.py:84-87"
+            ],
+            "total_excerpt_bytes": 1077
+          },
+          "wider_ranges_do_not_fit": true
+        },
+        "source_sha256": "c2a98437e8511e0860993b0d7c691d1286bbcb6b415bcda29dd41575aaf85a3b",
+        "end_line": 87,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88626,
+        "prefix_floor_bytes": 6144
+      },
+      "original-reread": {
+        "score": 3,
+        "plan": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              87
+            ]
+          ],
+          "separate": {
+            "keep_lines": [
+              "also",
+              "harbor/dispatch.py:84-87"
+            ],
+            "total_excerpt_bytes": 1077
+          },
+          "wider_ranges_do_not_fit": true
+        },
+        "source_sha256": "c2a98437e8511e0860993b0d7c691d1286bbcb6b415bcda29dd41575aaf85a3b",
+        "end_line": 87,
+        "turns": 1,
+        "requests": 5,
+        "bytes": 113713,
+        "prefix_floor_bytes": 10240
+      },
+      "original-separate": {
+        "score": 3,
+        "plan": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              87
+            ]
+          ],
+          "separate": {
+            "keep_lines": [
+              "also",
+              "harbor/dispatch.py:84-87"
+            ],
+            "total_excerpt_bytes": 1077
+          },
+          "wider_ranges_do_not_fit": true
+        },
+        "source_sha256": "c2a98437e8511e0860993b0d7c691d1286bbcb6b415bcda29dd41575aaf85a3b",
+        "end_line": 87,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 89855,
+        "prefix_floor_bytes": 6144
+      },
+      "previous": {
+        "score": 2,
+        "plan": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              86
+            ]
+          ],
+          "previous_parent_input": {
+            "cached": 720,
+            "total": 1100
+          },
+          "wider_ranges_do_not_fit": true
+        },
+        "source_sha256": "7ccb26575c0a5fde24a1cbfe8d88d1b81b49731347574af1727f9da2af78d462",
+        "end_line": 86,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88020,
+        "prefix_floor_bytes": 5120
+      },
+      "ignore": {
+        "score": 2,
+        "plan": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              86
+            ]
+          ],
+          "previous_parent_input": {
+            "cached": 720,
+            "total": 1100
+          },
+          "separate": {
+            "keep_lines": [
+              "also",
+              "harbor/dispatch.py:83-86"
+            ],
+            "total_excerpt_bytes": 1092
+          },
+          "wider_ranges_do_not_fit": true
+        },
+        "source_sha256": "7ccb26575c0a5fde24a1cbfe8d88d1b81b49731347574af1727f9da2af78d462",
+        "end_line": 86,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88131,
+        "prefix_floor_bytes": 5120
+      },
+      "separate": {
+        "score": 3,
+        "plan": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              86
+            ]
+          ],
+          "previous_parent_input": {
+            "cached": 720,
+            "total": 1100
+          },
+          "separate": {
+            "keep_lines": [
+              "also",
+              "harbor/dispatch.py:83-86"
+            ],
+            "total_excerpt_bytes": 1092
+          },
+          "wider_ranges_do_not_fit": true
+        },
+        "source_sha256": "7ccb26575c0a5fde24a1cbfe8d88d1b81b49731347574af1727f9da2af78d462",
+        "end_line": 86,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 89390,
+        "prefix_floor_bytes": 6144
+      },
+      "reread": {
+        "score": 3,
+        "plan": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              86
+            ]
+          ],
+          "previous_parent_input": {
+            "cached": 720,
+            "total": 1100
+          },
+          "separate": {
+            "keep_lines": [
+              "also",
+              "harbor/dispatch.py:83-86"
+            ],
+            "total_excerpt_bytes": 1092
+          },
+          "wider_ranges_do_not_fit": true
+        },
+        "source_sha256": "7ccb26575c0a5fde24a1cbfe8d88d1b81b49731347574af1727f9da2af78d462",
+        "end_line": 86,
+        "turns": 1,
+        "requests": 5,
+        "bytes": 113105,
+        "prefix_floor_bytes": 9216
+      },
+      "contiguous": {
+        "score": 3,
+        "plan": {
+          "excerpt_bytes": [
+            844,
+            1641
+          ],
+          "on_next_read": {
+            "keep_lines": [
+              "harbor/policy.py:1-6",
+              "harbor/dispatch.py:1-25"
+            ]
+          },
+          "previous_parent_input": {
+            "cached": 720,
+            "total": 1100
+          },
+          "separate": {
+            "keep_lines": [
+              "also",
+              "harbor/dispatch.py:22-25"
+            ],
+            "total_excerpt_bytes": 1092
+          }
+        },
+        "source_sha256": "c0b36cdcffe7e888e3d5b4a3412d561db32a7262d17a17d54577168751e53474",
+        "end_line": 25,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 89315,
+        "prefix_floor_bytes": 6144
+      },
+      "short": {
+        "score": 3,
+        "plan": {
+          "excerpt_bytes": [
+            844,
+            1641
+          ],
+          "on_next_read": {
+            "keep_lines": [
+              "harbor/policy.py:1-6",
+              "harbor/dispatch.py:1-25"
+            ]
+          },
+          "previous_parent_input": {
+            "cached": 720,
+            "total": 1100
+          },
+          "separate": {
+            "keep_lines": [
+              "also",
+              "harbor/dispatch.py:22-25"
+            ],
+            "total_excerpt_bytes": 1092
+          }
+        },
+        "source_sha256": "c0b36cdcffe7e888e3d5b4a3412d561db32a7262d17a17d54577168751e53474",
+        "end_line": 25,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88465,
+        "prefix_floor_bytes": 6144
+      },
+      "unknown": {
+        "score": 3,
+        "plan": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              86
+            ]
+          ],
+          "separate": {
+            "keep_lines": [
+              "also",
+              "harbor/dispatch.py:83-86"
+            ],
+            "total_excerpt_bytes": 1092
+          },
+          "wider_ranges_do_not_fit": true
+        },
+        "source_sha256": "7ccb26575c0a5fde24a1cbfe8d88d1b81b49731347574af1727f9da2af78d462",
+        "end_line": 86,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 89216,
+        "prefix_floor_bytes": 6144
+      },
+      "zero": {
+        "score": 3,
+        "plan": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              86
+            ]
+          ],
+          "previous_parent_input": {
+            "cached": 0,
+            "total": 1100
+          },
+          "separate": {
+            "keep_lines": [
+              "also",
+              "harbor/dispatch.py:83-86"
+            ],
+            "total_excerpt_bytes": 1092
+          },
+          "wider_ranges_do_not_fit": true
+        },
+        "source_sha256": "7ccb26575c0a5fde24a1cbfe8d88d1b81b49731347574af1727f9da2af78d462",
+        "end_line": 86,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 89384,
+        "prefix_floor_bytes": 6144
+      },
+      "refuse-adjacent": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "1-9 separate",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88204,
+        "prefix_floor_bytes": 6144
+      },
+      "refuse-overlap": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "1-9 separate",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88202,
+        "prefix_floor_bytes": 6144
+      },
+      "refuse-wide": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "1-9 separate",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88204,
+        "prefix_floor_bytes": 6144
+      },
+      "refuse-budget": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "exceeds 64 lines",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 91533,
+        "prefix_floor_bytes": 9216
+      },
+      "refuse-bytes": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "exceeds 4096 bytes",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 91772,
+        "prefix_floor_bytes": 4096
+      },
+      "refuse-outside-file": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "1-9 separate",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88204,
+        "prefix_floor_bytes": 6144
+      },
+      "refuse-unknown": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "1-9 separate",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88200,
+        "prefix_floor_bytes": 6144
+      },
+      "refuse-siblings": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "immediately after",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 91254,
+        "prefix_floor_bytes": 7168
+      },
+      "refuse-same-source": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "immediately after",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88662,
+        "prefix_floor_bytes": 4096
+      },
+      "refuse-late": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "immediately after",
+        "turns": 1,
+        "requests": 5,
+        "bytes": 114405,
+        "prefix_floor_bytes": 10240
+      },
+      "refuse-different-selection": {
+        "unchanged": true,
+        "whole_pages": 2,
+        "reason": "immediately after",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 87850,
+        "prefix_floor_bytes": 6144
+      },
+      "refuse-outside": {
+        "unchanged": true,
+        "whole_pages": 1,
+        "reason": "immediately after",
+        "turns": 1,
+        "requests": 4,
+        "bytes": 95941,
+        "prefix_floor_bytes": 8192
+      },
+      "clear": {
+        "reset": true,
+        "turns": 1,
+        "requests": 6,
+        "bytes": 145830,
+        "prefix_floor_bytes": 18432
+      },
+      "stale": {
+        "stale_suppressed": true,
+        "turns": 1,
+        "requests": 6,
+        "bytes": 145304,
+        "prefix_floor_bytes": 16384
+      },
+      "pressure-60": {
+        "latest_visible": true,
+        "primary_pages": 1,
+        "supplemental": false,
+        "omission_reported": false,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 96220,
+        "prefix_floor_bytes": 9216
+      },
+      "pressure-74": {
+        "latest_visible": true,
+        "primary_pages": 0,
+        "supplemental": false,
+        "omission_reported": true,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 97197,
+        "prefix_floor_bytes": 10240
+      },
+      "pressure-91": {
+        "latest_visible": false,
+        "primary_pages": 2,
+        "supplemental": false,
+        "omission_reported": true,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 85596,
+        "prefix_floor_bytes": 3072
+      }
+    },
+    "turns": 28,
+    "requests": 119,
+    "bytes": 2699798
+  }
+}
