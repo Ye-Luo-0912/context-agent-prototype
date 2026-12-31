@@ -1854,6 +1854,7 @@ impl RuntimeActor {
                         if self.services.deliberate_guides() && self.services.range_views() {
                             turn.observe_reopened_page(&windows);
                         }
+                        super::read_view::observe_plan(turn, &windows);
                         turn.view_usage
                             .pressure
                             .consumed(windows, turn.turn_frame.steps.len());

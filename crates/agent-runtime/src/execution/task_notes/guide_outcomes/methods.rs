@@ -52,6 +52,9 @@ pub(crate) struct Grounding {
     /// Only a commitment to the particular shelving period. Not a use.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shelf: Option<ContentDigest>,
+    /// Only for unassisted, fully grounded split reads. No file names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split: Option<Box<super::trials::Split>>,
 }
 
 pub(crate) fn token(name: &str) -> ContentDigest {
@@ -107,7 +110,7 @@ pub(crate) struct Method {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     bindings: Vec<organization::Binding>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    control: Option<Box<Control>>,
+    pub(super) control: Option<Box<Control>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reviewed: Option<Box<agent_contracts::GuideMethodReview>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -293,6 +296,14 @@ impl History {
         let mut ids = HashSet::new();
         let mut keys = Vec::new();
         for row in &self.0 {
+            if let Some(id) = row
+                .grounding
+                .as_ref()
+                .and_then(|g| g.split.as_ref()?.dismissed)
+                && !ids.insert(id)
+            {
+                return false;
+            }
             if let Some(p) = &row.proposal
                 && !ids.insert(p.edit.id)
             {
@@ -433,6 +444,7 @@ impl History {
             disposition: Disposition::Skipped(reason),
         };
         row.method_decision = Some(Box::new(decision));
+        self.activate(turn)?;
         self.validate(Some(owner)).ok()?;
         Some((decision, inputs, check))
     }
@@ -539,7 +551,8 @@ impl History {
                 .iter_mut()
                 .find(|r| r.owner == owner && r.key == key && r.turn == source_turn)?;
             row.method_decision = None;
-            row.method = Some(Box::new(new));
+            row.method = Some(new.into());
+            self.activate(source_turn)?;
         }
         self.validate(Some(owner)).ok()?;
         Some(result)

@@ -306,6 +306,9 @@ impl History {
         }
         method.control = Some(Box::new(c));
         method.clear_review();
+        if state == Status::Active {
+            self.activate(e.edit.basis_turn)?;
+        }
         self.validate(Some(owner)).ok()?;
         Some((c, inputs, check))
     }

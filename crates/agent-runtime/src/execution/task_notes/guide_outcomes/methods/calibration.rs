@@ -191,6 +191,7 @@ impl Reviewed {
             guide_revision: self.key.revision,
             used_guide: false,
             read_followup: false,
+            in_method_reserve: false,
             check_passed: None,
             effort: Some(self.effort()),
             learning_paused: holds.paused(self.key),

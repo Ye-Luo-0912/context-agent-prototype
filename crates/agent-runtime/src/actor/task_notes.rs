@@ -1243,8 +1243,11 @@ fn format_change_response(
                 output.metadata["trial"] = serde_json::json!({
                     "revision":edit.revision, "revised":edit.replaces.is_some(),
                     "withdrawn":change.action==agent_contracts::GuideLearningAction::WithdrawTrial,
-                    "prediction_only":true
+                    "prediction_only":change.action!=agent_contracts::GuideLearningAction::SkipBatch
                 });
+                if change.action == agent_contracts::GuideLearningAction::SkipBatch {
+                    output.metadata["trial"]["skipped"] = serde_json::json!(true);
+                }
                 let paused = matches!(
                     sample.state,
                     Some(crate::execution::task_notes::guide_learning::State::Paused)
@@ -1252,7 +1255,11 @@ fn format_change_response(
                 output.metadata["paused"] = serde_json::json!(paused);
                 output.metadata["session_eligible"] = serde_json::json!(
                     sample.state.is_none()
-                        && change.action != agent_contracts::GuideLearningAction::WithdrawTrial
+                        && !matches!(
+                            change.action,
+                            agent_contracts::GuideLearningAction::WithdrawTrial
+                                | agent_contracts::GuideLearningAction::SkipBatch
+                        )
                 );
             }
             output.model_content = output.metadata.to_string();

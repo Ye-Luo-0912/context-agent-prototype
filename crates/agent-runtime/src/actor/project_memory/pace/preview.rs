@@ -68,9 +68,15 @@ impl ActiveTurn {
         if calls.len() != selected.len()
             || steps.len() != calls.len() + 1
             || input.turn_frame.user_message != self.turn_frame.user_message
-            || calls
-                .iter()
-                .any(|c| c.arguments["keep_lines"] != json!(["quoted"]))
+            || calls.iter().any(|c| {
+                c.arguments["keep_lines"] != json!(["quoted"])
+                    && self
+                        .view_usage
+                        .pending_plan
+                        .as_ref()
+                        .map(|v| v.name.as_str())
+                        .is_none_or(|name| c.arguments["keep_lines"] != json!(["plan", name]))
+            })
             || !input.tool_schemas.iter().any(|s| {
                 s.name == "fs.read"
                     && s.risk == ToolRisk::ReadOnly
@@ -139,11 +145,11 @@ impl ActiveTurn {
     }
 }
 
-fn span<'a>(
+fn literal_span<'a>(
     text: &str,
     names: &BTreeSet<&'a str>,
     missing: &mut BTreeSet<&'a str>,
-) -> Option<(u32, u32)> {
+) -> Option<(u32, u32, u32)> {
     let mut first = None;
     let mut last = 0;
     let mut end = 0;
@@ -157,12 +163,35 @@ fn span<'a>(
             }
         }
     }
-    // Include all literal mentions, even far-apart overrides. If that
-    // exceeds the view limits the whole suggestion is declined below.
+    Some((first?, last, end))
+}
+
+fn span<'a>(
+    text: &str,
+    names: &BTreeSet<&'a str>,
+    missing: &mut BTreeSet<&'a str>,
+) -> Option<(u32, u32)> {
+    let (first, last, end) = literal_span(text, names, missing)?;
     Some((
-        first?.saturating_sub(2).max(1),
+        first.saturating_sub(2).max(1),
         last.saturating_add(2).min(end),
     ))
+}
+
+/// The future view has a smaller per-file limit than a turn selection.
+/// Trim padding only. A distant literal hit cannot be silently omitted.
+fn planned_span<'a>(
+    text: &str,
+    names: &BTreeSet<&'a str>,
+    missing: &mut BTreeSet<&'a str>,
+) -> Option<(u32, u32)> {
+    use crate::execution::read_views::MAX_EXCERPT_LINES;
+    let (first, last, end) = literal_span(text, names, missing)?;
+    let spare = MAX_EXCERPT_LINES.checked_sub(last - first + 1)?;
+    let left = first.saturating_sub(1).min(2).min(spare.div_ceil(2));
+    let right = end.saturating_sub(last).min(2).min(spare - left);
+    let left = first.saturating_sub(1).min(2).min(spare - right);
+    Some((first - left, last + right))
 }
 
 impl ActiveTurn {
@@ -175,6 +204,7 @@ impl ActiveTurn {
     pub(in crate::actor) fn quoted_batch_ranges(
         &self,
         pages: &[(&agent_contracts::ToolOutput, FileBodyWindow)],
+        planning: bool,
     ) -> Option<Vec<(String, u32, u32)>> {
         let names = guide::quoted_names(&self.turn_frame.user_message, true)?;
         let mut missing = names.clone();
@@ -184,7 +214,20 @@ impl ActiveTurn {
                 return None;
             }
             let raw = compact_whole_read(w, &out.model_content)?;
-            let (start, end) = span(&raw, &names, &mut missing)?;
+            let (start, end) = if planning {
+                let (first, last) = planned_span(&raw, &names, &mut missing)?;
+                let c = crate::execution::read_views::Citation {
+                    slot: ranges.len(),
+                    first,
+                    last,
+                };
+                if !crate::actor::view_evidence::can_plan(w, &out.model_content, c) {
+                    return None;
+                }
+                (first, last)
+            } else {
+                span(&raw, &names, &mut missing)?
+            };
             ranges.push((w.path.clone(), start, end));
         }
         missing.is_empty().then_some(ranges)
@@ -306,6 +349,40 @@ impl RuntimeActor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn guide_planned_span_sheds_only_padding_and_keeps_all_mentions() {
+        let names = BTreeSet::from(["price"]);
+        for first in 1..=14 {
+            for last in first..=20 {
+                let text = (1..=22)
+                    .map(|n| {
+                        if n == first || n == last {
+                            "price"
+                        } else {
+                            "x"
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let choice = planned_span(&text, &names, &mut names.clone());
+                if last - first >= 9 {
+                    assert!(choice.is_none());
+                } else {
+                    let (a, b) = choice.unwrap();
+                    assert!(
+                        a > 0
+                            && a <= first
+                            && last <= b
+                            && b <= 22
+                            && b - a < 9
+                            && first - a <= 2
+                            && b - last <= 2
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn guide_read_plan_tracks_the_outside_span_on_either_side() {
         let code = "def check(x):\n1\n2\n3\n4\n5\n6\n7\ncheck(x)\n9\n10\n";

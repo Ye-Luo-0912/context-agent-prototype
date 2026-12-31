@@ -2,8 +2,10 @@
 //! references at turn commit, never file bodies or a new artifact lease.
 mod after_read;
 mod extra;
+mod plan;
 pub(super) use after_read::BackgroundReads;
 pub(super) use extra::{price_extra, selected_excerpt};
+pub(super) use plan::{Pending, observe_plan, offer_plan, plan_receipt_due};
 mod ranges;
 mod reopened;
 mod selection;
@@ -39,6 +41,8 @@ struct Request {
     ranges: Option<Vec<ranges::LineRange>>,
     #[serde(default, deserialize_with = "explicit_plan")]
     remember_lines: Option<Vec<ranges::LineRange>>,
+    #[serde(default, deserialize_with = "plan::confirmation")]
+    remember_selection: bool,
     name: Option<String>,
     question: Option<String>,
 }
@@ -242,6 +246,30 @@ fn bind(
         serde_json::from_value(call.arguments.clone()).map_err(|_| "Invalid view fields")?;
     if args.op != "view" || (args.question.is_some() && args.name.is_none()) {
         return Err("Invalid view request");
+    }
+    if args.remember_selection {
+        if !allow_plan
+            || !allow_ranges
+            || calls.len() != 1
+            || args.remember_lines.is_some()
+            || args.ranges.is_some()
+            || args.focus.is_some()
+            || args.background.is_some()
+            || !turn
+                .tool_surface
+                .as_ref()
+                .is_some_and(|s| s.specs.iter().any(plan::offered))
+        {
+            return Err("Confirm the offered plan alone by name");
+        }
+        return plan::confirm(
+            turn,
+            &steps[..batch],
+            args.name.as_deref(),
+            args.question,
+            identity.task_id.ok_or("No active task")?,
+            source.ok_or("No active user input")?,
+        );
     }
     if let Some(plan) = args.remember_lines {
         if !allow_plan
@@ -508,10 +536,7 @@ impl RuntimeActor {
                 });
             let selected = bind(turn, id, source, allow_ranges, allow_background, allow_plan)?;
             let text = match &selected.named {
-                Some(v) if !v.planned.is_empty()=>json!({"name":v.name,"question":v.question,
-                    "selection":selected.view,"planned_lines":v.planned.iter().map(|c|[c.first,c.last]).collect::<Vec<_>>(),
-                    "scope":"Only references. Mention the name on a later question to prefer these lines when retained and current.",
-                    "state":if selected.save {"staged_until_turn_commit"} else {"selected"}}).to_string(),
+                Some(v) if !v.planned.is_empty()=>plan::receipt(v,selected.save).to_string(),
                 Some(v)=>json!({"name":v.name,"question":v.question,
                     "selection":selected.view, "state":if selected.save {"staged_until_turn_commit"} else {"selected"}}).to_string(),
                 None if selected.ranges && !selected.view.background.is_empty() => json!({

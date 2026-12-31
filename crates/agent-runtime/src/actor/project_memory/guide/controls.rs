@@ -7,13 +7,38 @@ use agent_contracts::GuideLearningAction;
 
 struct TrialOption {
     index: usize,
+    batch: bool,
     menu: Menu,
 }
 
 impl TrialOption {
     fn accepts(&self, index: usize, action: GuideLearningAction) -> bool {
-        self.index == index && self.menu.actions().contains(&action)
+        self.index == index
+            && (self.batch || !trials::BATCH_ACTIONS.contains(&action))
+            && self.menu.actions().contains(&action)
     }
+}
+
+/// Only the displayed prefix is abbreviated. Keep every full candidate
+/// and every distinction the old sixteen-digit prefixes made.
+fn fit_identifiers(listing: &mut serde_json::Value) -> Option<()> {
+    if listing.to_string().len() > 3072 {
+        let rows = listing.get_mut("rows")?.as_array_mut()?;
+        let prefixes = rows
+            .iter()
+            .map(|r| r[0].as_str().map(str::to_owned))
+            .collect::<Option<Vec<_>>>()?;
+        for (row, old) in rows.iter_mut().zip(&prefixes) {
+            if let Some(short) = old.get(..8)
+                && prefixes
+                    .iter()
+                    .all(|id| id == old || !id.starts_with(short))
+            {
+                row[0] = json!(short);
+            }
+        }
+    }
+    (listing.to_string().len() <= 3072).then_some(())
 }
 
 /// Pack all applicable actions before spending any space on per-row
@@ -47,7 +72,7 @@ fn fit_trials(
         next.as_object_mut()?.remove("local_results");
     }
     if next.to_string().len() > 3072 {
-        // Up to 26 rows, including two independent reviews. List
+        // Up to 28 rows, including two independent reviews and two reserves. List
         // each action name once with its exact zero-based row indices.
         next["optional"] = json!(
             "Use one action alone with the row candidate. Local, pause, forget and resume affect only this task's contributions."
@@ -65,18 +90,21 @@ fn fit_trials(
             next["optional"] = json!("One action with the row candidate.");
             next["route_trials"].as_object_mut()?.remove("optional");
         }
-        return (next.to_string().len() <= 3072).then_some(next);
+        fit_identifiers(&mut next)?;
+        return Some(next);
     }
     // Prioritize a comparable baseline for every candidate over a
     // detailed account of a single earlier attempt.
     for field in [
         "baseline",
         "current",
+        "hypothesis",
         "state",
         "trial_revision",
         "current_baseline",
         "overlap",
         "observations",
+        "batch_effort",
     ] {
         for (i, detail) in details.iter().enumerate() {
             if let Some(value) = detail.get(field) {
@@ -114,6 +142,13 @@ impl Offer {
         msg.name = Some("guide_learning".into());
         Some(msg)
     }
+}
+
+fn includes_batch_actions(spec: &ToolSpec) -> bool {
+    includes_trial_actions(spec)
+        && spec.input_schema["properties"]["action"]["enum"]
+            .as_array()
+            .is_some_and(|a| trials::BATCH_ACTIONS.iter().all(|v| a.contains(&json!(v))))
 }
 
 fn includes_trial_actions(spec: &ToolSpec) -> bool {
@@ -154,6 +189,26 @@ impl RuntimeActor {
             })
     }
 
+    /// Only after a bare list and only on the profile which observed
+    /// separated complete reads. Recheck per row after final pricing.
+    pub(in crate::actor) fn offer_batch_actions(&self) -> bool {
+        let (Some((_, profile)), Some(turn), Some(owner)) = (
+            self.services.effort_profile(),
+            self.state.turn.as_ref(),
+            self.state.task_id,
+        ) else {
+            return false;
+        };
+        let notes = &turn.execution.task_notes;
+        notes.samples(owner).iter().any(|r| {
+            r.state.is_none()
+                && notes
+                    .guide_outcomes
+                    .trial_menu(owner, r.key, false)
+                    .offers_batch(profile)
+        })
+    }
+
     // A model can discover the management path on a later related task
     // turn. This is an invitation to inspect local history, not a verdict
     // about current sources. A trial still needs a separate list receipt.
@@ -179,9 +234,52 @@ impl RuntimeActor {
         let menu = notes.outcomes_for(key).trial_menu(owner, key, false);
         // Avoid encouraging a note detour on a tight delivery. Respect
         // explicit user priorities and any parent review reservation.
-        let reason = if reviewing && menu.prior.is_some() {
+        let reason = if menu
+            .prior
+            .is_some_and(|p| p.action == GuideLearningAction::TestBatchRelated)
+        {
+            let anchor = notes
+                .shared_outcomes(key)
+                .row(owner, key, menu.prior?.edit.basis_turn)?;
+            if anchor.split_profile()? != self.services.effort_profile()?.1 {
+                return None;
+            }
+            let study = Study::new(
+                owner,
+                key,
+                notes.outcomes_for(key),
+                self.state
+                    .tasks
+                    .list_records()
+                    .iter()
+                    .rev()
+                    .filter(|t| t.id != owner)
+                    .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key))),
+            );
+            let result = study.for_owner(owner)?;
+            if !matches!(
+                result.state,
+                trials::State::Counterexample | trials::State::BasisCorrected
+            ) {
+                return None;
+            }
+            "Your co-read prediction has contrary evidence. List to inspect or withdraw."
+        } else if reviewing && menu.prior.is_some() {
             "Revisit your earlier route prediction if useful."
-        } else if !reviewing && menu.prior.is_none() && menu.basis.is_some_and(|b| b.cost[0] >= 3) {
+        } else if !reviewing
+            && self
+                .services
+                .effort_profile()
+                .is_some_and(|(_, p)| menu.offers_batch(p))
+            && notes.shared_outcomes(key).trial_menu(owner, key, false) == menu
+        {
+            "You read whole files separately. If independent, consider testing a single batch on another question."
+        } else if !reviewing
+            && menu.prior.is_none()
+            && menu
+                .basis
+                .is_some_and(|b| b.cost[0] >= 3 && b.split.is_none() && !b.declined)
+        {
             "You can propose a route test from an earlier reply."
         } else {
             return None;
@@ -198,6 +296,7 @@ impl RuntimeActor {
         &self,
         rows: &[(String, Sample)],
         listing: &mut serde_json::Value,
+        batch_schema: bool,
     ) -> Vec<TrialOption> {
         let Some(turn) = &self.state.turn else {
             return vec![];
@@ -216,10 +315,26 @@ impl RuntimeActor {
             }
         }
         for (index, r, menu) in menus {
-            let mut item = json!({"row_index":index,"actions":menu.actions()});
+            let batch = batch_schema
+                && r.state.is_none()
+                && self
+                    .services
+                    .effort_profile()
+                    .is_some_and(|(_, p)| menu.offers_batch(p));
+            let mut actions = menu.actions();
+            if !batch {
+                actions.retain(|a| !trials::BATCH_ACTIONS.contains(a));
+            }
+            let mut item = json!({"row_index":index,"actions":actions});
             if let Some(basis) = menu.basis {
                 item["baseline"] = json!({"via":basis.route,"batches":basis.cost[0],
                     "decisions":basis.cost[1],"tools":basis.cost[2]});
+            }
+            if batch {
+                item["baseline"]["whole_files_read_apart"] = json!(menu.basis.map(|b| b.cost[2]));
+                item["hypothesis"] = json!(
+                    "test_batch_related predicts one batch on other questions with these fields. Only if independent. skip_batch mutes this prompt."
+                );
             }
             if let Some(p) = menu.prior {
                 item["current"] = json!(p.action);
@@ -239,6 +354,11 @@ impl RuntimeActor {
                 if let Some(review) = study.for_owner(r.owner) {
                     item["state"] = json!(review.state);
                     item["observations"] = json!(review.stats);
+                    if p.action == GuideLearningAction::TestBatchRelated
+                        && let Some(cost) = study.batch_effort(r.owner)
+                    {
+                        item["batch_effort"] = json!(cost);
+                    }
                     if menu.basis.is_none_or(|b| b.turn != p.edit.basis_turn) {
                         let [batches, decisions, tools] = review.cost;
                         item["current_baseline"] =
@@ -250,7 +370,7 @@ impl RuntimeActor {
                 }
             }
             options.push(item);
-            offered.push(TrialOption { index, menu });
+            offered.push(TrialOption { index, menu, batch });
         }
         let Some(complete) = fit_trials(listing, &options) else {
             return vec![];
@@ -337,9 +457,19 @@ impl RuntimeActor {
                 listing.as_object_mut()?.remove("local_results");
             }
         }
+        if listing.to_string().len() > 3072 {
+            listing["optional"] = json!(
+                "One action with the row candidate. Forget drops this task's contribution and pauses learning."
+            );
+            fit_identifiers(&mut listing)?;
+        }
         let base = listing.to_string();
         let trials = if input.tool_schemas.iter().any(includes_trial_actions) {
-            self.trial_listing(&offered, &mut listing)
+            self.trial_listing(
+                &offered,
+                &mut listing,
+                input.tool_schemas.iter().any(includes_batch_actions),
+            )
         } else {
             vec![]
         };
@@ -659,17 +789,21 @@ impl ActiveTurn {
             return self.execution.task_notes.prepare_method(*sample,action,*menu,operation_id,method)
                 .ok_or_else(||AgentError::InvalidRequest("Choose an available method and a name from the failed delivery. A revision must change the evidence, focus or check.".into()));
         }
-        if trials::ACTIONS.contains(&action) {
+        if trials::is_action(action) {
             let entry = offer
                 .trials
                 .iter()
                 .find(|entry| entry.accepts(index, action))
                 .ok_or_else(missing)?;
-            if !self
-                .tool_surface
-                .as_ref()
-                .is_some_and(|s| s.specs.iter().any(includes_trial_actions))
-            {
+            if !self.tool_surface.as_ref().is_some_and(|s| {
+                s.specs
+                    .iter()
+                    .any(if trials::BATCH_ACTIONS.contains(&action) {
+                        includes_batch_actions
+                    } else {
+                        includes_trial_actions
+                    })
+            }) {
                 return Err(missing());
             }
             return self
@@ -689,7 +823,7 @@ mod tests {
 
     #[test]
     fn guide_trial_listing_never_hides_the_last_candidate_or_adds_an_action() {
-        for total in [8usize, 16, 24, 26] {
+        for total in [8usize, 16, 24, 26, 28] {
             let rows: Vec<_> = (0..total)
                 .map(|i| {
                     json!([
@@ -708,12 +842,13 @@ mod tests {
                 "rows":rows,"tool":"task_notes","op":"manage_learning","optional":"x".repeat(280),
                 "local_results": {"columns":"x".repeat(140),"rows":[[1,0,1,0,0]]}
             });
-            if total == 26 {
+            if total >= 26 {
                 basic["independent_replies"] =
                     json!({"columns":["row_index","count"],"rows":[[16,1],[17,1]]});
             }
             let details:Vec<_>=(total-8..total).map(|i| {
                 let mut actions=trials::ACTIONS.to_vec();
+                if total==28{actions.extend(trials::BATCH_ACTIONS);}
                 actions.remove(i%4);
                 json!({"row_index":i,"actions":actions,"current":"test_direct_related","trial_revision":u64::MAX,
                     "baseline":{"via":"guide","batches":3,"decisions":5,"tools":3},
@@ -721,11 +856,26 @@ mod tests {
             }).collect();
             let shown = fit_trials(&basic, &details).unwrap();
             assert!(shown.to_string().len() <= 3072);
-            assert_eq!(shown["rows"], basic["rows"]);
+            if total <= 26 {
+                assert_eq!(shown["rows"], basic["rows"]);
+            }
+            for (index, row) in shown["rows"].as_array().unwrap().iter().enumerate() {
+                let original = &basic["rows"][index];
+                assert!(
+                    original[0]
+                        .as_str()
+                        .unwrap()
+                        .starts_with(row[0].as_str().unwrap())
+                );
+                assert_eq!(
+                    &row.as_array().unwrap()[1..],
+                    &original.as_array().unwrap()[1..]
+                );
+            }
             let trials = &shown["route_trials"];
             for detail in &details {
                 let index = &detail["row_index"];
-                for action in trials::ACTIONS {
+                for action in trials::ACTIONS.into_iter().chain(trials::BATCH_ACTIONS) {
                     let action = json!(action);
                     let offered = if let Some(items) = trials["options"].as_array() {
                         items.iter().find(|o| o["row_index"] == *index).unwrap()["actions"]

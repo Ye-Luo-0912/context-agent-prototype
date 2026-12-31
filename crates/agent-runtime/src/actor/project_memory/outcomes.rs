@@ -28,9 +28,11 @@ pub(in crate::actor) struct RouteLead {
     pub strategy: Option<Strategy>,
     pub method: Option<Box<MethodSignal>>,
     pub complete_independent: bool,
+    pub effort_profile: Option<ContentDigest>,
 }
 
 pub(super) struct Trace {
+    effort_profile: Option<ContentDigest>,
     owner: TaskId,
     key: Key,
     revision: u64,
@@ -348,6 +350,7 @@ impl ActiveTurn {
     ) {
         let RouteLead {
             shown: lead,
+            effort_profile,
             complete_independent,
             strategy,
             method,
@@ -385,6 +388,7 @@ impl ActiveTurn {
                 binding,
             };
             recall.comparison = Some(Box::new(Trace {
+                effort_profile,
                 owner,
                 key,
                 revision: current,
@@ -945,6 +949,11 @@ impl ActiveTurn {
         }
         if let Some(visit) = trace.shelf {
             visit.attach(&mut row);
+        }
+        if let Some(profile) = trace.effort_profile
+            && let Some(names) = super::guide::quoted_names(&self.turn_frame.user_message, true)
+        {
+            row.note_split(profile, names.len());
         }
         self.execution.task_notes.guide_outcomes.record(row);
     }

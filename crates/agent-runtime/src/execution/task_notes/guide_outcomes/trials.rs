@@ -9,7 +9,14 @@ use agent_contracts::{
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
+mod batch;
+pub(crate) use batch::Split;
 const MAX_JOINT: usize = 8;
+pub(crate) const BATCH_ACTIONS: [Action; 2] = [Action::TestBatchRelated, Action::SkipBatch];
+
+pub(crate) fn is_action(a: Action) -> bool {
+    ACTIONS.contains(&a) || BATCH_ACTIONS.contains(&a)
+}
 
 pub(crate) const ACTIONS: [Action; 5] = [
     Action::TestDirectSame,
@@ -24,6 +31,7 @@ pub(crate) const ACTIONS: [Action; 5] = [
 pub(crate) enum Scope {
     Same,
     Related,
+    BatchRelated,
 }
 
 fn prediction(action: Action) -> Option<(Route, Scope)> {
@@ -31,6 +39,7 @@ fn prediction(action: Action) -> Option<(Route, Scope)> {
     Some(match action {
         TestDirectSame => (Route::Direct, Scope::Same),
         TestDirectRelated => (Route::Direct, Scope::Related),
+        TestBatchRelated => (Route::Direct, Scope::BatchRelated),
         TestGuideSame => (Route::Guide, Scope::Same),
         TestGuideRelated => (Route::Guide, Scope::Related),
         _ => return None,
@@ -52,7 +61,10 @@ impl Proposal {
             && e.revision > 0
             && (e.revision > 1) == e.replaces.is_some()
             && e.replaces.is_none_or(|id| id != e.id && !id.0.is_nil())
-            && prediction(self.action).is_some_and(|(route, _)| row.can_test(route))
+            && prediction(self.action).is_some_and(|(route, scope)| {
+                row.can_test(route)
+                    && (scope != Scope::BatchRelated || row.split_profile().is_some())
+            })
     }
 }
 
@@ -71,6 +83,7 @@ impl Outcome {
             && (self.closing.is_some() || self.decisions == self.batches + 1)
             && self.check.is_none()
             && self.strategy.is_none()
+            && !self.dormant()
             && self.suggestion.is_none()
             && !self.extension.is_some_and(|e| e.prompted)
             && self.batches > if target == Route::Guide { 2 } else { 1 }
@@ -81,7 +94,8 @@ impl Outcome {
             self.strategy,
             Some(Strategy::TestGuide | Strategy::TestDirect)
         );
-        self.proposal.as_deref().is_none_or(|p| p.valid(self))
+        self.valid_split()
+            && self.proposal.as_deref().is_none_or(|p| p.valid(self))
             && (!testing || self.closing.is_some() || self.decisions == self.batches + 1)
             && self.trials.len() <= MAX_JOINT
             && testing != self.trials.is_empty()
@@ -99,6 +113,8 @@ impl Outcome {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Basis {
+    pub split: Option<ContentDigest>,
+    pub declined: bool,
     pub turn: TurnId,
     pub inputs: ContentDigest,
     pub route: Route,
@@ -115,7 +131,11 @@ impl Menu {
     pub(crate) fn actions(self) -> Vec<Action> {
         ACTIONS
             .into_iter()
+            .chain(BATCH_ACTIONS)
             .filter(|a| {
+                if BATCH_ACTIONS.contains(a) {
+                    return self.prior.is_none() && self.basis.and_then(|b| b.split).is_some();
+                }
                 if *a == Action::WithdrawTrial {
                     return self.prior.is_some();
                 }
@@ -164,6 +184,11 @@ impl History {
                 && let Some(inputs) = r.inputs
             {
                 result.basis = Some(Basis {
+                    split: r.split_profile(),
+                    declined: r
+                        .grounding
+                        .as_ref()
+                        .is_some_and(|g| g.split.as_ref().is_some_and(|s| s.dismissed.is_some())),
                     turn: r.turn,
                     inputs,
                     route: r.route,
@@ -201,6 +226,13 @@ impl History {
             let anchor = self.0.iter_mut().find(|r| {
                 r.owner == owner && r.key == key && r.proposal.as_deref() == Some(&prior)
             })?;
+            if prior.action == Action::TestBatchRelated {
+                if withdrawing {
+                    anchor.dismiss_split(id)?;
+                } else {
+                    anchor.grounding.as_mut()?.split = None;
+                }
+            }
             anchor.proposal = None;
         }
         if !withdrawing {
@@ -211,7 +243,11 @@ impl History {
             if anchor.needs_correction() {
                 return None;
             }
-            anchor.proposal = Some(Box::new(Proposal { edit, action }));
+            if action == Action::SkipBatch {
+                anchor.dismiss_split(id)?;
+            } else {
+                anchor.proposal = Some(Box::new(Proposal { edit, action }));
+            }
         }
         self.validate(Some(owner)).ok()?;
         Some(edit)
@@ -242,6 +278,10 @@ pub(crate) struct Stats {
     pub other_route: usize,
     #[serde(skip_serializing_if = "zero")]
     pub with_check: usize,
+    /// A failed registered check on the same pages halts the shortcut.
+    /// It is not an operator correction.
+    #[serde(skip_serializing_if = "zero")]
+    pub check_failed: usize,
     #[serde(skip_serializing_if = "zero")]
     pub reported_worked: usize,
 }
@@ -294,6 +334,7 @@ enum ResultKind {
     VerifiedSeparately,
     Saved,
     NoGain,
+    FailedCheck,
     Corrected,
 }
 
@@ -311,6 +352,9 @@ impl Source<'_> {
             || !self.accepts(row.question)
         {
             return None;
+        }
+        if self.scope == Scope::BatchRelated {
+            return Some(self.classify_batch(row));
         }
         Some(if row.route != self.target {
             ResultKind::OtherRoute
@@ -355,12 +399,13 @@ impl<'a> Study<'a> {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn for_question(
         &self,
         question: ContentDigest,
         inputs: ContentDigest,
     ) -> Option<Review> {
-        self.review(|s| s.base.inputs == Some(inputs) && s.accepts(question))
+        self.for_reader(question, inputs, None)
     }
 
     pub(crate) fn for_owner(&self, owner: TaskId) -> Option<Review> {
@@ -389,8 +434,11 @@ impl<'a> Study<'a> {
                 let (target, on) = prediction(p.action)?;
                 let intersects = match (scope, on) {
                     (Scope::Same, Scope::Same) => r.question == peer.question,
-                    (Scope::Related, Scope::Related) => true,
-                    _ => r.question != peer.question,
+                    (Scope::Same, _) | (_, Scope::Same) => r.question != peer.question,
+                    (Scope::BatchRelated, Scope::BatchRelated) => {
+                        r.split_profile() == peer.split_profile() && r.scope() == peer.scope()
+                    }
+                    _ => true,
                 };
                 if intersects {
                     let compatible = target == route && on == scope && r.evidence == peer.evidence;
@@ -495,6 +543,7 @@ impl<'a> Study<'a> {
                 }
                 Some((ResultKind::VerifiedSeparately, _)) => stats.with_check += 1,
                 Some((ResultKind::NoGain, _)) => stats.no_gain += 1,
+                Some((ResultKind::FailedCheck, _)) => stats.check_failed += 1,
                 Some((ResultKind::Corrected, _)) => stats.corrected += 1,
                 Some((ResultKind::OtherPages, _)) => stats.other_pages += 1,
                 Some((ResultKind::OtherRoute, _)) => stats.other_route += 1,
@@ -503,7 +552,7 @@ impl<'a> Study<'a> {
         }
         let state = if sources.iter().any(|s| s.base.needs_correction()) {
             State::BasisCorrected
-        } else if stats.corrected > 0 || stats.no_gain > 0 {
+        } else if stats.corrected > 0 || stats.no_gain > 0 || stats.check_failed > 0 {
             State::Counterexample
         } else if stats.saved >= 2 {
             State::Supported

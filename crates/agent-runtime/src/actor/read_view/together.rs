@@ -127,6 +127,7 @@ pub(in crate::actor) fn offer_on_read(
     turn: &ActiveTurn,
     spec: &mut ToolSpec,
     services: &crate::RuntimeServices,
+    checkpointed: bool,
 ) {
     if !services.transfer() && !turn.view_usage.pressure.offered && competing(turn, None).is_none()
     {
@@ -152,6 +153,11 @@ pub(in crate::actor) fn offer_on_read(
                 props[KEY]["description"] = json!(
                     "Each read: [\"this\"], [\"3-5\"], [\"extend\",\"3-5\"], [\"revise\",\"3-5\"]. All first 2-4 full reads: [\"quoted\"] keeps literal spans. Next single new read: [\"also\",\"a:7-9\"] adds 1-9 disjoint lines. Or [\"a:4-8\"] replaces. [] clears. 8 files, 64 lines, 4096 bytes."
                 );
+                if checkpointed && services.view_evidence() {
+                    props[KEY]["description"] = json!(
+                        "Each read [\"this\"], [\"3-5\"], [\"extend\",\"3-5\"], [\"revise\",\"3-5\"]. All first 2-4 whole reads [\"quoted\"] or [\"plan\",\"name\"] for a future view, unsaved until confirmed. Next new read [\"also\",\"a:7-9\"] adds disjoint lines. Or [\"a:4-8\"]. [] clears. 64 lines, 4096 bytes."
+                    );
+                }
             }
         } else if services.adaptive_guides() {
             props[KEY]["description"] = json!(
@@ -260,15 +266,31 @@ pub(in crate::actor) fn read_note(
                             .as_object_mut()?
                             .remove("previous_parent_input");
                     }
+                    if wider.get("planned_view").is_some() && wider.to_string().len() > 768 {
+                        wider.as_object_mut()?.remove("selected_lines");
+                    }
+                    if wider.get("planned_view").is_some() {
+                        // Spend the available space on the actual decision.
+                        // The original range and version remain in the native receipt.
+                        wider.as_object_mut()?.remove("scope");
+                        wider["optional"] =
+                            json!("Check the repeated call before saving. No lines saved yet.");
+                    }
                     // Price a shorter warning too. A useful comparison
                     // should never crowd out the actual coverage count.
                     let fallback = note(
                         "read_selection",
-                        json!({
-                            "applied":true,"selected_files":selected.len(),"visible_now":shown,
-                            "unconfirmed_or_outside":0,"call_name_outside":true,
-                            "optional":"Check the repeated call before relying on these lines."
-                        }),
+                        if let Some(name) = status.get("planned_view") {
+                            json!({"applied":true,"planned_view":name,"visible_now":shown,
+                             "selected_files":selected.len(),"unconfirmed_or_outside":0,
+                             "call_name_outside":true,"optional":"Check the repeated call. Unsaved."})
+                        } else {
+                            json!({
+                                "applied":true,"selected_files":selected.len(),"visible_now":shown,
+                                "unconfirmed_or_outside":0,"call_name_outside":true,
+                                "optional":"Check the repeated call before relying on these lines."
+                            })
+                        },
                     );
                     if let Some(message) = note("read_selection", wider) {
                         return Some((message, false, fallback));
@@ -279,8 +301,19 @@ pub(in crate::actor) fn read_note(
                         return Some((message, false, fallback));
                     }
                 }
+                let compact=receipt.get("planned_view").and_then(|name|{
+                    let mut short=json!({"applied":true,"planned_view":name,"visible_now":shown,
+                        "selected_files":selected.len(),"unconfirmed_or_outside":selected.len()-shown});
+                    for k in ["separate_visible","new_read_outside"]{
+                        if let Some(v)=receipt.get(k){ short[k]=v.clone();}
+                    }
+                    note("read_selection",short)
+                });
                 if let Some(message) = note("read_selection", receipt) {
-                    return Some((message, false, None));
+                    return Some((message, false, compact));
+                }
+                if let Some(s) = compact {
+                    return Some((s, false, None));
                 }
             }
             return Some((note("read_selection", status.clone())?, false, None));
@@ -337,6 +370,7 @@ pub(super) fn line_range(value: &Value) -> Result<ranges::LineRange, &'static st
 enum Mark {
     Replace,
     Quoted,
+    Plan,
     Extend,
     Revise,
 }
@@ -344,6 +378,7 @@ enum Mark {
 fn local_mark(call: &agent_contracts::ToolCall) -> Option<(&str, Mark)> {
     let (one, mode) = match call.arguments.get(KEY)?.as_array()?.as_slice() {
         [one] if one == "quoted" => (one, Mark::Quoted),
+        [mode, name] if mode == "plan" => (name, Mark::Plan),
         [one] => (one, Mark::Replace),
         [mode, one] if mode == "extend" => (one, Mark::Extend),
         [mode, one] if mode == "revise" => (one, Mark::Revise),
@@ -445,7 +480,17 @@ fn joint(
         pages.push((old, w));
     }
     pages.push((output, current));
-    if mode == Mark::Quoted {
+    if matches!(mode, Mark::Quoted | Mark::Plan) {
+        if mode == Mark::Plan {
+            let name = local_mark(&calls[0]).ok_or(invalid)?.0;
+            if agent_contracts::validate_note_id(name).is_err()
+                || calls
+                    .iter()
+                    .any(|c| local_mark(c).is_none_or(|(s, _)| s != name))
+            {
+                return Err("Use the same valid future view name on every initial read");
+            }
+        }
         if !(2..=4).contains(&calls.len())
             || turn
                 .project_recall
@@ -467,8 +512,8 @@ fn joint(
             return Ok(None);
         }
         let requested = turn
-            .quoted_batch_ranges(&pages)
-            .ok_or("Each original needs a mention and all quoted identifiers must appear")?
+            .quoted_batch_ranges(&pages,mode==Mark::Plan)
+            .ok_or(if mode==Mark::Plan {"Plan needs all quoted names, each original at least 2048 bytes and its mentions within nine lines"} else {"Each original needs a mention and all quoted identifiers must appear"})?
             .into_iter()
             .map(|(path, start_line, end_line)| ranges::LineRange {
                 path,
@@ -536,6 +581,7 @@ fn bind(
     batch: usize,
     calls: &[agent_contracts::ToolCall],
     services: &crate::RuntimeServices,
+    checkpointed: bool,
 ) -> Result<Option<super::extra::Bound>, &'static str> {
     let steps = &turn.turn_frame.steps;
     let mut matching = calls.iter().filter(|call| call.id == id.call_id);
@@ -556,7 +602,10 @@ fn bind(
         if mode != Mark::Replace && !services.deliberate_guides() {
             return Err("Extending or revising a selection is unavailable");
         }
-        if mode == Mark::Quoted
+        if mode == Mark::Plan && (!checkpointed || !services.view_evidence()) {
+            return Err("Named evidence planning is unavailable");
+        }
+        if matches!(mode, Mark::Quoted | Mark::Plan)
             && (!services.context_choices
                 || services.effort_profile().is_none()
                 || !turn.has_quoted_names())
@@ -612,6 +661,7 @@ impl RuntimeActor {
         {
             return;
         }
+        let checkpointed = self.checkpoint_store().is_some();
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
@@ -627,7 +677,7 @@ impl RuntimeActor {
         {
             return;
         }
-        match bind(turn, output, id, batch, calls, &self.services) {
+        match bind(turn, output, id, batch, calls, &self.services, checkpointed) {
             Ok(None) => {
                 output.metadata["keep_lines_status"] =
                     json!({"applied":false,"pending_batch":true});
@@ -635,6 +685,18 @@ impl RuntimeActor {
             Ok(Some(super::extra::Bound { view, extra })) => {
                 let mode = calls.first().and_then(local_mark).map(|(_, mode)| mode);
                 let marked = calls.len();
+                let pending = if mode == Some(Mark::Plan) {
+                    calls
+                        .first()
+                        .and_then(local_mark)
+                        .map(|(name, _)| super::plan::Pending::new(name))
+                } else if (extra.is_some() || mode == Some(Mark::Revise))
+                    && turn.view_usage.selection_revision == Some(turn.execution.directive_revision)
+                {
+                    turn.view_usage.pending_plan.take()
+                } else {
+                    None
+                };
                 let carried = view.focus.len().saturating_sub(marked);
                 turn.view_usage
                     .reset_selection(turn.execution.directive_revision);
@@ -644,7 +706,11 @@ impl RuntimeActor {
                 if let Some(window) = extra {
                     output.metadata["keep_lines_status"]["separate_window"] = json!(window);
                 }
-                if mode == Some(Mark::Quoted) {
+                if let Some(pending) = pending {
+                    output.metadata["keep_lines_status"]["planned_view"] = json!(pending.name);
+                    turn.view_usage.pending_plan = Some(pending);
+                }
+                if matches!(mode, Some(Mark::Quoted | Mark::Plan)) {
                     output.metadata["keep_lines_status"]["selection"] = json!("quoted_mentions");
                 }
                 if matches!(mode, Some(Mark::Extend | Mark::Revise)) {

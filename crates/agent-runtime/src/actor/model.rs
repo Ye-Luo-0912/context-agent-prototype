@@ -2149,6 +2149,12 @@ impl RuntimeActor {
                             crate::execution::task_notes::guide_outcomes::trials::ACTIONS
                                 .map(|a| serde_json::json!(a)),
                         );
+                        if self.offer_batch_actions() {
+                            actions.extend(
+                                crate::execution::task_notes::guide_outcomes::trials::BATCH_ACTIONS
+                                    .map(|a| serde_json::json!(a)),
+                            );
+                        }
                     }
                     self.add_method_surface(properties);
                     properties["id"]["description"] = serde_json::json!(
@@ -2200,6 +2206,9 @@ impl RuntimeActor {
                 self.mixed_read_view(),
                 self.services.view_evidence() && self.checkpoint_store().is_some(),
             );
+            if let Some(turn) = self.state.turn.as_ref() {
+                super::read_view::offer_plan(turn, spec);
+            }
         }
         if self.services.read_together()
             && let Some(turn) = self.state.turn.as_ref()
@@ -2208,7 +2217,12 @@ impl RuntimeActor {
                 .iter_mut()
                 .find(|spec| spec.name == "fs.read")
         {
-            super::read_view::offer_on_read(turn, spec, &self.services);
+            super::read_view::offer_on_read(
+                turn,
+                spec,
+                &self.services,
+                self.checkpoint_store().is_some(),
+            );
         }
         if self.services.deliberate_guides()
             && let Some(spec) = candidates.specs.iter_mut().find(|s| s.name == "fs.read")
@@ -3223,7 +3237,19 @@ impl RuntimeActor {
             && materialized.required_misses.is_empty()
             && !self.round_verification().is_some_and(|p| p.due)
         {
-            self.method_list_space(surface_plan.specs(), max_input_budget)
+            let space = self.method_list_space(surface_plan.specs(), max_input_budget);
+            // A requested plan can need a compact gap warning after the
+            // first read. Like a listing it may displace optional history
+            // and references only. Never reserve its full file bodies.
+            if self.state.turn.as_ref().is_some_and(|t| {
+                t.view_usage.pending_plan.is_some()
+                    && t.view_usage.selection_revision == Some(t.execution.directive_revision)
+                    && super::read_view::plan_receipt_due(t)
+            }) {
+                space.max((max_input_budget / 16).min(208))
+            } else {
+                space
+            }
         } else {
             0
         };
@@ -5381,6 +5407,7 @@ impl RuntimeActor {
                 &input,
                 project_memory::RouteLead {
                     shown: lead_shown,
+                    effort_profile: self.services.effort_profile().map(|(_, p)| p),
                     complete_independent: research_included
                         && independent_findings
                         && child_report_complete == Some(true),

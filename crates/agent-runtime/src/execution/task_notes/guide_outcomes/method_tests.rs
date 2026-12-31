@@ -25,6 +25,7 @@ fn record(q: &str) -> Outcome {
         question: digest(q),
         grounding: Some(Box::new(Grounding {
             shelf: None,
+            split: None,
             files: 2,
             together: true,
             terms: vec![Term {

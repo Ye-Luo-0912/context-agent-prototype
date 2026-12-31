@@ -1,4 +1,6 @@
 use super::results::{Feedback, Strategy};
+
+mod batch;
 use super::tests::{case, digest};
 use super::trials::{Review, State, Study};
 use super::*;

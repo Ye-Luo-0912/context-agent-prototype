@@ -2,6 +2,8 @@ use super::*;
 use crate::execution::task_notes::TaskNotes;
 use agent_contracts::{GuideFeedbackReason, GuideMethodState};
 
+mod reserve;
+
 fn shelve(rows: &mut [Outcome], state: GuideMethodState) {
     let first = &mut rows[0];
     let mut n = TaskNotes::default();

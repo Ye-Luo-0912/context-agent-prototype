@@ -151,13 +151,14 @@ impl Outcome {
             .is_some_and(|f| f.result == ReplyResult::NeedsCorrection)
     }
 
-    fn view(&self, holds: &Holds) -> GuideResultView {
+    fn view(&self, holds: &Holds, in_method_reserve: bool) -> GuideResultView {
         GuideResultView {
             turn_id: self.turn,
             memory_id: self.key.memory_id,
             guide_revision: self.key.revision,
             used_guide: self.route == Route::Guide,
             read_followup: self.followup.is_some(),
+            in_method_reserve,
             effort: self.effort(),
             check_passed: self.check.map(|c| c.passed),
             learning_paused: holds.paused(self.key),
@@ -204,7 +205,7 @@ impl History {
             .iter()
             .rev()
             .filter(|row| row.owner == owner && row.inputs.is_some())
-            .map(|row| row.view(holds))
+            .map(|row| row.view(holds, self.in_reserve(row.turn)))
             .collect()
     }
 

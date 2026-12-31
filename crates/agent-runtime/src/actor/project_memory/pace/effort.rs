@@ -469,19 +469,19 @@ impl RuntimeActor {
         uncovered: bool,
     ) -> Option<Choice> {
         let turn = self.state.turn.as_ref()?;
-        let (strategy, observed, trial) = turn.received_strategy(self.state.task_id?)?;
+        let prior = turn.received_strategy(self.state.task_id?);
+        if prior.is_none()
+            && (turn.view_usage.pending_plan.is_none()
+                || uncovered
+                || actions < 3
+                || research.is_none_or(|n| n < 2))
+        {
+            return None;
+        }
         let mut windows = Vec::new();
         for call in batch {
             let (output, facts) = unique_file_review_source(&turn.turn_frame, &call.id)?;
             windows.push(admitted_file_window(output, facts?)?);
-        }
-        if inputs(
-            windows
-                .iter()
-                .map(|w| (w.path.as_str(), w.revision.as_deref().unwrap_or_default())),
-        )? != observed
-        {
-            return None;
         }
         // The transport's bound must leave room for both a child read
         // and its report in addition to the parent's own reply/review.
@@ -496,6 +496,28 @@ impl RuntimeActor {
                         .as_array()
                         .is_some_and(|options| options.iter().any(|v| v == "independent"))
             });
+        let Some((strategy, observed, trial)) = prior else {
+            if !independent
+                || turn.view_usage.selection_revision != Some(turn.execution.directive_revision)
+            {
+                return None;
+            }
+            let (_, selected) = crate::actor::read_view::selected_ranges(turn)?;
+            turn.quoted_gap(input, &windows, &selected)?;
+            return Some(Choice {
+                reason: "planned_branch",
+                action: "independent_if_needed",
+                guidance: "A call recurs beyond the planned lines. Inspect it directly. If its meaning could change the answer and remains unclear, consider a neutral independent review before saving.",
+            });
+        };
+        if inputs(
+            windows
+                .iter()
+                .map(|w| (w.path.as_str(), w.revision.as_deref().unwrap_or_default())),
+        )? != observed
+        {
+            return None;
+        }
         let ordinary = decide(strategy, trial, actions, uncovered, independent)?;
         let Some(signal) = turn.received_method(self.state.task_id?) else {
             return Some(ordinary);

@@ -201,6 +201,9 @@ pub struct GuideResultView {
     pub guide_revision: u64,
     pub used_guide: bool,
     pub read_followup: bool,
+    /// This prior reply occupies a dormant position. Its reports still count.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_method_reserve: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<GuideEffort>,
     /// Observed recipe exit only. This is independent of the operator's report.
@@ -228,6 +231,10 @@ pub enum GuideLearningAction {
     TestDirectRelated,
     TestGuideSame,
     TestGuideRelated,
+    /// An explicit hypothesis about co-reading the same independent
+    /// originals on a different question. Skip mutes this one invitation.
+    TestBatchRelated,
+    SkipBatch,
     WithdrawTrial,
     RememberMethod,
     RetireMethod,

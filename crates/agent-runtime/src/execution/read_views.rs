@@ -42,6 +42,31 @@ pub struct Investigation {
 }
 
 impl Investigation {
+    /// A second interval, if any, is the last entry. Earlier entries
+    /// retain their one-to-one correspondence with the original pages.
+    pub(crate) fn separate_plan(&self) -> Option<Citation> {
+        self.planned.get(self.view.focus.len()).copied()
+    }
+
+    fn plan_order(&self) -> bool {
+        let n = self.view.focus.len();
+        let Some(primary) = self.planned.get(..n) else {
+            return false;
+        };
+        if !primary.iter().enumerate().all(|(i, p)| p.slot == i) {
+            return false;
+        }
+        let Some(extra) = self.separate_plan() else {
+            return true;
+        };
+        (2..=4).contains(&n)
+            && self.planned.len() == n + 1
+            && primary.get(extra.slot).is_some_and(|main| {
+                main.last.saturating_add(1) < extra.first
+                    || extra.last.saturating_add(1) < main.first
+            })
+    }
+
     pub(crate) fn valid(&self) -> bool {
         let mut paths = std::collections::HashSet::new();
         let mut slots = std::collections::HashSet::new();
@@ -54,8 +79,7 @@ impl Investigation {
             && !self.view.focus.is_empty()
             && (self.planned.is_empty()
                 || self.view.background.is_empty()
-                    && self.planned.len() == self.view.focus.len()
-                    && self.planned.iter().enumerate().all(|(i, p)| p.slot == i)
+                    && self.plan_order()
                     && self
                         .planned
                         .iter()
@@ -161,6 +185,60 @@ mod tests {
         let mut oversized = original;
         oversized.question = Some("查".repeat(161));
         assert!(!oversized.valid());
+    }
+
+    #[test]
+    fn guide_future_view_restores_only_one_disjoint_interval_in_original_order() {
+        let mut v = sample();
+        let w = &mut v.view.focus[0];
+        w.covers_file = true;
+        w.start_line = Some(1);
+        w.end_line = Some(41);
+        let other = FileBodyWindow {
+            path: "next.txt".into(),
+            ..w.clone()
+        };
+        v.view.focus.push(other);
+        let a = Citation {
+            slot: 0,
+            first: 5,
+            last: 7,
+        };
+        let b = Citation {
+            slot: 1,
+            first: 2,
+            last: 6,
+        };
+        let extra = Citation {
+            slot: 1,
+            first: 35,
+            last: 41,
+        };
+        v.planned = vec![a, b, extra];
+        let decoded: Investigation =
+            serde_json::from_slice(&serde_json::to_vec(&v).unwrap()).unwrap();
+        assert!(decoded.valid() && decoded.citations.is_empty());
+        assert_eq!(decoded.separate_plan(), Some(extra));
+        for invalid in [
+            vec![b, a, extra],
+            vec![a, b, b],
+            vec![a, b, extra, extra],
+            vec![
+                a,
+                b,
+                Citation {
+                    first: 7,
+                    last: 8,
+                    ..b
+                },
+            ],
+            vec![a, b, Citation { first: 30, ..extra }],
+            vec![a, b, Citation { slot: 2, ..extra }],
+            vec![a, b, Citation { last: 42, ..extra }],
+        ] {
+            v.planned = invalid;
+            assert!(!v.valid());
+        }
     }
 
     #[test]

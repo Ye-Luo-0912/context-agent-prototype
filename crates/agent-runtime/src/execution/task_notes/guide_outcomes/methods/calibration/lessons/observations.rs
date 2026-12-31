@@ -44,7 +44,7 @@ impl Catalog {
             if !owners.insert(id)
                 || id.0.is_nil()
                 || notes.guide_reviews.0.len() > MAX_REVIEWS
-                || notes.guide_outcomes.0.len() > super::super::super::super::RETAINED
+                || !notes.guide_outcomes.within_capacity()
             {
                 return None;
             }

@@ -79,6 +79,11 @@ impl Offer {
                     detail["insufficient_rounds"] = json!(true);
                 } else {
                     detail["try"] = json!(target);
+                    if scope
+                        == crate::execution::task_notes::guide_outcomes::trials::Scope::BatchRelated
+                    {
+                        detail["one_read_batch"] = json!(trial.cost[2]);
+                    }
                     detail["below_batches"] = json!(trial.cost[0]);
                     detail["below_decisions"] = json!(trial.cost[1]);
                     detail["at_most_tools"] = json!(trial.cost[2]);
@@ -92,6 +97,8 @@ impl Offer {
                 "A prior route prediction has contrary evidence. Decide from current sources. Review the originating task before revising it.",
             _ if strategy == Strategy::ReviewTrial =>
                 "Too little room for lookup and another read. Preserve the reply. Use known sources if needed.",
+            _ if detail.get("one_read_batch").is_some() =>
+                "Test one batch only for independent originals. Follow new leads and required checks.",
             _ => strategy.guidance(),
         });
         detail["cost_only"] = json!(true);
@@ -446,7 +453,18 @@ impl RuntimeActor {
         }
         let trial = if results.is_none() {
             let study = Study::new(owner, key, current, previous);
-            Some(study.for_question(ContentDigest::sha256_bytes(text.as_bytes()), observed)?)
+            let batch = self.services.effort_profile().and_then(|(_, profile)| {
+                let fields = guide::quoted_names(text, true)?;
+                Some((
+                    profile,
+                    methods::signature(fields.into_iter().map(methods::token)),
+                ))
+            });
+            Some(study.for_reader(
+                ContentDigest::sha256_bytes(text.as_bytes()),
+                observed,
+                batch,
+            )?)
         } else {
             None
         };

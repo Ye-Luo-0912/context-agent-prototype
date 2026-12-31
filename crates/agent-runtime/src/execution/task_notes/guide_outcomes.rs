@@ -7,6 +7,7 @@ use super::*;
 mod method_tests;
 pub(crate) mod methods;
 pub(crate) mod related;
+mod reserve;
 #[cfg(test)]
 mod result_tests;
 pub(crate) mod results;
@@ -133,7 +134,7 @@ pub(crate) struct Outcome {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grounding: Option<Box<methods::Grounding>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub method: Option<Box<methods::Method>>,
+    pub method: Option<reserve::StoredMethod>,
     /// A local decision about one assessment. Holds no private explanation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method_decision: Option<Box<agent_contracts::GuideMethodDecision>>,
@@ -442,7 +443,7 @@ impl History {
     }
     pub(super) fn validate(&self, owner: Option<TaskId>) -> Result<(), String> {
         let mut seen = HashSet::new();
-        if self.0.len() > RETAINED
+        if !self.within_capacity()
             || !self.valid_trial_bindings()
             || !self.valid_method_bindings()
             || self.0.iter().any(|v| {
@@ -466,7 +467,7 @@ impl History {
         {
             return;
         }
-        if self.0.len() == RETAINED {
+        if self.active_count() >= RETAINED {
             // Keep reported counterexamples and active baselines until
             // explicit review. Neither may silently lose its binding.
             // Prefer the oldest unrated row to an operator report or
@@ -477,7 +478,10 @@ impl History {
                 .iter()
                 .enumerate()
                 .filter(|(_, r)| {
-                    !r.needs_correction() && r.proposal.is_none() && r.method.is_none()
+                    !r.needs_correction()
+                        && r.proposal.is_none()
+                        && r.method.is_none()
+                        && !self.in_reserve(r.turn)
                 })
                 .min_by_key(|(_, r)| {
                     r.in_trial()

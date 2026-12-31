@@ -17,6 +17,7 @@ mod question;
 #[derive(Default)]
 pub(super) struct ViewUsage {
     pub(super) pressure: read_view::Pressure,
+    pub(super) pending_plan: Option<read_view::Pending>,
     pub(super) background: read_view::BackgroundReads,
     pub(super) reopened: Option<Box<read_view::Reopened>>,
     /// Only an explicit choice on this directive can be extended.
@@ -279,6 +280,22 @@ pub(super) fn can_plan(w: &FileBodyWindow, body: &str, plan: Citation) -> bool {
     original(w, body).is_some_and(|raw| slice(&raw, plan).is_some())
 }
 
+/// A planned pair must still be a small excerpt when read together.
+pub(super) fn can_plan_together(
+    w: &FileBodyWindow,
+    body: &str,
+    prior: Option<Citation>,
+    c: Citation,
+) -> bool {
+    let Some(raw) = original(w, body) else {
+        return false;
+    };
+    let Some(next) = slice(&raw, c) else {
+        return false;
+    };
+    prior.is_none_or(|p| slice(&raw, p).is_some_and(|a| 2 * (a.len() + next.len()) < raw.len()))
+}
+
 fn written<'a>(turn: &'a ActiveTurn, output: &ToolOutput, digest: &str) -> Option<&'a str> {
     if !turn.view_usage.acknowledged
         || turn.view_usage.shown.is_empty()
@@ -403,11 +420,52 @@ fn project(turn: &ActiveTurn, v: &Investigation, row: &mut ProtocolBodyRow) -> b
     true
 }
 
+/// Clone only a request-local row, without adding a retained body or
+/// marking the gap between the two disjoint windows as covered.
+fn separate_row(
+    turn: &ActiveTurn,
+    v: &Investigation,
+    rows: &[ProtocolBodyRow],
+) -> Option<ProtocolBodyRow> {
+    let c = v.separate_plan()?;
+    let w = v.view.focus.get(c.slot)?;
+    if !current(turn, w)
+        || !turn.investigation_only.contains(w)
+        || !v.citations.is_empty()
+        || turn.view_usage.question.is_some()
+        || excerpt_interval(turn, v, w)? != *v.planned.get(c.slot)?
+    {
+        return None;
+    }
+    let row = rows
+        .iter()
+        .find(|r| r.carried && r.window.as_ref() == Some(w))?;
+    let raw = original(w, &row.body)?;
+    let primary = slice(&raw, v.planned[c.slot])?;
+    let body = slice(&raw, c)?;
+    if 2 * (primary.len() + body.len()) >= raw.len() {
+        return None;
+    }
+    Some(ProtocolBodyRow {
+        identity: row.identity.clone(),
+        window: Some(FileBodyWindow {
+            start_line: Some(c.first),
+            end_line: Some(c.last),
+            covers_file: false,
+            ..w.clone()
+        }),
+        carried: true,
+        view_focus: true,
+        body: body.to_owned(),
+    })
+}
+
 pub(super) fn prepare_question(turn: &mut ActiveTurn) {
     turn.view_usage.question = question::choose(turn);
 }
 
 pub(super) fn project_rows(turn: &ActiveTurn, v: &Investigation, rows: &mut Vec<ProtocolBodyRow>) {
+    let separate = separate_row(turn, v, rows);
     let extra = turn
         .view_usage
         .question
@@ -426,6 +484,8 @@ pub(super) fn project_rows(turn: &ActiveTurn, v: &Investigation, rows: &mut Vec<
     });
     if let Some((new, _)) = extra {
         rows.push(new);
+    } else if let Some(also) = separate {
+        rows.push(also);
     }
 }
 
@@ -481,6 +541,46 @@ pub(super) fn describe(
         row["excerpt_lines"] = json!([c.first, c.last]);
         if !v.citations.contains(&c) {
             row["basis"] = json!("reader_plan");
+        }
+    }
+    if let Some(c) = v.separate_plan()
+        && v.view.focus.get(c.slot) == Some(w)
+        && v.citations.is_empty()
+        && turn.view_usage.question.is_none()
+        && current(turn, w)
+        && turn.investigation_only.contains(w)
+        && excerpt_interval(turn, v, w).is_some()
+    {
+        let shown = visible.iter().any(|seen| {
+            seen.complete
+                && !seen.covers_file
+                && seen.path == w.path
+                && seen.revision == w.revision
+                && seen.start_line == Some(c.first)
+                && seen.end_line == Some(c.last)
+        });
+        if shown {
+            row["separate_lines"] = json!([c.first, c.last]);
+            if row.get("excerpt_lines").is_some() {
+                let main = v.planned[c.slot];
+                let lo = main.last.min(c.last).saturating_add(1);
+                let hi = main.first.max(c.first).saturating_sub(1);
+                if lo <= hi
+                    && !agent_contracts::visible_body_windows_cover(
+                        visible,
+                        &w.path,
+                        w.revision.as_deref(),
+                        Some(lo),
+                        Some(hi),
+                    )
+                {
+                    row["between_not_fully_visible"] = json!([lo, hi]);
+                }
+            } else {
+                row["main_outside_packet"] = json!(true);
+            }
+        } else {
+            row["separate_outside_packet"] = json!(true);
         }
     }
     if let Some(selected) = &turn.view_usage.question {

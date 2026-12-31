@@ -173,6 +173,7 @@ pub(in crate::actor::project_memory) fn grounding(
     (!terms.is_empty()).then(|| {
         Box::new(Grounding {
             shelf: None,
+            split: None,
             files: pages.len() as u8,
             together: pages.values().all(|(_, round)| *round == first),
             terms,

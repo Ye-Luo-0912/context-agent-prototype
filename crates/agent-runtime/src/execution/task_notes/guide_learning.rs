@@ -523,7 +523,7 @@ impl TaskNotes {
         action: GuideLearningAction,
     ) -> Option<Change> {
         if !self.samples(sample.owner).contains(&sample)
-            || guide_outcomes::trials::ACTIONS.contains(&action)
+            || guide_outcomes::trials::is_action(action)
         {
             return None;
         }

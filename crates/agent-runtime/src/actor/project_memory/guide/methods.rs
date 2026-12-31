@@ -672,11 +672,17 @@ impl RuntimeActor {
             if let Some((turn_id, basis)) = menu.source {
                 let source = notes.guide_outcomes.row(owner, key, turn_id)?;
                 let names = source.grounding.as_ref()?;
-                allowed.save = freshness.current(&self.services, source).await;
-                if !allowed.save {
+                let slot = notes.guide_outcomes.activation_slot(turn_id);
+                allowed.save = slot.is_some() && freshness.current(&self.services, source).await;
+                if slot.is_none() {
+                    row["review"] = json!("active_history_full");
+                } else if !allowed.save {
                     row["review"] = json!("unconfirmed_sources");
                 } else {
                     row["remember_method"] = json!(basis);
+                    if slot.flatten().is_some() {
+                        row["rolls_unrated_reply"] = json!(true);
+                    }
                     if self.services.effort_profile().is_some()
                         && let Some(reason) = source.feedback.and_then(|f| f.reason)
                     {
@@ -728,6 +734,9 @@ impl RuntimeActor {
                     let [same, other] = catalog.overlaps;
                     let origin = notes.guide_outcomes.row(owner, key, e.edit.basis_turn)?;
                     let current = origin.method.as_ref()?;
+                    if notes.guide_outcomes.in_reserve(origin.turn) {
+                        row["in_method_reserve"] = json!(true);
+                    }
                     let confirmed = if menu.source.is_some_and(|(t, _)| t == e.edit.basis_turn) {
                         allowed.save
                     } else {
@@ -840,7 +849,17 @@ impl RuntimeActor {
                                 allowed.watch = Some(ids);
                             }
                         }
-                        allowed.recheck = menu.parked();
+                        if menu.parked() {
+                            if let Some(replace) = notes.guide_outcomes.activation_slot(origin.turn)
+                            {
+                                allowed.recheck = true;
+                                if replace.is_some() {
+                                    row["rolls_unrated_reply"] = json!(true);
+                                }
+                            } else {
+                                row["recheck_blocked"] = json!("active_history_full");
+                            }
+                        }
                         if !menu.parked() && sample.state.is_none() {
                             allowed.merge = catalog.merge;
                         }
@@ -1011,6 +1030,48 @@ mod tests {
                 "review",
             ] {
                 assert_eq!(parsed["rows"][i][field], row[field]);
+            }
+        }
+    }
+
+    #[test]
+    fn guide_method_reserve_listing_preserves_blocked_rechecks_and_withdrawals() {
+        let rows = (0..10).map(|index| {
+            let mut row=json!({"row_index":index+18,"retire_method":true,"revision":u64::MAX,
+                "withdraw_review_rule":true,"review":"different_priorities","state":"different_priorities",
+                "check":"read_together","peers":{"different":32,"equivalent":0}});
+            if index < 2 {
+                row["review"]=json!("method_shelved");
+                row["in_method_reserve"]=json!(true);
+                row["recheck_blocked"]=json!("active_history_full");
+            } else {
+                row["pause_method"]=json!(true);
+                row["merge_method"]=json!(true);
+                row["withdraw_strategy"]=json!(true);
+                row["checks"]=json!(["trace_uses","read_together"]);
+                row["remember_method"]=json!({"correction":{"feedback_revision":u64::MAX}});
+            }
+            row
+        }).collect::<Vec<_>>();
+        let details =
+            vec![json!({"private_claim":{"focus":"Router","principle":"x".repeat(240)}}); 10];
+        let body = fit(rows.clone(), &details, &["Router"].into_iter().collect()).unwrap();
+        assert!(body.len() <= 3072);
+        let shown: Value = serde_json::from_str(&body).unwrap();
+        for (i, expected) in rows.iter().enumerate() {
+            for k in [
+                "row_index",
+                "retire_method",
+                "recheck_blocked",
+                "withdraw_review_rule",
+                "in_method_reserve",
+                "withdraw_strategy",
+                "merge_method",
+                "pause_method",
+                "checks",
+                "remember_method",
+            ] {
+                assert_eq!(shown["rows"][i][k], expected[k]);
             }
         }
     }
