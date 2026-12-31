@@ -249,6 +249,8 @@ pub enum RuntimeEvent {
         turn_id: TurnId,
         feedback_revision: u64,
         result: crate::ReplyResult,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<crate::GuideFeedbackReason>,
     },
     GuideAssessed {
         task_id: TaskId,

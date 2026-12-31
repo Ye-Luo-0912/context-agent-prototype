@@ -19,6 +19,8 @@ pub(super) struct Offer {
     pub(super) method: Option<crate::execution::task_notes::guide_outcomes::methods::Review>,
     pub(super) trial: Option<Review>,
     pub(super) inputs: ContentDigest,
+    pub(super) shelf:
+        Option<Box<crate::execution::task_notes::guide_outcomes::methods::ShelfObservation>>,
     pub(super) recipe: Option<String>,
     pub(super) invitation: Option<crate::execution::task_notes::guide_outcomes::methods::Demand>,
 }
@@ -224,6 +226,7 @@ impl RuntimeActor {
         turn_id: TurnId,
         expected: u64,
         result: ReplyResult,
+        reason: Option<agent_contracts::GuideFeedbackReason>,
     ) -> AgentResult<u64> {
         let notes = self.result_notes(owner)?;
         let mut reviews = notes.guide_reviews.clone();
@@ -247,15 +250,22 @@ impl RuntimeActor {
                     row.feedback,
                     expected,
                     result,
+                    reason,
+                    Some(agent_contracts::GuideInvestigation::Independent),
                     notes.guide_learning.paused(row.key),
                 )
                 .ok_or_else(unavailable)?;
             row.feedback = Some(feedback);
             (notes.guide_outcomes.clone(), feedback.revision)
         } else {
-            notes
-                .guide_outcomes
-                .report(owner, turn_id, expected, result, &notes.guide_learning)?
+            notes.guide_outcomes.report_with_reason(
+                owner,
+                turn_id,
+                expected,
+                result,
+                reason,
+                &notes.guide_learning,
+            )?
         };
         if self.state.checkpoint_write_failed || self.state.pending_task_note.is_some() {
             return Err(AgentError::RecoveryRequired(
@@ -269,6 +279,7 @@ impl RuntimeActor {
                 turn_id,
                 feedback_revision: revision,
                 result,
+                reason,
             })
             .await?;
         let notes = &mut self
@@ -354,6 +365,7 @@ impl RuntimeActor {
         let results = current.results(owner, key, observed, verifier, previous.clone());
         use crate::execution::task_notes::guide_outcomes::methods;
         let mut invitation = None;
+        let mut shelf = None;
         let mut calibration = None;
         let mut method = None;
         if results
@@ -392,6 +404,7 @@ impl RuntimeActor {
                 // Keep exact evidence, specific exceptions, and a committed
                 // within-method comparison ahead of any broader hypothesis.
                 if experience.same_question.is_none()
+                    && experience.reported_reasons.is_none()
                     && !experience.needs_caution()
                     && !experience.can_shorten
                     && !experience.reconsider_check
@@ -420,6 +433,14 @@ impl RuntimeActor {
                 });
             }
             if method.is_none() {
+                if let Some((_, profile)) = self.services.effort_profile()
+                    && self.checkpoint_store().is_some()
+                    && notes
+                        .shared_reviews(key)
+                        .is_some_and(|reviews| !reviews.0.iter().any(|r| r.key == key))
+                {
+                    shelf = study.shelf_visit(observed, &names, profile).map(Box::new);
+                }
                 invitation = study.invitation(owner, current, key, observed, &names, verifier);
             }
         }
@@ -436,6 +457,7 @@ impl RuntimeActor {
             method,
             calibration,
             invitation,
+            shelf,
             inputs: observed,
             results: results.unwrap_or_default(),
             recipe,

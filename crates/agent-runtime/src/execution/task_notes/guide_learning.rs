@@ -391,7 +391,7 @@ impl TaskNotes {
         use agent_contracts::GuideMethodState as Status;
         if !self.samples(sample.owner).contains(&sample)
             || self.guide_learning.paused(sample.key)
-            || matches!(state, Status::Merged { .. }) && sample.state.is_some()
+            || matches!(state, Status::Merged { .. } | Status::Shelved) && sample.state.is_some()
         {
             return None;
         }
@@ -400,6 +400,7 @@ impl TaskNotes {
             None => {
                 let action = match state {
                     Status::Paused => GuideLearningAction::PauseMethod,
+                    Status::Shelved => GuideLearningAction::ShelveMethod,
                     Status::Merged { .. } => GuideLearningAction::MergeMethod,
                     Status::Active => GuideLearningAction::RecheckMethod,
                 };

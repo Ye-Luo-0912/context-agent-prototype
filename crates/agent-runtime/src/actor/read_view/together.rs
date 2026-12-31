@@ -63,7 +63,7 @@ impl Pressure {
     }
 }
 
-fn visible(windows: &[FileBodyWindow], w: &FileBodyWindow) -> bool {
+pub(super) fn visible(windows: &[FileBodyWindow], w: &FileBodyWindow) -> bool {
     visible_body_windows_cover(
         windows,
         &w.path,
@@ -73,7 +73,7 @@ fn visible(windows: &[FileBodyWindow], w: &FileBodyWindow) -> bool {
     )
 }
 
-fn latest_batch(turn: &ActiveTurn) -> Option<(usize, &[agent_contracts::ToolCall])> {
+pub(super) fn latest_batch(turn: &ActiveTurn) -> Option<(usize, &[agent_contracts::ToolCall])> {
     turn.turn_frame
         .steps
         .iter()
@@ -150,7 +150,7 @@ pub(in crate::actor) fn offer_on_read(
                 && turn.has_quoted_names()
             {
                 props[KEY]["description"] = json!(
-                    "Each read chooses [\"this\"], [\"3-5\"], [\"extend\",\"3-5\"] or [\"revise\",\"3-5\"]. On all 2-4 initial full reads, [\"quoted\"] keeps literal mentions and two nearby lines for later. Check exceptions. One mode, 8 files, 64 lines, 4096 bytes. Or one [\"a:4-8\"]. [] clears."
+                    "Each read: [\"this\"], [\"3-5\"], [\"extend\",\"3-5\"], [\"revise\",\"3-5\"]. All first 2-4 full reads: [\"quoted\"] keeps literal spans. Next single new read: [\"also\",\"a:7-9\"] adds 1-9 disjoint lines. Or [\"a:4-8\"] replaces. [] clears. 8 files, 64 lines, 4096 bytes."
                 );
             }
         } else if services.adaptive_guides() {
@@ -229,13 +229,27 @@ pub(in crate::actor) fn read_note(
                         "Check for omitted conditions. Replace or clear the selection if it no longer fits the task."
                     );
                 }
+                if let Some(w) = super::extra::selected(turn)
+                    && status.get("separate_window").is_some()
+                {
+                    receipt["separate_visible"] =
+                        json!(ranges::current(&turn.execution, &w) && visible(windows, &w));
+                    if super::extra::recent_gap(turn, windows) {
+                        receipt["new_read_outside"] = json!(true);
+                        receipt["optional"] = json!(
+                            "The newest read is not fully visible. Check decisive lines or report the gap before relying on earlier evidence."
+                        );
+                    }
+                }
                 if status["selection"] == "quoted_mentions"
                     && selected.len() == shown
                     && can_read()
                     && let Some(gap) = turn.quoted_gap(input, windows, selected)
                 {
                     let mut wider = receipt.clone();
-                    wider["optional"] = json!(if gap.get("on_next_read").is_some() {
+                    wider["optional"] = json!(if gap.get("separate").is_some() {
+                        "A call recurs outside the lines. If another read is needed, add the separate interval to keep both. Check what the omitted lines might change."
+                    } else if gap.get("on_next_read").is_some() {
                         "A call name recurs outside the lines. Check whether it changes the answer. If another read is needed, you can widen then."
                     } else {
                         "A call name recurs beyond the lines. Wider ranges exceed the limits. Check the full page now or select decisive lines."
@@ -302,7 +316,7 @@ pub(in crate::actor) fn selection_size(turn: &ActiveTurn, items: &[Value]) -> Op
         n.checked_add(ranges::excerpt(out, &source, w)?.len())
     })
 }
-fn line_range(value: &Value) -> Result<ranges::LineRange, &'static str> {
+pub(super) fn line_range(value: &Value) -> Result<ranges::LineRange, &'static str> {
     let bad = "Use path:first-last or path:line with positive absolute line numbers";
     let (path, lines) = value.as_str().and_then(|s| s.rsplit_once(':')).ok_or(bad)?;
     let (start, end) = lines.split_once('-').unwrap_or((lines, lines));
@@ -522,7 +536,7 @@ fn bind(
     batch: usize,
     calls: &[agent_contracts::ToolCall],
     services: &crate::RuntimeServices,
-) -> Result<Option<ReadView>, &'static str> {
+) -> Result<Option<super::extra::Bound>, &'static str> {
     let steps = &turn.turn_frame.steps;
     let mut matching = calls.iter().filter(|call| call.id == id.call_id);
     let call = matching.next().ok_or("Missing read call")?;
@@ -553,7 +567,7 @@ fn bind(
             .native_execution_facts()
             .ok_or("Missing read facts")?;
         let w = exact_read_window(output, &facts).ok_or("A complete read page is required")?;
-        return joint(turn, batch, calls, output, w, mode);
+        return joint(turn, batch, calls, output, w, mode).map(|v| v.map(Into::into));
     }
     if calls.iter().any(|c| {
         c.id != call.id
@@ -566,15 +580,21 @@ fn bind(
         .as_array()
         .filter(|v| v.len() <= LIMIT)
         .ok_or("Use a list of up to eight ranges")?;
-    let wanted = items
-        .iter()
-        .map(line_range)
-        .collect::<Result<Vec<_>, _>>()?;
     let facts = output
         .native_execution_facts()
         .ok_or("Missing read facts")?;
     let w = exact_read_window(output, &facts).ok_or("A complete read page is required")?;
-    ranges::bind(&steps[..batch], &turn.execution, wanted, Some((output, &w))).map(Some)
+    if let [mode, item] = items.as_slice()
+        && mode == "also"
+    {
+        return super::extra::bind(turn, batch, calls, item, &w, services).map(Some);
+    }
+    let wanted = items
+        .iter()
+        .map(line_range)
+        .collect::<Result<Vec<_>, _>>()?;
+    ranges::bind(&steps[..batch], &turn.execution, wanted, Some((output, &w)))
+        .map(|v| Some(v.into()))
 }
 
 impl RuntimeActor {
@@ -612,7 +632,7 @@ impl RuntimeActor {
                 output.metadata["keep_lines_status"] =
                     json!({"applied":false,"pending_batch":true});
             }
-            Ok(Some(view)) => {
+            Ok(Some(super::extra::Bound { view, extra })) => {
                 let mode = calls.first().and_then(local_mark).map(|(_, mode)| mode);
                 let marked = calls.len();
                 let carried = view.focus.len().saturating_sub(marked);
@@ -621,6 +641,9 @@ impl RuntimeActor {
                 output.metadata["read_range_view"] = json!(true);
                 output.metadata["read_view"] = json!(view);
                 output.metadata["keep_lines_status"] = json!({"applied":true,"selected_files":view.focus.len(),"scope":"this turn, subject to version and space"});
+                if let Some(window) = extra {
+                    output.metadata["keep_lines_status"]["separate_window"] = json!(window);
+                }
                 if mode == Some(Mark::Quoted) {
                     output.metadata["keep_lines_status"]["selection"] = json!("quoted_mentions");
                 }

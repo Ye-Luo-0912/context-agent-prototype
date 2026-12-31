@@ -120,6 +120,7 @@ mod tests {
                 child_decisions: if seen == Seen::Independent { 2 } else { 0 },
             },
             feedback: Some(Feedback {
+                reason: None,
                 revision: 1,
                 result: ReplyResult::Worked,
             }),
@@ -160,12 +161,14 @@ mod tests {
         c.push(false, token("current"), b);
         assert!(c.similar(&HashMap::new()).is_none());
         a.feedback = Some(Feedback {
+            reason: None,
             revision: 1,
             result: ReplyResult::NeedsCorrection,
         });
         c.push(false, token("current"), a);
         c.push(false, token("current"), a);
         b.feedback = Some(Feedback {
+            reason: None,
             revision: 2,
             result: ReplyResult::Withdrawn,
         });

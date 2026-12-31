@@ -446,6 +446,8 @@ enum Command {
         turn_id: TurnId,
         expected_revision: u64,
         result: agent_contracts::ReplyResult,
+        #[serde(default)]
+        reason: Option<agent_contracts::GuideFeedbackReason>,
     },
     Inputs {
         task_id: TaskId,
@@ -737,15 +739,24 @@ async fn dispatch(
             turn_id,
             expected_revision,
             result,
+            reason,
         } => {
             let revision = runtime
                 .handle()
-                .report_guide_result(task_id, turn_id, expected_revision, result)
+                .report_guide_result_with_reason(
+                    task_id,
+                    turn_id,
+                    expected_revision,
+                    result,
+                    reason,
+                )
                 .await?;
-            Ok(
-                json!({"task_id":task_id,"turn_id":turn_id,"feedback_revision":revision,"result":result,
-                "persistence":"checkpoint","publication_changed":false,"task_completed":false}),
-            )
+            let mut receipt = json!({"task_id":task_id,"turn_id":turn_id,"feedback_revision":revision,"result":result,
+                "persistence":"checkpoint","publication_changed":false,"task_completed":false});
+            if let Some(reason) = reason {
+                receipt["reason"] = json!(reason)
+            }
+            Ok(receipt)
         }
         Command::Status {} => Ok(status_value(&runtime.handle().status_snapshot().await?)),
         Command::Approvals {} => {

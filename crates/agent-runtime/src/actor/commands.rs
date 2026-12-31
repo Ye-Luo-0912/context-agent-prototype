@@ -106,10 +106,11 @@ impl RuntimeActor {
                 turn_id,
                 expected_revision,
                 result,
+                reason,
                 reply,
             } => {
                 match self
-                    .report_guide_result(task_id, turn_id, expected_revision, result)
+                    .report_guide_result(task_id, turn_id, expected_revision, result, reason)
                     .await
                 {
                     Ok(revision) => {

@@ -44,6 +44,7 @@ pub enum RuntimeCommand {
         turn_id: agent_contracts::TurnId,
         expected_revision: u64,
         result: agent_contracts::ReplyResult,
+        reason: Option<agent_contracts::GuideFeedbackReason>,
         reply: Reply<AgentResult<u64>>,
     },
     TaskUserDirections {
@@ -493,11 +494,26 @@ impl RuntimeHandle {
         expected_revision: u64,
         result: agent_contracts::ReplyResult,
     ) -> AgentResult<u64> {
+        self.report_guide_result_with_reason(task_id, turn_id, expected_revision, result, None)
+            .await
+    }
+
+    /// Like report_guide_result, with a typed observation by the operator.
+    /// A model cannot send either command through a tool.
+    pub async fn report_guide_result_with_reason(
+        &self,
+        task_id: TaskId,
+        turn_id: agent_contracts::TurnId,
+        expected_revision: u64,
+        result: agent_contracts::ReplyResult,
+        reason: Option<agent_contracts::GuideFeedbackReason>,
+    ) -> AgentResult<u64> {
         self.call(|reply| RuntimeCommand::ReportGuideResult {
             task_id,
             turn_id,
             expected_revision,
             result,
+            reason,
             reply,
         })
         .await

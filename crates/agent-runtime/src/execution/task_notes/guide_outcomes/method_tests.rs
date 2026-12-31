@@ -24,6 +24,7 @@ fn record(q: &str) -> Outcome {
     Outcome {
         question: digest(q),
         grounding: Some(Box::new(Grounding {
+            shelf: None,
             files: 2,
             together: true,
             terms: vec![Term {
@@ -38,6 +39,7 @@ fn record(q: &str) -> Outcome {
 
 fn correction() -> Feedback {
     Feedback {
+        reason: None,
         revision: 1,
         result: ReplyResult::NeedsCorrection,
     }
@@ -224,6 +226,7 @@ fn guide_method_counts_adoption_and_quality_independently_and_stops_at_a_counter
     assert_eq!(view.state, State::Observed);
     assert_eq!(view.outcomes.worked, 0);
     let good = Feedback {
+        reason: None,
         revision: 1,
         result: ReplyResult::Worked,
     };
@@ -250,6 +253,7 @@ fn guide_method_counts_adoption_and_quality_independently_and_stops_at_a_counter
     assert_eq!(view.outcomes.corrected, 1);
     assert_eq!(view.outcomes.worked, 1);
     rows[2].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });
@@ -421,6 +425,7 @@ fn guide_method_merges_only_joint_evidence_and_honors_owner_visibility() {
     assert!(notes.shared_outcomes(fresh.key).is_empty());
     assert!(!notes.outcomes_for(fresh.key).is_empty());
     rows[1].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });

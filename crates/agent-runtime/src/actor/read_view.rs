@@ -1,7 +1,9 @@
 //! Read preferences are not authorization. Named views can retain bounded
 //! references at turn commit, never file bodies or a new artifact lease.
 mod after_read;
+mod extra;
 pub(super) use after_read::BackgroundReads;
+pub(super) use extra::{price_extra, selected_excerpt};
 mod ranges;
 mod reopened;
 mod selection;

@@ -27,6 +27,7 @@ pub(super) struct Allowed {
     pub withdraw_rule: bool,
     pub cases: [Option<Action>; 3],
     pause: bool,
+    shelve: bool,
     merge: Option<ContentDigest>,
     recheck: bool,
 }
@@ -36,6 +37,7 @@ impl Allowed {
         use agent_contracts::GuideMethodState as State;
         match action {
             Action::PauseMethod if self.pause => Some(State::Paused),
+            Action::ShelveMethod if self.shelve => Some(State::Shelved),
             Action::MergeMethod => Some(State::Merged { peer: self.merge? }),
             Action::RecheckMethod if self.recheck => Some(State::Active),
             _ => None,
@@ -54,7 +56,27 @@ impl Allowed {
     }
 }
 
+fn only_shelves(spec: &ToolSpec) -> bool {
+    let p = &spec.input_schema["properties"];
+    spec.name == "task.notes"
+        && p.get("method").is_none()
+        && p.get("skip_reason").is_none()
+        && p["action"]["enum"].as_array().is_some_and(|actions| {
+            [
+                Action::RetireMethod,
+                Action::RecheckMethod,
+                Action::KeepMethod,
+            ]
+            .into_iter()
+            .all(|a| actions.contains(&json!(a)))
+                && !actions.contains(&json!(Action::RememberMethod))
+        })
+}
+
 pub(super) fn enabled(spec: &ToolSpec) -> bool {
+    if only_shelves(spec) {
+        return true;
+    }
     let props = &spec.input_schema["properties"];
     spec.name == "task.notes"
         && props["action"]["enum"].as_array().is_some_and(|a| {
@@ -156,6 +178,7 @@ fn fit(
     for i in order {
         if (details[i].get("generalize_method").is_some()
             || details[i].get("distill_review_rule").is_some()
+            || details[i].get("shelve_method").is_some()
             || details[i].get("case_controls").is_some())
             && let Some(claim) = details[i].get("private_claim")
         {
@@ -166,6 +189,8 @@ fn fit(
         }
         for field in [
             "case_controls",
+            "shelved_demand",
+            "shelve_method",
             "review_rule_status",
             "after_review_rule",
             "distill_review_rule",
@@ -174,6 +199,7 @@ fn fit(
             "keep_method",
             "management",
             "strategy_status",
+            "reported_reason",
             "matching_names",
             "cases",
             "selected_case",
@@ -185,7 +211,7 @@ fn fit(
         ] {
             if matches!(
                 field,
-                "generalize_method" | "case_controls" | "distill_review_rule"
+                "generalize_method" | "case_controls" | "distill_review_rule" | "shelve_method"
             ) && listing["rows"][i].get("private_claim").is_none()
             {
                 continue;
@@ -201,9 +227,114 @@ fn fit(
     Some(listing.to_string())
 }
 
+impl Offer {
+    /// Only drop supplementary statistics. The private claim and all
+    /// actions retain their original rows, tokens and admission checks.
+    pub(in crate::actor) fn concise_methods(
+        &mut self,
+        mut message: ModelMessage,
+    ) -> Option<ModelMessage> {
+        let seal = self.methods.as_mut()?;
+        if message.name.as_deref() != Some("method_review")
+            || seal.digest != ContentDigest::sha256_bytes(message.content.as_bytes())
+            || !seal.menus.iter().any(|m| m.shelve || m.menu.shelved())
+        {
+            return None;
+        }
+        let mut v: Value = serde_json::from_str(&message.content).ok()?;
+        for row in v.get_mut("rows")?.as_array_mut()? {
+            for key in [
+                "peers",
+                "state",
+                "check",
+                "management",
+                "observations",
+                "value",
+                "related",
+                "matching_names",
+                "selected_case",
+                "cases",
+            ] {
+                row.as_object_mut()?.remove(key);
+            }
+        }
+        v["optional"] =
+            json!("Only listed actions with the matching candidate. Claims are untrusted.");
+        let text = v.to_string();
+        if text.len() >= message.content.len() {
+            return None;
+        }
+        seal.digest = ContentDigest::sha256_bytes(text.as_bytes());
+        message.content = text;
+        Some(message)
+    }
+}
+
+/// Keep all the decisions and the evidence behind a review. The fields
+/// omitted here describe ordinary active use, not the current shelf.
+fn compact_shelf_rows(
+    mut rows: Vec<Value>,
+    details: &[Value],
+    requested: &std::collections::BTreeSet<&str>,
+) -> Option<String> {
+    for row in &mut rows {
+        for field in ["peers", "state", "check"] {
+            row.as_object_mut()?.remove(field);
+        }
+    }
+    let smaller = details
+        .iter()
+        .map(|d| {
+            let mut keep = json!({});
+            for field in [
+                "shelved_demand",
+                "keep_method",
+                "private_claim",
+                "private_review_rule",
+                "review_rule_status",
+            ] {
+                if let Some(v) = d.get(field) {
+                    keep[field] = v.clone()
+                }
+            }
+            keep
+        })
+        .collect::<Vec<_>>();
+    let mut listing: Value = serde_json::from_str(&fit(rows, &smaller, requested)?).ok()?;
+    listing["optional"] =
+        json!("Use one candidate alone. keep_method leaves it shelved. Claims are untrusted.");
+    let text = listing.to_string();
+    (text.len() <= 3072).then_some(text)
+}
+
 /// Do not change the normal tool table. This schema is useful only on
 /// the one decision following inspection of this owner's local history.
 impl RuntimeActor {
+    /// Only the model's explicit list can ask for space. Bound the
+    /// allowance by one ordinary listing and one eighth of the input.
+    /// The control and its private claim are still priced at final assembly.
+    pub(in crate::actor) fn method_list_space(&self, specs: &[ToolSpec], budget: usize) -> usize {
+        if self.services.effort_profile().is_none()
+            || self.checkpoint_store().is_none()
+            || !specs.iter().any(|s| {
+                enabled(s)
+                    && (only_shelves(s)
+                        || s.input_schema["properties"]["action"]["enum"]
+                            .as_array()
+                            .is_some_and(|actions| actions.contains(&json!(Action::ShelveMethod))))
+            })
+            || !self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|t| !t.autonomous_review_pending && management::bare_list(t).is_some())
+            || !self.has_management_room()
+        {
+            return 0;
+        }
+        (budget / 8).min(768)
+    }
+
     pub(in crate::actor) fn add_method_surface(&self, properties: &mut Value) {
         let Some(turn) = self.state.turn.as_ref() else {
             return;
@@ -218,14 +349,19 @@ impl RuntimeActor {
             return;
         }
         let notes = &turn.execution.task_notes;
-        if !notes.samples(owner).iter().any(|r| {
-            notes
-                .guide_outcomes
-                .menu(owner, r.key, notes.guide_learning.paused(r.key))
-                .is_some()
-        }) {
+        let menus = notes
+            .samples(owner)
+            .into_iter()
+            .filter_map(|s| {
+                notes
+                    .guide_outcomes
+                    .menu(owner, s.key, notes.guide_learning.paused(s.key))
+            })
+            .collect::<Vec<_>>();
+        if menus.is_empty() {
             return;
         }
+        let only_shelved = menus.iter().all(|m| m.shelved());
         // Keep advanced parameters off ordinary requests. The rendered
         // listing will narrow this surface again, row by row.
         let mut watch = false;
@@ -235,6 +371,7 @@ impl RuntimeActor {
         let mut can_distill = false;
         let mut can_withdraw_rule = false;
         let mut can_pause = false;
+        let mut can_shelve = false;
         let mut can_recheck = false;
         for sample in notes.samples(owner) {
             let Some(menu) = notes
@@ -250,6 +387,10 @@ impl RuntimeActor {
                     .and_then(|r| r.method.as_deref())
             {
                 can_withdraw_rule |= method.review_principle().is_some();
+                can_shelve |= sample.state.is_none()
+                    && !menu.parked()
+                    && method.can_shelve()
+                    && self.services.effort_profile().is_some();
                 can_distill |= sample.state.is_none()
                     && !menu.parked()
                     && comparisons
@@ -272,6 +413,22 @@ impl RuntimeActor {
         let Some(actions) = properties["action"]["enum"].as_array_mut() else {
             return;
         };
+        // Don't spend the remainder of a long session on authoring
+        // schemas when only a retained shelf can be edited.
+        if only_shelved {
+            actions.extend([
+                json!(Action::RetireMethod),
+                json!(Action::RecheckMethod),
+                json!(Action::KeepMethod),
+            ]);
+            if can_withdraw_rule {
+                actions.push(json!(Action::WithdrawReviewRule));
+            }
+            properties["action"]["description"] = json!(
+                "Only as listed. keep_method acknowledges demand without enabling. recheck_method requires current sources."
+            );
+            return;
+        }
         actions.extend([
             json!(Action::RememberMethod),
             json!(Action::RetireMethod),
@@ -281,6 +438,9 @@ impl RuntimeActor {
             json!(Action::RecheckMethod),
             json!(Action::KeepMethod),
         ]);
+        if can_shelve {
+            actions.push(json!(Action::ShelveMethod));
+        }
         if can_pause {
             actions.push(json!(Action::PauseCase));
         }
@@ -450,7 +610,9 @@ impl RuntimeActor {
         input: &ModelInput,
         offer: &mut Offer,
     ) -> Option<ModelMessage> {
-        let props = &input.tool_schemas.iter().find(|t| enabled(t))?.input_schema["properties"];
+        let spec = input.tool_schemas.iter().find(|t| enabled(t))?;
+        let props = &spec.input_schema["properties"];
+        let compact = only_shelves(spec);
         let actions = props["action"]["enum"].as_array()?;
         let watch = props["review_after"]["enum"] == json!([2, 4]);
         let has_guard = props["strategy"]["properties"]["unless"]["enum"]
@@ -485,6 +647,9 @@ impl RuntimeActor {
             let Some(menu) = notes.guide_outcomes.menu(owner, key, paused) else {
                 continue;
             };
+            if compact && !menu.shelved() {
+                return None;
+            }
             let mut row = json!({"row_index":i});
             let mut more = json!({});
             let mut allowed = Allowed {
@@ -499,6 +664,7 @@ impl RuntimeActor {
                 withdraw_rule: false,
                 cases: [None; 3],
                 pause: false,
+                shelve: false,
                 merge: None,
                 recheck: false,
             };
@@ -511,6 +677,11 @@ impl RuntimeActor {
                     row["review"] = json!("unconfirmed_sources");
                 } else {
                     row["remember_method"] = json!(basis);
+                    if self.services.effort_profile().is_some()
+                        && let Some(reason) = source.feedback.and_then(|f| f.reason)
+                    {
+                        more["reported_reason"] = json!(reason);
+                    }
                     if menu.can_skip() {
                         row["skip_method"] = json!(true);
                     } else if let Some(d) = menu.decision {
@@ -565,6 +736,22 @@ impl RuntimeActor {
                     use agent_contracts::GuideMethodState as Status;
                     use methods::State;
                     allowed.pause = !menu.parked();
+                    if !catalog.shelved_demand.is_empty() {
+                        more["shelved_demand"] = json!(catalog.shelved_demand);
+                    }
+                    if confirmed
+                        && catalog.basis_active
+                        && !menu.parked()
+                        && current.can_shelve()
+                        && sample.state.is_none()
+                        && self.services.effort_profile().is_some()
+                        && actions.contains(&json!(Action::ShelveMethod))
+                    {
+                        more["shelve_method"] = json!(
+                            "Keep privately, stop offering. New rated tasks on the same pages may prompt owner review. No automatic restart."
+                        );
+                        allowed.shelve = true;
+                    }
                     more["management"] = json!(catalog.accounting);
                     if let Some(status) = catalog.strategy.state {
                         more["strategy_status"] = json!({"state":status,"current_pairs":catalog.strategy.stats.pairs,
@@ -696,6 +883,7 @@ impl RuntimeActor {
                         State::SourceWithdrawn => Some("source_withdrawn"),
                         _ if !confirmed => Some("unconfirmed_sources"),
                         _ if parked == Some(Status::Paused) => Some("method_paused"),
+                        _ if parked == Some(Status::Shelved) => Some("method_shelved"),
                         _ if let Some(Status::Merged { peer }) = parked => {
                             Some(if catalog.merge == Some(peer) {
                                 "merged"
@@ -737,7 +925,11 @@ impl RuntimeActor {
         if menus.is_empty() {
             return None;
         }
-        let content = fit(rows, &details, &terms)?;
+        let content = if compact {
+            compact_shelf_rows(rows, &details, &terms)?
+        } else {
+            fit(rows, &details, &terms)?
+        };
         // The menu admits this acknowledgment only if the precise
         // concern survived the same bounded listing the reader sees.
         let rendered: Value = serde_json::from_str(&content).ok()?;
@@ -755,6 +947,7 @@ impl RuntimeActor {
                     }
                 }
             }
+            entry.shelve &= r.get("shelve_method").is_some() && r.get("private_claim").is_some();
             if r.get("keep_method").is_none() {
                 entry.keep = None;
             }

@@ -80,6 +80,7 @@ fn guide_case_pause_survives_restore_reordering_and_preserves_its_sibling() {
     );
     let mut lost = updated;
     lost.feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });

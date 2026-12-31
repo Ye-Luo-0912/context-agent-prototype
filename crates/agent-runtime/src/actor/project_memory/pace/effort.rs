@@ -238,6 +238,54 @@ fn calibrate(
             _ => {}
         }
     }
+    if let Some(why) = prior.reported_reasons
+        && prior.expanded == 0
+        && prior.same_question.is_none()
+    {
+        if why.missed_condition > 0 {
+            return Some(if trace && actions >= 2 {
+                Choice {
+                    reason: "missed_condition",
+                    action: "inspect_uses",
+                    guidance: "An operator reported a missed condition. Check whether a caller overrides the default. Trace only an unresolved use.",
+                }
+            } else {
+                Choice {
+                    reason: "missed_condition",
+                    action: "compare_sources",
+                    guidance: "A condition was missed before. Compare the decisive branch with the exception and state any unresolved dependency.",
+                }
+            });
+        }
+        if why.premature_answer > 0 {
+            return Some(Choice {
+                reason: "premature_answer",
+                action: "compare_sources",
+                guidance: "A previous answer was marked premature. Match each requested conclusion to its source and preserve time to report unresolved gaps.",
+            });
+        }
+        // Optional work only. No inference about answer correctness,
+        // required verification, or the cause of an earlier error.
+        if !prior.needs_caution()
+            && prior.unrated == 0
+            && prior.other_fields.is_none_or(|s| s.corrected == 0)
+        {
+            if why.reconsider_review && expected == Some(Expect::Independent) {
+                return Some(Choice {
+                    reason: "review_cost_reported",
+                    action: "compare_sources",
+                    guidance: "The operator found prior reviews redundant. Keep required checks. Identify a disputed inference before seeking another optional review.",
+                });
+            }
+            if why.reconsider_search && expected == Some(Expect::Check) && trace {
+                return Some(Choice {
+                    reason: "search_cost_reported",
+                    action: "compare_sources",
+                    guidance: "Previous searches were reported unhelpful. Identify a specific gap in the originals before another optional search. Keep required checks.",
+                });
+            }
+        }
+    }
     if (prior.expanded > 0 || prior.originals_corrected > 0) && trace && actions >= 2 {
         return Some(Choice {
             reason: if prior.expanded > 0 {

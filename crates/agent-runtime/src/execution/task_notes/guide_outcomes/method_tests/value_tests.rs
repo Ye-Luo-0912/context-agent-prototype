@@ -4,6 +4,7 @@ use agent_contracts::{GuideMethodDisposition, GuideMethodSkipReason};
 
 fn good() -> Feedback {
     Feedback {
+        reason: None,
         revision: 1,
         result: ReplyResult::Worked,
     }
@@ -121,6 +122,7 @@ fn guide_method_comparison_needs_two_good_independent_deliveries_on_the_exact_qu
             0 => row.feedback = None,
             1 => {
                 row.feedback = Some(Feedback {
+                    reason: None,
                     revision: 2,
                     result: ReplyResult::Withdrawn,
                 })
@@ -204,11 +206,13 @@ fn guide_method_alternative_feedback_reverses_tactics_without_poisoning_the_orig
     assert!(v.exposure().unwrap().read_first.is_none());
     rows[4].feedback = None;
     rows[1].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });
     assert!(inspect(&rows).value.read_first.is_none());
     rows[1].feedback = Some(Feedback {
+        reason: None,
         revision: 3,
         ..good()
     });

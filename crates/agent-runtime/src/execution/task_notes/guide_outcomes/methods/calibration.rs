@@ -3,6 +3,7 @@
 use super::super::{MAX_STEPS, Route, results::Feedback};
 use super::*;
 use crate::execution::task_notes::guide_learning::Holds;
+use agent_contracts::GuideFeedbackReason as Reason;
 use agent_contracts::{GuideEffort, GuideExpectation, GuideInvestigation as Seen, GuideResultView};
 use std::collections::{HashMap, VecDeque};
 
@@ -169,7 +170,9 @@ impl Reviewed {
             && (3..=MAX_STEPS).contains(&self.parent_decisions)
             && (2..=agent_contracts::MAX_RESEARCH_DECISIONS)
                 .contains(&usize::from(self.child_decisions))
-            && self.feedback.is_none_or(Feedback::valid)
+            && self
+                .feedback
+                .is_none_or(|f| f.valid_for(Some(Seen::Independent)))
     }
 
     fn effort(&self) -> GuideEffort {
@@ -193,6 +196,7 @@ impl Reviewed {
             learning_paused: holds.paused(self.key),
             feedback_revision: self.feedback.map_or(0, |v| v.revision),
             result: self.feedback.map(|v| v.result),
+            reason: self.feedback.and_then(|f| f.reason),
         }
     }
 }
@@ -280,6 +284,8 @@ pub(crate) struct Experience {
     /// votes for the current case, route, cost savings or correctness.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub other_guides: Option<lessons::Across>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reported_reasons: Option<Reported>,
     #[serde(skip_serializing_if = "zero")]
     pub expected_less: usize,
     #[serde(skip_serializing_if = "zero")]
@@ -307,8 +313,59 @@ impl Experience {
     }
 }
 
+/// Operator reports from distinct tasks on the exact case. A positive delivery
+/// can still carry a cost complaint. Reducing optional work needs different
+/// tasks and questions. The counts alone never imply permission to stop.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize)]
+pub(crate) struct Reported {
+    #[serde(skip_serializing_if = "no_count")]
+    pub missed_condition: u8,
+    #[serde(skip_serializing_if = "no_count")]
+    pub premature_answer: u8,
+    #[serde(skip_serializing_if = "no_count")]
+    pub unproductive_search: u8,
+    #[serde(skip_serializing_if = "no_count")]
+    pub redundant_review: u8,
+    #[serde(skip)]
+    pub reconsider_search: bool,
+    #[serde(skip)]
+    pub reconsider_review: bool,
+}
+
+fn no_count(n: &u8) -> bool {
+    *n == 0
+}
+
+impl Reported {
+    fn from_tasks(tasks: &HashMap<TaskId, Contributions>) -> Option<Self> {
+        let mut observed = Self::default();
+        let mut searched = HashSet::new();
+        let mut reviewed = HashSet::new();
+        for task in tasks.values() {
+            for (why, questions) in &task.reasons {
+                match why {
+                    Reason::MissedCondition => observed.missed_condition += 1,
+                    Reason::PrematureAnswer => observed.premature_answer += 1,
+                    Reason::UnproductiveSearch => {
+                        observed.unproductive_search += 1;
+                        searched.extend(questions.iter().copied());
+                    }
+                    Reason::RedundantReview => {
+                        observed.redundant_review += 1;
+                        reviewed.extend(questions.iter().copied());
+                    }
+                }
+            }
+        }
+        observed.reconsider_review = observed.redundant_review >= 2 && reviewed.len() >= 2;
+        observed.reconsider_search = observed.unproductive_search >= 2 && searched.len() >= 2;
+        (observed != Self::default()).then_some(observed)
+    }
+}
+
 #[derive(Default)]
 struct Contributions {
+    reasons: HashMap<Reason, HashSet<ContentDigest>>,
     // Separate paths even if the same task switched. A correction takes
     // precedence over all positive reports for the affected path.
     paths: [Option<ReplyResult>; 3],
@@ -328,6 +385,9 @@ impl Contributions {
         };
         if result == ReplyResult::Withdrawn {
             return;
+        }
+        if let Some(reason) = feedback.and_then(|f| f.reason) {
+            self.reasons.entry(reason).or_default().insert(q);
         }
         let original = effort.expected == GuideExpectation::Originals;
         let index = match effort.observed {
@@ -354,7 +414,10 @@ impl Contributions {
 
 impl Experience {
     fn from_tasks(tasks: HashMap<TaskId, Contributions>) -> Self {
-        let mut out = Self::default();
+        let mut out = Self {
+            reported_reasons: Reported::from_tasks(&tasks),
+            ..Default::default()
+        };
         let mut accurate_tasks = 0;
         let mut skipped_tasks = 0;
         let mut skipped_questions = HashSet::new();
@@ -397,6 +460,7 @@ impl Study<'_> {
         profile: ContentDigest,
         others: impl Iterator<Item = (TaskId, &'b Reviews)>,
     ) -> Option<Self> {
+        self.profile = Some(profile);
         let mut turns = self.rows.iter().map(|v| v.turn).collect::<HashSet<_>>();
         let mut owners = HashSet::new();
         for (id, history) in others.take(OTHER_TASKS) {

@@ -34,6 +34,90 @@ fn decide(rows: &[Outcome], check: Option<Check>) -> Option<Results> {
 }
 
 #[test]
+fn guide_operator_explanations_require_the_exact_result_and_actual_path() {
+    use agent_contracts::{GuideFeedbackReason::*, GuideInvestigation as Seen};
+    let r = sample("baseline", Route::Guide);
+    let h = History(VecDeque::from([r.clone()]));
+    let holds = Holds::default();
+    for (grade, why) in [
+        (Worked, UnproductiveSearch),
+        (Worked, RedundantReview),
+        (Worked, PrematureAnswer),
+        (NeedsCorrection, RedundantReview),
+    ] {
+        assert!(
+            h.report_with_reason(r.owner, r.turn, 0, grade, Some(why), &holds)
+                .is_err()
+        );
+    }
+    let (n, rev) = h
+        .report_with_reason(
+            r.owner,
+            r.turn,
+            0,
+            NeedsCorrection,
+            Some(MissedCondition),
+            &holds,
+        )
+        .unwrap();
+    assert_eq!(n.views(r.owner, &holds)[0].reason, Some(MissedCondition));
+    assert!(
+        n.report_with_reason(
+            r.owner,
+            r.turn,
+            0,
+            NeedsCorrection,
+            Some(PrematureAnswer),
+            &holds
+        )
+        .is_err()
+    );
+    assert!(
+        n.report_with_reason(
+            r.owner,
+            r.turn,
+            rev,
+            Withdrawn,
+            Some(MissedCondition),
+            &holds
+        )
+        .is_err()
+    );
+    let (empty, _) = n.report(r.owner, r.turn, rev, Withdrawn, &holds).unwrap();
+    assert_eq!(empty.views(r.owner, &holds)[0].reason, None);
+    assert!(
+        serde_json::to_value(empty).unwrap()[0]["feedback"]
+            .get("reason")
+            .is_none()
+    );
+    let mut forged = n;
+    forged.0[0].feedback.as_mut().unwrap().reason = Some(RedundantReview);
+    assert!(forged.validate(Some(r.owner)).is_err());
+    assert!(
+        Feedback::revised(
+            None,
+            0,
+            Worked,
+            Some(RedundantReview),
+            Some(Seen::Independent),
+            false
+        )
+        .is_some()
+    );
+    assert!(
+        Feedback::revised(
+            None,
+            0,
+            Worked,
+            Some(UnproductiveSearch),
+            Some(Seen::Verification),
+            false
+        )
+        .is_none()
+    );
+}
+
+#[test]
 fn corrections_bind_a_retained_turn_and_revision_across_suspend_and_withdrawal() {
     let mut notes = TaskNotes::default();
     let r = sample("first", Route::Guide);
@@ -131,16 +215,22 @@ fn inputs_are_ordered_version_sets_and_unbound_legacy_rows_are_not_ratable() {
     assert!(h.views(id, &holds).is_empty());
     assert!(h.report(id, turn, 0, Worked, &holds).is_err());
     row.feedback = Some(Feedback {
+        reason: None,
         revision: 1,
         result: Worked,
     });
     assert!(!row.valid());
     row.inputs = Some(a);
     for (revision, result) in [(0, Worked), (1, Withdrawn)] {
-        row.feedback = Some(Feedback { revision, result });
+        row.feedback = Some(Feedback {
+            revision,
+            result,
+            reason: None,
+        });
         assert!(!row.valid());
     }
     row.feedback = Some(Feedback {
+        reason: None,
         revision: u64::MAX,
         result: NeedsCorrection,
     });
@@ -180,6 +270,7 @@ fn unreported_churn_cannot_evict_a_correction_or_overflow_the_ring() {
 fn worked(q: &str, route: Route) -> Outcome {
     Outcome {
         feedback: Some(Feedback {
+            reason: None,
             revision: 1,
             result: Worked,
         }),
@@ -256,6 +347,7 @@ fn positive_advice_needs_distinct_tasks_and_questions_without_self_reinforcement
     assert_eq!(mixed.strategy, Some(Strategy::RecheckBoth));
     assert_eq!(mixed.after, [0, 1]);
     votes[0].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: Withdrawn,
     });
@@ -298,6 +390,7 @@ fn observed_checks_are_not_ratings_and_require_the_current_recipe_and_scope() {
     assert_eq!(after.strategy, Some(Strategy::InspectFailure));
     assert_eq!(after.retests, [0, 1]);
     rows[0].feedback = Some(Feedback {
+        reason: None,
         revision: 1,
         result: NeedsCorrection,
     });
@@ -362,6 +455,7 @@ fn later_corrections_veto_a_supported_range_and_a_recorded_prompt_cannot_train_i
     assert_eq!(ask(&rows), Some((extra, 2, 2, 2)));
     assert!(ask(&rows[1..]).is_none());
     rows[2].feedback = Some(Feedback {
+        reason: None,
         revision: 1,
         result: NeedsCorrection,
     });
@@ -371,6 +465,7 @@ fn later_corrections_veto_a_supported_range_and_a_recorded_prompt_cannot_train_i
     rows.push(new);
     assert!(ask(&rows).is_none());
     rows[2].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: Withdrawn,
     });

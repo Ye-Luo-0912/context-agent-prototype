@@ -161,6 +161,7 @@ fn guide_review_rule_suspends_on_revisions_reversals_and_task_local_controls() {
     }
     let mut different = tasks.clone();
     different[5].1.guide_reviews.0[0].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::NeedsCorrection,
     });
@@ -169,17 +170,20 @@ fn guide_review_rule_suspends_on_revisions_reversals_and_task_local_controls() {
     assert!(conflicted.unless.is_none());
     assert_eq!(conflicted.pattern, Pattern::Mixed);
     different[5].1.guide_reviews.0[0].feedback = Some(Feedback {
+        reason: None,
         revision: 3,
         result: ReplyResult::Worked,
     });
     assert_eq!(status(&different).state, Some(RuleState::EvidenceChanged));
     assert!(reader(&different).unwrap().unless.is_none());
     different[5].1.guide_reviews.0[0].feedback = Some(Feedback {
+        reason: None,
         revision: 4,
         result: ReplyResult::Withdrawn,
     });
     assert!(reader(&different).is_none());
     tasks[3].1.guide_outcomes.0[0].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });
@@ -264,6 +268,7 @@ fn guide_review_rule_separates_rated_exposures_from_controls_and_reacts_to_corre
     assert!(status(&tasks).proposal.is_none());
     tasks.rotate_right(3);
     tasks[7].1.guide_outcomes.0[0].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });
@@ -276,6 +281,7 @@ fn guide_review_rule_keeps_reverse_and_equal_outcomes_and_obeys_window_limit() {
     let mut tasks = suite();
     for i in [1, 4] {
         tasks[i].1.guide_outcomes.0[0].feedback = Some(Feedback {
+            reason: None,
             revision: 2,
             result: ReplyResult::Worked,
         });

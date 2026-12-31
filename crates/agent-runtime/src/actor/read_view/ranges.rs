@@ -11,8 +11,8 @@ use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashSet;
 
-const MAX_LINES: u32 = 64;
-const MAX_BYTES: usize = 4096;
+pub(super) const MAX_LINES: u32 = 64;
+pub(super) const MAX_BYTES: usize = 4096;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -205,7 +205,7 @@ pub(in crate::actor) fn range_gaps(
 ) -> Option<agent_contracts::ModelMessage> {
     let mut missing = Vec::new();
     let (_, windows) = active(turn)?;
-    for w in windows {
+    for w in windows.into_iter().chain(super::extra::selected(turn)) {
         let status = if !current(&turn.execution, &w) {
             "version_unconfirmed"
         } else if !agent_contracts::visible_body_windows_cover(

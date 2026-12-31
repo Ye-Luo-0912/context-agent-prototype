@@ -17,6 +17,8 @@ use std::collections::HashSet;
 
 mod organization;
 mod reflection;
+mod shelf;
+pub(crate) use shelf::Observation as ShelfObservation;
 mod returns;
 mod strategy;
 use agent_contracts::GuideMethodPurpose as Purpose;
@@ -47,6 +49,9 @@ pub(crate) struct Grounding {
     pub files: u8,
     pub together: bool,
     pub terms: Vec<Term>,
+    /// Only a commitment to the particular shelving period. Not a use.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shelf: Option<ContentDigest>,
 }
 
 pub(crate) fn token(name: &str) -> ContentDigest {
@@ -58,6 +63,12 @@ impl Grounding {
         let count = u16::from(self.files);
         (2..=4).contains(&self.files)
             && (1..=8).contains(&self.terms.len())
+            && self.shelf.is_none_or(|id| {
+                id.as_bytes() != &[0; 32]
+                    && r.method_use.is_none()
+                    && r.check.is_none()
+                    && !r.in_trial()
+            })
             && r.inputs.is_some()
             && count
                 + r.searches
@@ -748,6 +759,7 @@ pub(crate) struct Study<'a> {
     sources: Vec<Source>,
     // Isolated adverse reports on independent deliveries for owner review.
     review_corrections: Vec<calibration::Reviewed>,
+    profile: Option<ContentDigest>,
 }
 
 impl<'a> Study<'a> {
@@ -810,6 +822,7 @@ impl<'a> Study<'a> {
             rows,
             sources,
             review_corrections: Vec::new(),
+            profile: None,
         })
     }
 

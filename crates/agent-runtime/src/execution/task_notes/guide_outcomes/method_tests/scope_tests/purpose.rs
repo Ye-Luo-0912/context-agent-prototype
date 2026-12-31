@@ -3,6 +3,7 @@ use crate::execution::task_notes::guide_outcomes::methods::Fit;
 use agent_contracts::GuideMethodPurpose as Purpose;
 
 mod calibration;
+mod shelf;
 
 fn declared() -> GuideMethod {
     let mut claim = plan();

@@ -523,6 +523,7 @@ impl ActiveTurn {
                 | GuideLearningAction::DistillReviewRule
                 | GuideLearningAction::WithdrawReviewRule
                 | GuideLearningAction::PauseMethod
+                | GuideLearningAction::ShelveMethod
                 | GuideLearningAction::PauseCase
                 | GuideLearningAction::RecheckCase
                 | GuideLearningAction::MergeMethod
@@ -535,11 +536,14 @@ impl ActiveTurn {
                 .ok_or_else(missing)?;
             let menu = &allowed.menu;
             let allow_save = allowed.save;
-            if !self
-                .tool_surface
-                .as_ref()
-                .is_some_and(|s| s.specs.iter().any(super::methods::enabled))
-            {
+            if !self.tool_surface.as_ref().is_some_and(|s| {
+                s.specs.iter().any(|spec| {
+                    super::methods::enabled(spec)
+                        && spec.input_schema["properties"]["action"]["enum"]
+                            .as_array()
+                            .is_some_and(|actions| actions.contains(&json!(action)))
+                })
+            }) {
                 return Err(missing());
             }
             if let Some(index) = case_index {
@@ -561,6 +565,7 @@ impl ActiveTurn {
             if matches!(
                 action,
                 GuideLearningAction::PauseMethod
+                    | GuideLearningAction::ShelveMethod
                     | GuideLearningAction::MergeMethod
                     | GuideLearningAction::RecheckMethod
             ) {

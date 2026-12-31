@@ -8,8 +8,8 @@ use std::collections::BTreeSet;
 
 /// Look for a call-shaped name in a chosen interval that occurs again
 /// outside it. There is no parser or claim that either site is a definition.
-/// Keep all names private and return only a possible wider line range.
-fn repeated_calls(text: &str, lo: u32, hi: u32) -> Option<(u32, u32)> {
+/// Return only the outer span, including up to two lines on each side.
+fn outside_calls(text: &str, lo: u32, hi: u32) -> Option<(u32, u32)> {
     fn names(line: &str) -> impl Iterator<Item = &str> {
         line.match_indices('(').filter_map(|(i, _)| {
             let word = line[..i]
@@ -37,7 +37,7 @@ fn repeated_calls(text: &str, lo: u32, hi: u32) -> Option<(u32, u32)> {
     if inside.is_empty() {
         return None;
     }
-    let mut expanded = (lo, hi);
+    let mut expanded = (u32::MAX, 0u32);
     let mut end = 0;
     for (i, line) in text.lines().enumerate() {
         end = u32::try_from(i + 1).ok()?;
@@ -47,7 +47,7 @@ fn repeated_calls(text: &str, lo: u32, hi: u32) -> Option<(u32, u32)> {
         }
     }
     expanded.1 = expanded.1.min(end);
-    (expanded != (lo, hi)).then_some(expanded)
+    (expanded.0 <= expanded.1).then_some(expanded)
 }
 
 impl ActiveTurn {
@@ -82,6 +82,7 @@ impl ActiveTurn {
         let mut prior = Vec::new();
         let mut wider = Vec::new();
         let mut changes = Vec::new();
+        let mut separate = None;
         sources::original_batch(self, steps, |w, out| {
             if !super::super::startup::plain_path(&w.path) || out.model_content.len() > 32 * 1024 {
                 return None;
@@ -95,8 +96,10 @@ impl ActiveTurn {
                 return None;
             }
             let body = compact_whole_read(w, &out.model_content)?;
-            let (lo, hi) = if let Some(span) = repeated_calls(&body, a, b) {
+            let (lo, hi) = if let Some((first, last)) = outside_calls(&body, a, b) {
+                let span = (a.min(first), b.max(last));
                 changes.push([i as u32, span.0, span.1]);
+                separate = Some(json!(format!("{}:{first}-{last}", w.path)));
                 span
             } else {
                 (a, b)
@@ -114,6 +117,17 @@ impl ActiveTurn {
         } else {
             json!({"wider_ranges_do_not_fit":true,"file_index_and_span":changes})
         };
+        // Do not choose between gaps on several pages. A separate
+        // interval is useful only if it individually fits and saves room.
+        if changes.len() == 1
+            && let Some(extra) = separate
+            && let Some(bytes) = read_view::price_extra(self, selected, &extra)
+            && detail
+                .get("excerpt_bytes")
+                .is_none_or(|v| v[1].as_u64().is_some_and(|n| n >= bytes as u64 + 512))
+        {
+            detail["separate"] = json!({"keep_lines":["also",extra],"total_excerpt_bytes":bytes});
+        }
         if let Some((_, total, cached)) = self
             .project_recall
             .prior_parent_cache
@@ -293,7 +307,18 @@ impl RuntimeActor {
 mod tests {
     use super::*;
     #[test]
+    fn guide_read_plan_tracks_the_outside_span_on_either_side() {
+        let code = "def check(x):\n1\n2\n3\n4\n5\n6\n7\ncheck(x)\n9\n10\n";
+        assert_eq!(outside_calls(code, 1, 3), Some((7, 11)));
+        assert_eq!(outside_calls(code, 8, 10), Some((1, 3)));
+        assert_eq!(outside_calls(code, 1, 10), None);
+    }
+
+    #[test]
     fn guide_read_plan_expands_repeated_names_without_asserting_an_override() {
+        let repeated_calls = |code: &str, lo: u32, hi: u32| {
+            outside_calls(code, lo, hi).map(|(a, b)| (lo.min(a), hi.max(b)))
+        };
         let s = "def assign(weekend):\n return 'x'\n\n\nprior = assign\ndef assign(flag):\n return prior(flag)\n";
         assert_eq!(repeated_calls(s, 1, 2), Some((1, 7)));
         assert_eq!(repeated_calls(s, 6, 7), Some((1, 7)));

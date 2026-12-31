@@ -35,6 +35,7 @@ fn guide_method_single_report_per_task_is_required_before_quoting_prior_cost() {
     simple.tools = 2;
     simple.searches = 0;
     simple.feedback = Some(Feedback {
+        reason: None,
         revision: 1,
         result: ReplyResult::Worked,
     });
@@ -297,6 +298,7 @@ fn guide_method_expanded_sources_pause_sibling_shortcuts_without_credit() {
     assert!(sibling.exposure().unwrap().related.is_none());
     assert_eq!(sibling.expanded, 1);
     rows.last_mut().unwrap().feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });

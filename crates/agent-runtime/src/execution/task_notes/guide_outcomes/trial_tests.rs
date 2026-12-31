@@ -109,6 +109,7 @@ fn guide_trial_exposures_do_not_feed_a_second_independent_signal() {
     let a = propose("origin", Action::TestDirectRelated);
     let mut b = attempt("b", &[id(&a)]);
     b.feedback = Some(Feedback {
+        reason: None,
         revision: 1,
         result: ReplyResult::Worked,
     });
@@ -202,6 +203,7 @@ fn guide_trials_reject_cheaper_partial_evidence_and_keep_a_counterexample() {
         rows.remove(1);
     }
     rows[1].feedback = Some(Feedback {
+        reason: None,
         revision: 1,
         result: ReplyResult::NeedsCorrection,
     });
@@ -209,11 +211,13 @@ fn guide_trials_reject_cheaper_partial_evidence_and_keep_a_counterexample() {
     assert_eq!(review.stats.corrected, 1);
     assert_eq!(review.state, State::Counterexample);
     rows[1].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });
     assert_eq!(compare("test", &rows).unwrap().state, State::Supported);
     rows[0].feedback = Some(Feedback {
+        reason: None,
         revision: 1,
         result: ReplyResult::NeedsCorrection,
     });

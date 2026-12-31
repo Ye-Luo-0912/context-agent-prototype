@@ -43,6 +43,8 @@ pub(crate) fn inputs<'a>(files: impl Iterator<Item = (&'a str, &'a str)>) -> Opt
 pub(crate) struct Feedback {
     pub revision: u64,
     pub result: ReplyResult,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<agent_contracts::GuideFeedbackReason>,
 }
 
 impl Feedback {
@@ -52,6 +54,8 @@ impl Feedback {
         current: Option<Self>,
         expected: u64,
         result: ReplyResult,
+        reason: Option<agent_contracts::GuideFeedbackReason>,
+        observed: Option<agent_contracts::GuideInvestigation>,
         paused: bool,
     ) -> Option<Self> {
         if current.map_or(0, |f| f.revision) != expected
@@ -61,14 +65,20 @@ impl Feedback {
         {
             return None;
         }
-        Some(Self {
+        let next = Self {
             revision: expected.checked_add(1)?,
             result,
-        })
+            reason,
+        };
+        next.valid_for(observed).then_some(next)
     }
 
-    pub(super) fn valid(self) -> bool {
-        self.revision > 0 && (self.result != ReplyResult::Withdrawn || self.revision > 1)
+    pub(super) fn valid_for(self, observed: Option<agent_contracts::GuideInvestigation>) -> bool {
+        self.revision > 0
+            && (self.result != ReplyResult::Withdrawn || self.revision > 1)
+            && self
+                .reason
+                .is_none_or(|reason| reason.valid_for(self.result, observed))
     }
 }
 
@@ -153,6 +163,7 @@ impl Outcome {
             learning_paused: holds.paused(self.key),
             feedback_revision: self.feedback.map_or(0, |f| f.revision),
             result: self.feedback.map(|f| f.result),
+            reason: self.feedback.and_then(|f| f.reason),
         }
     }
 }
@@ -219,12 +230,25 @@ impl History {
         })
     }
 
+    #[cfg(test)]
     pub(crate) fn report(
         &self,
         owner: TaskId,
         turn: TurnId,
         expected: u64,
         result: ReplyResult,
+        holds: &Holds,
+    ) -> AgentResult<(Self, u64)> {
+        self.report_with_reason(owner, turn, expected, result, None, holds)
+    }
+
+    pub(crate) fn report_with_reason(
+        &self,
+        owner: TaskId,
+        turn: TurnId,
+        expected: u64,
+        result: ReplyResult,
+        reason: Option<agent_contracts::GuideFeedbackReason>,
         holds: &Holds,
     ) -> AgentResult<(Self, u64)> {
         let unavailable = || {
@@ -239,8 +263,15 @@ impl History {
             .iter_mut()
             .find(|r| r.turn == turn && r.owner == owner && r.inputs.is_some())
             .ok_or_else(unavailable)?;
-        let feedback = Feedback::revised(row.feedback, expected, result, holds.paused(row.key))
-            .ok_or_else(unavailable)?;
+        let feedback = Feedback::revised(
+            row.feedback,
+            expected,
+            result,
+            reason,
+            row.effort().map(|e| e.observed),
+            holds.paused(row.key),
+        )
+        .ok_or_else(unavailable)?;
         row.feedback = Some(feedback);
         Ok((next, feedback.revision))
     }

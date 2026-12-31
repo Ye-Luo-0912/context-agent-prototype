@@ -152,6 +152,10 @@ impl Method {
         if !self.valid_review()
             || !self.valid_strategy()
             || !self.valid_rule(row)
+            || self
+                .control
+                .as_ref()
+                .is_some_and(|c| c.state == Status::Shelved && !self.can_shelve())
             || self.stamp.case_plan != plan(&self.claim)
             || self.claim.cases.len() != self.bindings.len()
             || (!self.bindings.is_empty() && row.check.is_some())
@@ -297,6 +301,9 @@ impl History {
             replaces: menu.control.map(|v| v.id),
         };
         let method = r.method.as_mut()?;
+        if state == Status::Shelved && !method.can_shelve() {
+            return None;
+        }
         method.control = Some(Box::new(c));
         method.clear_review();
         self.validate(Some(owner)).ok()?;
@@ -332,6 +339,7 @@ pub(crate) struct OwnerReview {
     pub matched: Option<usize>,
     pub basis_active: bool,
     pub attention: Option<Attention>,
+    pub shelved_demand: Vec<shelf::Demand>,
     pub accounting: Accounting,
     pub strategy: strategy::Summary,
 }
@@ -507,9 +515,12 @@ impl Study<'_> {
         let shared = self.shared_strategy(&mine, &reviews, method);
         let strategy = shared.summary(method, same.len() + others.len() > 0);
         let accounting = self.accounting(&mine, &reviews, method, &shared);
-        let attention = self.attention(&mine, &reviews, [same.len(), others.len()], &strategy);
+        let (shelved_demand, shelf_review) = self.shelf_demand(&mine, method);
+        let attention = shelf_review
+            .or_else(|| self.attention(&mine, &reviews, [same.len(), others.len()], &strategy));
         Some(OwnerReview {
             attention,
+            shelved_demand,
             accounting,
             strategy,
             review: reviews.swap_remove(select),

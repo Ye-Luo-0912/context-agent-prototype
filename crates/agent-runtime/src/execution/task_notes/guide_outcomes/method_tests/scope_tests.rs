@@ -86,6 +86,7 @@ fn used(rows: &[Outcome], q: &str, search: bool) -> Outcome {
     r.route = Route::Direct;
     r.after_assessment = false;
     r.feedback = Some(Feedback {
+        reason: None,
         revision: 1,
         result: ReplyResult::Worked,
     });
@@ -324,6 +325,7 @@ fn guide_method_an_unpaired_correction_blocks_transfer_without_charging_a_failed
     failed.feedback = Some(correction());
     rows.push(failed);
     rows[1].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });
@@ -357,6 +359,7 @@ fn guide_method_transfer_rejects_mixed_evidence_and_withdrawn_support() {
             6 => r.method_use.as_mut().unwrap().scope = Some(digest("other case")),
             _ => {
                 r.feedback = Some(Feedback {
+                    reason: None,
                     revision: 2,
                     result: ReplyResult::Withdrawn,
                 })
@@ -369,11 +372,13 @@ fn guide_method_transfer_rejects_mixed_evidence_and_withdrawn_support() {
     }
     rows.push(used(&rows, "third", false));
     rows[1].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });
     assert!(transfer(&rows, "fourth").value.related.offer.is_none());
     rows[1].feedback = Some(Feedback {
+        reason: None,
         revision: 3,
         result: ReplyResult::Worked,
     });
@@ -466,6 +471,7 @@ fn guide_method_parking_keeps_original_reports_and_cannot_restore_a_withdrawn_so
     damaged["method"]["control"]["revision"] = serde_json::json!(2);
     assert!(!serde_json::from_value::<Outcome>(damaged).unwrap().valid());
     notes.guide_outcomes.0[0].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });
@@ -510,6 +516,7 @@ fn guide_method_merge_targets_are_unique_live_and_structurally_equal() {
     assert!(conflict.exposure().is_none());
     let mut revoked = b;
     revoked.feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });

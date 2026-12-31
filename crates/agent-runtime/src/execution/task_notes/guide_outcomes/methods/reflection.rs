@@ -9,6 +9,8 @@ pub(crate) enum Reason {
     SourceWithdrawn,
     Counterexample,
     IndependentCorrection,
+    ShelvedCorrection,
+    ShelvedDemand,
     ShortcutCorrected,
     BroaderEvidence,
     StrategySuspended,
@@ -148,6 +150,7 @@ impl Study<'_> {
         let r = &reviews[case_index.unwrap_or(0)];
         use serde_json::json;
         let counts = match reason {
+            Reason::ShelvedCorrection | Reason::ShelvedDemand => return None,
             Reason::SourceWithdrawn => json!({"active_basis":0}),
             Reason::IndependentCorrection => {
                 json!({"independent_corrected":independent[case_index?].len()})
@@ -307,10 +310,11 @@ impl Method {
                 && (k.revision > 1) == k.replaces.is_some()
                 && k.replaces
                     .is_none_or(|p| !p.0.is_nil() && p != k.id && p != k.method_id)
-                && self
-                    .control
-                    .as_deref()
-                    .is_none_or(|c| c.state == Status::Active && c.id != k.id)
+                && self.control.as_deref().is_none_or(|c| {
+                    (c.state == Status::Active
+                        || (c.state == Status::Shelved && k.review_after.is_none()))
+                        && c.id != k.id
+                })
         })
     }
 }
@@ -325,7 +329,9 @@ impl History {
         basis: ContentDigest,
         delay: Option<(u8, Vec<ContentDigest>)>,
     ) -> Option<(Kept, ContentDigest, Option<Check>)> {
-        if self.menu(owner, key, false)? != menu || menu.parked() {
+        if self.menu(owner, key, false)? != menu
+            || (menu.parked() && (!menu.shelved() || delay.is_some()))
+        {
             return None;
         }
         let stamp = menu.existing?;

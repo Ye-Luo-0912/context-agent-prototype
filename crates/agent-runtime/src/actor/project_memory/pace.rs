@@ -111,6 +111,13 @@ impl RuntimeActor {
         }
         Some(r)
     }
+    /// The standalone task.notes list is an explicit management request,
+    /// outside the read/search transcript accepted by trial_room. Reuse the
+    /// same settled budget and parent reserve without widening that transcript.
+    pub(in crate::actor::project_memory) fn has_management_room(&self) -> bool {
+        self.available_room().is_some_and(|r| r.actions > 0)
+    }
+
     pub(in crate::actor) fn trial_room(&self) -> Option<(usize, &'static str)> {
         if !self.inspection_context(true) {
             return None;

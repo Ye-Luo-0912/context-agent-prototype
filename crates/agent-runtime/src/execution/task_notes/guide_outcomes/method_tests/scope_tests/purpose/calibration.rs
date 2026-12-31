@@ -31,6 +31,61 @@ fn review(rows: &[Outcome], profile: &str, children: &[(TaskId, Reviews)]) -> Ex
 }
 
 #[test]
+fn guide_cost_feedback_requires_two_independent_questions_and_expires_on_withdrawal() {
+    use agent_contracts::GuideFeedbackReason::*;
+    let mut rows = vec![edit(&original(), &declared()).unwrap()];
+    let mut a = predicted(&rows, "further", true);
+    a.feedback.as_mut().unwrap().reason = Some(UnproductiveSearch);
+    let mut b = a.clone();
+    b.turn = TurnId::new();
+    b.question = digest("elsewhere");
+    rows.extend([a, b]);
+    let count = |rows: &[Outcome]| review(rows, "current", &[]).reported_reasons.unwrap();
+    assert_eq!(count(&rows).unproductive_search, 1);
+    assert!(!count(&rows).reconsider_search);
+    rows.last_mut().unwrap().owner = TaskId::new();
+    rows.last_mut().unwrap().question = digest("further");
+    assert_eq!(count(&rows).unproductive_search, 2);
+    assert!(!count(&rows).reconsider_search);
+    rows.last_mut().unwrap().question = digest("fresh");
+    assert!(count(&rows).reconsider_search);
+    assert!(
+        review(&rows, "changed-profile", &[])
+            .reported_reasons
+            .is_none()
+    );
+    let f = rows.last_mut().unwrap().feedback.as_mut().unwrap();
+    f.result = ReplyResult::Withdrawn;
+    f.revision = 2;
+    f.reason = None;
+    assert!(!count(&rows).reconsider_search);
+    let mut old = reviewed(&rows);
+    old.feedback = Some(Feedback {
+        revision: 1,
+        result: ReplyResult::Worked,
+        reason: Some(RedundantReview),
+    });
+    let mut next = old.clone();
+    next.turn = TurnId::new();
+    next.owner = TaskId::new();
+    next.question = digest("another-issue");
+    let children = [old, next].map(|x| (x.owner, Reviews(VecDeque::from([x]))));
+    assert!(
+        review(&rows, "current", &children)
+            .reported_reasons
+            .unwrap()
+            .reconsider_review
+    );
+    let mut invalid = children[0].1.clone();
+    invalid.0[0].feedback.as_mut().unwrap().reason = Some(UnproductiveSearch);
+    assert!(
+        invalid
+            .validate(Some(children[0].0), &History::default())
+            .is_err()
+    );
+}
+
+#[test]
 fn guide_forecasts_need_new_questions_distinct_readers_and_explicit_later_reports() {
     let mut rows = declared_pairs();
     let a = predicted(&rows, "third", false);
@@ -59,6 +114,7 @@ fn guide_forecasts_need_new_questions_distinct_readers_and_explicit_later_report
     assert_eq!((mixed.originals_worked, mixed.originals_corrected), (1, 1));
     assert!(mixed.needs_caution() && !mixed.can_shorten);
     rows.last_mut().unwrap().feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });
@@ -177,6 +233,7 @@ fn guide_read_forecast_overestimates_need_independent_successes_and_no_hidden_fa
     assert_eq!(e.child_rounds_min_max, Some([2, 2]));
     assert!(!e.reconsider_check);
     child.0[0].feedback = Some(Feedback {
+        reason: None,
         revision: 2,
         result: ReplyResult::Withdrawn,
     });

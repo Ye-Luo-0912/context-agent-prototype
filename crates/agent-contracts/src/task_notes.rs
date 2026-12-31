@@ -127,6 +127,31 @@ pub enum ReplyResult {
     Withdrawn,
 }
 
+/// An optional operator explanation for one delivered result. A complaint
+/// about cost needs an actual corresponding investigation on that reply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideFeedbackReason {
+    MissedCondition,
+    PrematureAnswer,
+    UnproductiveSearch,
+    RedundantReview,
+}
+
+impl GuideFeedbackReason {
+    pub fn valid_for(self, result: ReplyResult, observed: Option<GuideInvestigation>) -> bool {
+        match self {
+            Self::MissedCondition | Self::PrematureAnswer => result == ReplyResult::NeedsCorrection,
+            Self::UnproductiveSearch => {
+                result == ReplyResult::Worked && observed == Some(GuideInvestigation::Search)
+            }
+            Self::RedundantReview => {
+                result == ReplyResult::Worked && observed == Some(GuideInvestigation::Independent)
+            }
+        }
+    }
+}
+
 /// Operator preference. Never inferred from a reply, forecast or grade.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum EffortGuidance {
@@ -184,6 +209,8 @@ pub struct GuideResultView {
     pub learning_paused: bool,
     pub feedback_revision: u64,
     pub result: Option<ReplyResult>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<GuideFeedbackReason>,
 }
 
 /// Controls the contribution of this task to navigation statistics.
@@ -205,6 +232,9 @@ pub enum GuideLearningAction {
     RememberMethod,
     RetireMethod,
     PauseMethod,
+    /// Stop surfacing a method, but let the owner review newly rated
+    /// independent demand on the original evidence.
+    ShelveMethod,
     /// Suspend one explicitly listed field set. The other cases keep their own lineage.
     PauseCase,
     /// Recheck the owner's original evidence before enabling a suspended case.
@@ -311,6 +341,7 @@ fn explicit_case_field<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
 #[serde(rename_all = "snake_case")]
 pub enum GuideMethodState {
     Paused,
+    Shelved,
     /// A local reference to one equivalent active revision. No text,
     /// evidence or ownership is copied from the other task.
     Merged {

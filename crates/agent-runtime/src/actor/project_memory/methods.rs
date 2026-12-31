@@ -273,19 +273,19 @@ impl RuntimeActor {
                 }
             }
         }
-        let (attention, work) = notes
+        let (attention, work, shelved) = notes
             .samples(owner)
             .iter()
             .filter_map(|s| {
                 let menu = notes.outcomes_for(s.key).menu(owner, s.key, false)?;
                 menu.existing?;
-                if menu.parked() {
+                if menu.parked() && (!menu.shelved() || s.state.is_some()) {
                     return None;
                 }
                 let catalog = self.owner_method_review(owner, s.key)?;
-                Some((catalog.attention?, catalog.accounting))
+                Some((catalog.attention?, catalog.accounting, menu.shelved()))
             })
-            .min_by_key(|(a, _)| a.reason)?;
+            .min_by_key(|(a, _, _)| a.reason)?;
         let mut details = json!({
             "reason":attention.reason,"counts":attention.counts,
             "min_management_rounds":work.min_management_rounds,
@@ -300,6 +300,11 @@ impl RuntimeActor {
             details["case_index"] = json!(i);
             details["optional"] = json!(
                 "Check the affected case against the current evidence. List to revise, hold a case or keep the method if useful. Other cases may still apply."
+            );
+        }
+        if shelved {
+            details["optional"] = json!(
+                "This method stayed shelved. New tasks on these pages did not see it. List to keep it shelved, retire it or recheck before enabling."
             );
         }
         let content = details.to_string();
@@ -340,7 +345,7 @@ impl RuntimeActor {
             && self.checkpoint_store().is_some()
             // The separate attention card can wake a delayed review on
             // changed evidence. Do not invite the same upkeep here as well.
-            && owner_menu.is_some_and(|m| (m.existing.is_some() && !m.delayed) || m.can_skip());
+            && owner_menu.is_some_and(|m| (m.existing.is_some() && !m.delayed && !m.shelved()) || m.can_skip());
         let mut body = json!({"budget_basis":basis,"tool_rounds_at_most":rounds});
         let mut active = None;
         let mut calibration = None;
@@ -553,6 +558,21 @@ impl RuntimeActor {
                         "Same question and originals, two tasks. Reviewed rounds include the child. Decide from current evidence."
                     );
                 }
+                if let Some(reports) = e.reported_reasons
+                    && (reports.missed_condition > 0 || reports.premature_answer > 0)
+                    && e.expanded == 0
+                    && e.same_question.is_none()
+                {
+                    body["optional"] = json!(if reports.missed_condition > 0
+                        && reports.premature_answer > 0
+                    {
+                        "The operator flagged missed conditions and early answers. Check exceptions and account for every requested conclusion."
+                    } else if reports.missed_condition > 0 {
+                        "The operator flagged a missed condition. Check the actual caller and exceptions before relying on defaults."
+                    } else {
+                        "The operator flagged an early answer. Check each requested conclusion against evidence and state remaining gaps."
+                    });
+                }
                 let familiar = exposure.as_ref().is_some_and(|m| {
                     use crate::execution::task_notes::guide_outcomes::related::Stage;
                     m.check == Kind::ReadTogether
@@ -639,6 +659,15 @@ impl RuntimeActor {
             }
         }
         // A crowded first packet cannot silently steer a later choice.
+        if let Some(c) = calibration.as_mut()
+            && body
+                .get("same_profile")
+                .and_then(|p| p.get("reported_reasons"))
+                .is_none()
+            && c.experience.reported_reasons.take().is_some()
+        {
+            body["optional"] = json!("Check the current evidence for gaps.");
+        }
         if let Some(c) = calibration.as_mut()
             && body
                 .get("same_profile")

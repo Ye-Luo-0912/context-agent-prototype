@@ -62,6 +62,7 @@ pub(super) struct Trace {
     expansion: Option<Box<Expansion>>,
     grounding: Option<Box<Grounding>>,
     observed: Option<ContentDigest>,
+    shelf: Option<Box<crate::execution::task_notes::guide_outcomes::methods::ShelfObservation>>,
     trial_state: Option<crate::execution::task_notes::guide_outcomes::trials::State>,
 }
 
@@ -418,6 +419,11 @@ impl ActiveTurn {
                 expansion: None,
                 grounding: None,
                 observed: recall.result_offer.as_ref().map(|o| o.inputs),
+                shelf: recall
+                    .result_offer
+                    .as_ref()
+                    .filter(|o| o.owner == owner && o.key == key)
+                    .and_then(|o| o.shelf.clone()),
                 trial_state: recall
                     .result_offer
                     .as_ref()
@@ -936,6 +942,9 @@ impl ActiveTurn {
             && let Some(m) = row.method_use.as_mut()
         {
             m.forecast = Some(Box::new(forecast));
+        }
+        if let Some(visit) = trace.shelf {
+            visit.attach(&mut row);
         }
         self.execution.task_notes.guide_outcomes.record(row);
     }

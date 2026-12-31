@@ -217,6 +217,33 @@ fn final_pack_candidate_key(candidate: &FinalPackCandidate) -> (u8, u8, usize, u
     )
 }
 
+/// A soft reservation for the requested maintenance controls may only
+/// displace optional prior assistant messages. User inputs, task notes,
+/// observations, foreground items and schemas are never candidates here.
+fn list_history_candidate(
+    context: &MaterializedContext,
+    is_required: impl Fn(&MaterializedItem) -> bool,
+) -> Option<FinalPackCandidate> {
+    context
+        .items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| {
+            item.kind == agent_contracts::ContextKind::AssistantMessage
+                && item.file_path.is_none()
+                && !is_required_context_body(context, item)
+                && !is_required(item)
+        })
+        .map(|(index, item)| FinalPackCandidate {
+            partition: FinalPackPartition::SelectedBody,
+            index,
+            identity: item.item_id.to_string(),
+            required: false,
+            approx_size: selected_body_tokens(context, item),
+        })
+        .max_by_key(final_pack_candidate_key)
+}
+
 /// The next drop of the unified final-pack view. `optional_schema_candidate`
 /// is the plan's own peek at what `omit_largest_for_provider_budget` would
 /// remove (never a mandatory schema); bodies come from the materialized
@@ -3174,7 +3201,7 @@ impl RuntimeActor {
                     .saturating_add(crate::prompt::context_blocks::density_reserve(layer))
                     .saturating_add(8)
             });
-        let packing_target = if reserve_current_receipt {
+        let ordinary_target = if reserve_current_receipt {
             // Trim optional context to make room for a compact receipt.
             // A required body still outranks this reservation.
             let receipt_tokens = compact_closeout.as_ref().map_or(0, |receipt| {
@@ -3188,6 +3215,19 @@ impl RuntimeActor {
         .saturating_sub(block_reserve)
         .min(run_input_pack_target.unwrap_or(usize::MAX));
         let repacking_for_wire = run_input_pack_target.is_some();
+        // An explicit maintenance request should still be usable after
+        // many turns. Only spend space from optional history and references.
+        // Do not replace a closeout receipt, read, schema or required item.
+        let list_space = if !reserve_current_receipt
+            && !repacking_for_wire
+            && materialized.required_misses.is_empty()
+            && !self.round_verification().is_some_and(|p| p.due)
+        {
+            self.method_list_space(surface_plan.specs(), max_input_budget)
+        } else {
+            0
+        };
+        let packing_target = ordinary_target.min(max_input_budget.saturating_sub(list_space));
         // Keep the interval obligations even after their duplicate descriptors
         // leave the frame. Trimming restoration later must preserve the exact
         // coverage that justified those removals.
@@ -3216,7 +3256,7 @@ impl RuntimeActor {
             } else {
                 Default::default()
             };
-        let deferred_notes = if packed_now > packing_target {
+        let deferred_notes = if packed_now > ordinary_target {
             final_inputs.take_task_notes()
         } else {
             None
@@ -3234,20 +3274,28 @@ impl RuntimeActor {
             let hard_pressure = packed_now > max_input_budget;
             // Navigation is optional exposure, not stored-body ownership.
             // Keep the engine-ranked prefix before displacing required evidence.
-            if may_trim_external_refs && external_refs_kept > 0 {
+            let only_for_list = packed_now <= ordinary_target;
+            if (only_for_list || may_trim_external_refs) && external_refs_kept > 0 {
                 external_refs_kept -= 1;
                 final_inputs
                     .limit_external_refs(materialized.external.as_slice(), external_refs_kept);
                 packed_now = final_inputs.packed_total();
                 continue;
             }
-            let candidate = largest_final_pack_candidate(
-                &materialized,
-                (hard_pressure || repacking_for_wire)
-                    .then(|| surface_plan.peek_provider_budget_omission_candidate())
-                    .flatten(),
-                &final_inputs.actual.body_cache_stats.file_body_windows,
-            );
+            let candidate = if only_for_list {
+                let Some(history) = list_history_candidate(&materialized, is_pack_required) else {
+                    break;
+                };
+                Some(history)
+            } else {
+                largest_final_pack_candidate(
+                    &materialized,
+                    (hard_pressure || repacking_for_wire)
+                        .then(|| surface_plan.peek_provider_budget_omission_candidate())
+                        .flatten(),
+                    &final_inputs.actual.body_cache_stats.file_body_windows,
+                )
+            };
             let before_schema = self.services.price_dense_input()
                 && candidate
                     .as_ref()
@@ -4194,14 +4242,23 @@ impl RuntimeActor {
                     Box::pin(self.method_listing(&final_inputs.actual.input, offer)).await
             {
                 let priced = final_inputs.price_state_note(
-                    message,
+                    message.clone(),
                     extra_note_limit,
                     wire.as_ref(),
                     |input| self.closeout_body_bytes(input),
                 );
-                // stage_controls binds the extra authority only when the
-                // exact card survives packing beside its original listing.
-                final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+                // Bind only the exact card that made it into the packet.
+                if !final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut())
+                    && let Some(shorter) = offer.concise_methods(message)
+                {
+                    let priced = final_inputs.price_state_note(
+                        shorter,
+                        extra_note_limit,
+                        wire.as_ref(),
+                        |input| self.closeout_body_bytes(input),
+                    );
+                    final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+                }
             }
             // Expose cost only in spare space after the actual handoff,
             // evidence and conflict check. Recompute on every parent pack.
@@ -4377,6 +4434,32 @@ impl RuntimeActor {
                     self.closeout_body_bytes(input)
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        // Add a disjoint interval only after checking the actual packet
+        // still contains the primary selection. Pricing cannot evict a
+        // required page. Presence of a preference alone earns no window.
+        let mut extra_read = None;
+        if self.services.read_together()
+            && self.services.context_choices
+            && self.services.effort_profile().is_some()
+            && let Some(turn) = self.state.turn.as_ref()
+            && final_inputs.actual.body_cache_stats.file_body_windows.len()
+                < agent_contracts::MAX_VISIBLE_BODY_WINDOWS
+            && let Some((message, window)) = super::read_view::selected_excerpt(
+                turn,
+                &final_inputs.actual.body_cache_stats.file_body_windows,
+            )
+        {
+            let priced =
+                final_inputs.price_state_note(message, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            if final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut()) {
+                for view in final_inputs.views_mut() {
+                    view.body_cache_stats.file_body_windows.push(window.clone());
+                }
+                extra_read = Some(window);
+            }
         }
         if self.services.range_views()
             && let Some(turn) = self.state.turn.as_ref()
@@ -5171,6 +5254,9 @@ impl RuntimeActor {
             .is_empty()
             .then(|| self.current_suite_reply_basis())
             .flatten();
+        if let Some(window) = extra_read {
+            reply_sources.add_file(window);
+        }
         if let Some(addition) = search_addition {
             reply_sources.attach_search_addition(addition);
         }
@@ -7152,6 +7238,47 @@ mod failure_class_tests {
             file_end_line: None,
             partial_body: false,
         }
+    }
+
+    #[test]
+    fn guide_list_reservation_yields_only_optional_assistant_history() {
+        use agent_contracts::ContextKind;
+        let history = |s: &str| MaterializedItem {
+            kind: ContextKind::AssistantMessage,
+            ..context_item(ContextRetention::Working, s)
+        };
+        let mut pinned = history("required");
+        pinned.retention = ContextRetention::Pinned;
+        let required = history("current source");
+        let mut ctx = MaterializedContext {
+            required_item_ids: vec![required.item_id],
+            items: vec![
+                pinned,
+                required,
+                context_item(ContextRetention::Working, "owner note"),
+                MaterializedItem {
+                    kind: ContextKind::UserMessage,
+                    ..history("user")
+                },
+                MaterializedItem {
+                    kind: ContextKind::ToolObservation,
+                    ..history("observation")
+                },
+                MaterializedItem {
+                    file_path: Some("file".into()),
+                    ..history("source")
+                },
+            ],
+            foreground: vec![history("foreground")],
+            ..Default::default()
+        };
+        assert!(list_history_candidate(&ctx, |_| false).is_none());
+        ctx.items.push(history("later"));
+        let choice = list_history_candidate(&ctx, |_| false).unwrap();
+        assert_eq!(choice.index, 6);
+        assert_eq!(choice.partition, FinalPackPartition::SelectedBody);
+        assert!(!choice.required);
+        assert!(list_history_candidate(&ctx, |_| true).is_none());
     }
 
     fn completion_result(ok: bool, refused: Option<&str>) -> ToolOutput {

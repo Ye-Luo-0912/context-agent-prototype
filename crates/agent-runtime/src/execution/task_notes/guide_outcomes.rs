@@ -165,9 +165,9 @@ impl Outcome {
             && self.valid_trial_fields()
             && self.valid_method_fields()
             && (self.strategy.is_none() || self.inputs.is_some())
-            && self
-                .feedback
-                .is_none_or(|f| self.inputs.is_some() && f.valid())
+            && self.feedback.is_none_or(|f| {
+                self.inputs.is_some() && f.valid_for(self.effort().map(|e| e.observed))
+            })
             && self.check.is_none_or(|_| {
                 self.inputs.is_some()
                     && self.batches >= 2

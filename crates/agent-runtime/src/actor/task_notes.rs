@@ -1186,6 +1186,9 @@ fn format_change_response(
                     "revision":control.revision, "active":active, "merged":matches!(control.state,State::Merged{..}),
                     "history_preserved":true,"other_tasks_changed":false
                 });
+                if control.state == State::Shelved {
+                    output.metadata["method_control"]["shelved"] = serde_json::json!(true);
+                }
                 if control.case_scope.is_some() {
                     output.metadata["method_control"]["case_only"] = serde_json::json!(true);
                     output.metadata["method_control"]["sibling_history_preserved"] =
