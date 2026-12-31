@@ -1,0 +1,453 @@
+{
+  "base_commit": "474450979955a6d5c7bb16ca9c398d8000f33cde",
+  "source": "4c7e2a4d55ab23e378a800fd7c6a15788fd3ad89",
+  "scripted": true,
+  "external_model_calls": 0,
+  "matching_outcomes_and_packet_counts": true,
+  "fixture_bytes_differ": {},
+  "runs": {
+    "primary": {
+      "record_sha256": "19d9d764573adf08e0785b6d9ab24c85b0a9acc8aa1e4c9012610cbc8cf7b288",
+      "reverse": false,
+      "wire_prefix": {
+        "totals": {
+          "requests": 120,
+          "subsequent": 108,
+          "changed_tool_schemas": 57,
+          "changed_settings": 2,
+          "prefix_min_bytes": 234496,
+          "prefix_at_least_1KiB": 105
+        },
+        "per_transport": {
+          "cancel": {
+            "requests": 6,
+            "subsequent": 5,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 8192,
+            "prefix_at_least_1KiB": 5
+          },
+          "conflict": {
+            "requests": 5,
+            "subsequent": 4,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 6144,
+            "prefix_at_least_1KiB": 4
+          },
+          "independent": {
+            "requests": 7,
+            "subsequent": 6,
+            "changed_tool_schemas": 4,
+            "changed_settings": 2,
+            "prefix_min_bytes": 6144,
+            "prefix_at_least_1KiB": 3
+          },
+          "later": {
+            "requests": 24,
+            "subsequent": 23,
+            "changed_tool_schemas": 6,
+            "changed_settings": 0,
+            "prefix_min_bytes": 39936,
+            "prefix_at_least_1KiB": 23
+          },
+          "middle": {
+            "requests": 7,
+            "subsequent": 6,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 13312,
+            "prefix_at_least_1KiB": 6
+          },
+          "paired": {
+            "requests": 10,
+            "subsequent": 9,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 16384,
+            "prefix_at_least_1KiB": 9
+          },
+          "previous": {
+            "requests": 5,
+            "subsequent": 4,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 7168,
+            "prefix_at_least_1KiB": 4
+          },
+          "reserve": {
+            "requests": 5,
+            "subsequent": 4,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 10240,
+            "prefix_at_least_1KiB": 4
+          },
+          "revised": {
+            "requests": 6,
+            "subsequent": 5,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 12288,
+            "prefix_at_least_1KiB": 5
+          },
+          "scope": {
+            "requests": 30,
+            "subsequent": 29,
+            "changed_tool_schemas": 20,
+            "changed_settings": 0,
+            "prefix_min_bytes": 91136,
+            "prefix_at_least_1KiB": 29
+          },
+          "shorter": {
+            "requests": 10,
+            "subsequent": 9,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 16384,
+            "prefix_at_least_1KiB": 9
+          },
+          "single": {
+            "requests": 5,
+            "subsequent": 4,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 7168,
+            "prefix_at_least_1KiB": 4
+          }
+        }
+      },
+      "turns": 46,
+      "parent": 118,
+      "children": 2,
+      "body_bytes": 2831903,
+      "child_bytes": 5725,
+      "absent": 1,
+      "approvals": {}
+    },
+    "repeat": {
+      "record_sha256": "fd4d23bd6450acdc76b34e5ab0637c5a5c1511ff6a1cf1e7486cd835125be95e",
+      "reverse": true,
+      "wire_prefix": {
+        "totals": {
+          "requests": 120,
+          "subsequent": 108,
+          "changed_tool_schemas": 57,
+          "changed_settings": 2,
+          "prefix_min_bytes": 234496,
+          "prefix_at_least_1KiB": 105
+        },
+        "per_transport": {
+          "cancel": {
+            "requests": 6,
+            "subsequent": 5,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 8192,
+            "prefix_at_least_1KiB": 5
+          },
+          "conflict": {
+            "requests": 5,
+            "subsequent": 4,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 6144,
+            "prefix_at_least_1KiB": 4
+          },
+          "independent": {
+            "requests": 7,
+            "subsequent": 6,
+            "changed_tool_schemas": 4,
+            "changed_settings": 2,
+            "prefix_min_bytes": 6144,
+            "prefix_at_least_1KiB": 3
+          },
+          "later": {
+            "requests": 24,
+            "subsequent": 23,
+            "changed_tool_schemas": 6,
+            "changed_settings": 0,
+            "prefix_min_bytes": 39936,
+            "prefix_at_least_1KiB": 23
+          },
+          "middle": {
+            "requests": 7,
+            "subsequent": 6,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 13312,
+            "prefix_at_least_1KiB": 6
+          },
+          "paired": {
+            "requests": 10,
+            "subsequent": 9,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 16384,
+            "prefix_at_least_1KiB": 9
+          },
+          "previous": {
+            "requests": 5,
+            "subsequent": 4,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 7168,
+            "prefix_at_least_1KiB": 4
+          },
+          "reserve": {
+            "requests": 5,
+            "subsequent": 4,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 10240,
+            "prefix_at_least_1KiB": 4
+          },
+          "revised": {
+            "requests": 6,
+            "subsequent": 5,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 12288,
+            "prefix_at_least_1KiB": 5
+          },
+          "scope": {
+            "requests": 30,
+            "subsequent": 29,
+            "changed_tool_schemas": 20,
+            "changed_settings": 0,
+            "prefix_min_bytes": 91136,
+            "prefix_at_least_1KiB": 29
+          },
+          "shorter": {
+            "requests": 10,
+            "subsequent": 9,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 16384,
+            "prefix_at_least_1KiB": 9
+          },
+          "single": {
+            "requests": 5,
+            "subsequent": 4,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 7168,
+            "prefix_at_least_1KiB": 4
+          }
+        }
+      },
+      "turns": 46,
+      "parent": 118,
+      "children": 2,
+      "body_bytes": 2831903,
+      "child_bytes": 5725,
+      "absent": 1,
+      "approvals": {}
+    }
+  },
+  "data": {
+    "binary": "9e838049005b7fc632c7644f795306873c34e07f8eb105bdfcfe55de2e579186",
+    "helper": "3298f11d511c942490fb51eb7407675ac02909b08516231f2dbdbf95ab067cee",
+    "base": "374eb1bbae30ef248f14215408c24a49cc38a0bdec52cafedd0144740e453e80",
+    "scripted": true,
+    "cases": {
+      "previous": {
+        "single": {
+          "score": 2,
+          "restored_bytes": 750,
+          "packet_bytes": 22224,
+          "windows": 2
+        },
+        "end": 88,
+        "source": "ce726f95c6f33d7ce582a044eb47ec7678b023af255112bbfb10075d75e71444",
+        "turns": 2,
+        "requests": 5,
+        "bytes": 122736,
+        "prefix_floor_bytes": 7168,
+        "tools": 3,
+        "reviews": 1
+      },
+      "single": {
+        "single": {
+          "score": 2,
+          "restored_bytes": 750,
+          "packet_bytes": 22224,
+          "windows": 2
+        },
+        "end": 88,
+        "source": "ce726f95c6f33d7ce582a044eb47ec7678b023af255112bbfb10075d75e71444",
+        "turns": 2,
+        "requests": 5,
+        "bytes": 122796,
+        "prefix_floor_bytes": 7168,
+        "tools": 3,
+        "reviews": 1
+      },
+      "paired": {
+        "source": "ce726f95c6f33d7ce582a044eb47ec7678b023af255112bbfb10075d75e71444",
+        "end": 88,
+        "paired": {
+          "score": 3,
+          "restored_bytes": 1335,
+          "packet_bytes": 22804,
+          "windows": 3
+        },
+        "whole": {
+          "score": 3,
+          "restored_bytes": 5778,
+          "packet_bytes": 27653,
+          "windows": 2
+        },
+        "stale": {
+          "score": 1,
+          "restored_bytes": 433,
+          "packet_bytes": 22329,
+          "windows": 1
+        },
+        "cue": true,
+        "gap_excluded": true,
+        "private": true,
+        "turns": 5,
+        "requests": 10,
+        "bytes": 230164,
+        "prefix_floor_bytes": 16384,
+        "tools": 4,
+        "reviews": 2
+      },
+      "shorter": {
+        "source": "222d09e2fd9f621b34f2fba4bee088ff253072bf84d0b2de2aaac099898917b3",
+        "end": 61,
+        "paired": {
+          "score": 3,
+          "restored_bytes": 1335,
+          "packet_bytes": 22804,
+          "windows": 3
+        },
+        "whole": {
+          "score": 3,
+          "restored_bytes": 5016,
+          "packet_bytes": 26860,
+          "windows": 2
+        },
+        "stale": {
+          "score": 1,
+          "restored_bytes": 433,
+          "packet_bytes": 22329,
+          "windows": 1
+        },
+        "cue": true,
+        "gap_excluded": true,
+        "private": true,
+        "turns": 5,
+        "requests": 10,
+        "bytes": 230143,
+        "prefix_floor_bytes": 16384,
+        "tools": 4,
+        "reviews": 2
+      },
+      "later": {
+        "intervening": 8,
+        "switches": 2,
+        "after": {
+          "score": 3,
+          "restored_bytes": 1335,
+          "packet_bytes": 25667,
+          "windows": 3
+        },
+        "turns": 11,
+        "requests": 24,
+        "bytes": 569226,
+        "prefix_floor_bytes": 39936,
+        "tools": 12,
+        "reviews": 2
+      },
+      "revised": {
+        "restored_bytes": 817,
+        "revised": 1,
+        "turns": 2,
+        "requests": 6,
+        "bytes": 146992,
+        "prefix_floor_bytes": 12288,
+        "tools": 4,
+        "reviews": 1
+      },
+      "middle": {
+        "before": {
+          "gap": [
+            10,
+            57
+          ],
+          "visible_bytes": 1344
+        },
+        "additional_reads": 1,
+        "graded_fields": 3,
+        "turns": 2,
+        "requests": 7,
+        "bytes": 174593,
+        "prefix_floor_bytes": 13312,
+        "tools": 5,
+        "reviews": 1
+      },
+      "scope": {
+        "rejected": 7,
+        "omitted": [
+          "ambiguous"
+        ],
+        "unconfirmed": false,
+        "turns": 11,
+        "requests": 30,
+        "bytes": 735719,
+        "prefix_floor_bytes": 91136,
+        "tools": 27,
+        "reviews": 1
+      },
+      "conflict": {
+        "rejected": 1,
+        "offered": true,
+        "turns": 2,
+        "requests": 5,
+        "bytes": 105719,
+        "prefix_floor_bytes": 6144,
+        "tools": 3,
+        "reviews": 1
+      },
+      "cancel": {
+        "undelivered": 1,
+        "tools": 4,
+        "reviews": 1,
+        "turns": 2,
+        "requests": 6,
+        "bytes": 133002,
+        "prefix_floor_bytes": 8192
+      },
+      "independent": {
+        "turns": 1,
+        "requests": 7,
+        "child": 2,
+        "tools": 4,
+        "reviews": 1,
+        "stopped": false,
+        "bytes": 134719,
+        "prefix_floor_bytes": 6144
+      },
+      "reserve": {
+        "turns": 1,
+        "requests": 5,
+        "child": 0,
+        "tools": 4,
+        "reviews": 1,
+        "stopped": true,
+        "bytes": 126094,
+        "prefix_floor_bytes": 10240
+      }
+    },
+    "turns": 46,
+    "requests": 120,
+    "child": 2,
+    "bytes": 2831903,
+    "tools": 77,
+    "reviews": 15,
+    "prefix_floor_bytes": 234496,
+    "undelivered": 1
+  }
+}

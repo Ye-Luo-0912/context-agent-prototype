@@ -582,7 +582,7 @@ mode extends `adaptive` and is off by default.
   or a comparable counterexample suspend directional advice.
   A saving requires fewer batches and decisions without additional tools
   on the same final evidence. Reported quality stays separate.
-  The same eight-reply history protects active baselines and outstanding
+  The same eight active slots protect live baselines and outstanding
   corrections. Checkpoints with `proposal` or `trials` need a compatible
   reader. See [conditional trials](AGENT_RUNTIME_SESSION.md#让模型提出可验证的取证经验).
 - The same opt-in profile supports conditional working methods after
@@ -724,6 +724,29 @@ mode extends `adaptive` and is off by default.
   On a requested maintenance list the runtime can reserve up to one eighth
   of input space, capped at 768 estimated tokens, from optional history
   and references. See [shelving a practice](AGENT_RUNTIME_SESSION.md#让方法暂时退出日常提示).
+- A checkpointed deliberate session with effort guidance can offer
+  `test_batch_related` after a committed direct inspection that split
+  complete originals across batches. The model can use `skip_batch` on the
+  same listing or later choose `withdraw_trial`. A new reader needs a
+  different question and task, matching quoted fields, serving profile
+  and current publication inputs. Operator reports, registered verification
+  exits and measured decision counts remain distinct.
+  See [batch trials](AGENT_RUNTIME_SESSION.md#让模型先提出一次读取试验).
+- In addition to eight active replies, up to two dormant method records
+  can occupy a reserve in the same checkpoint. A pinned trial still needs
+  an active slot. The owner can check `in_method_reserve` and may see
+  `active_history_full` when no safe rollover is available. See
+  [method retention](AGENT_RUNTIME_SESSION.md#收起方法后怎样腾出位置).
+- With both quoted selection and named evidence enabled, the same
+  `keep_lines=["plan","charge_basis"]` on every initial whole read
+  prepares a provisional view. A separate `context.manage` request with
+  `op=view`, that name and `remember_selection=true` stages the references
+  for commit. The current selection may include one disjoint interval.
+  The first read alone saves nothing. A compact receipt can use up to
+  one sixteenth of the input budget, capped at 208 estimated tokens,
+  from optional history and references. Existing evidence requirements
+  and independent review admission still apply. See
+  [prospective views](AGENT_RUNTIME_SESSION.md#从第一批读取准备下次调查).
 - The idle operator's `report_guide_result` accepts an optional `reason`.
   Use `missed_condition` or `premature_answer` with a correction.
   A useful answer can carry `unproductive_search` or `redundant_review`
@@ -779,8 +802,8 @@ mode extends `adaptive` and is off by default.
   `ModelTransport::model_tool_name` and forward the method in wrappers.
   The default preserves canonical names. The method only formats hints.
   It cannot grant, load, alias or execute tools.
-- Optional `guide_outcomes` checkpoint data retains up to eight committed
-  routes per task. A comparison requires the same question, publication
+- Optional `guide_outcomes` checkpoint data retains up to eight active
+  routes and two dormant records per task. A comparison requires the same question, publication
   and final direct file windows, with at least two replies per route.
   It can consider up to 32 other retained tasks in this session. Explicit
   preferences stay local to the task. A cost comparison does not measure
