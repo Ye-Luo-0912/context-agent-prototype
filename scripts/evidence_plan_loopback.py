@@ -210,13 +210,47 @@ async def rejected(binary, helper, root):
             "false": ([a, marked(plan, remember_selection=False)], b, OPTIONS),
             "cleared": ([a, marked(w.records(3)[2], keep_lines=[]), plan], b, OPTIONS),
         }
+        omitted = []
         for label, (steps, sibling, opts) in invalid.items():
-            await lab.ask(ch, label, steps, additional={0: [sibling]}, question=QUESTION + " " + label, **opts)
-            result = t.note_output(root / label)[-1]
-            check(result["tool_name"] == "context.manage" and not result["ok"], "accepted " + label)
+            def attempt(_cards):
+                if any(s["function"]["name"] == w.VIEW for s in lab.latest.get("tools", [])):
+                    return steps[-1]
+                # Never send an absent tool to the responder. Prove the
+                # budget omission here and test the same malformed call
+                # with the tool actually available in conflict() below.
+                check(label == "ambiguous", "unexpected missing tool on " + label)
+                omitted.append(label)
+                return None
+
+            row = await lab.ask(ch, label, [*steps[:-1], attempt], additional={0: [sibling]},
+                                question=QUESTION + " " + label, **opts)
+            if label in omitted:
+                excluded = [v for event in t.events(root / label) if event["type"] == "tool_surface_planned"
+                            for v in event["report"]["omitted"] if v["tool_name"] == "context.manage"]
+                check(any(v["reason"] in ("provider_input_budget", "schema_budget") for v in excluded)
+                      and row["delivered"] and all(name != "context.manage" for name, _ in row["tools"])
+                      and not has_commit(lab.packets[1]), "missing tool lacks a budget receipt")
+            else:
+                result = t.note_output(root / label)[-1]
+                check(result["tool_name"] == "context.manage" and not result["ok"], "accepted " + label)
         await lab.ask(ch, "after", [], question=h.RECALL, **OPTIONS)
         check(not h.window_card(lab) and not h.restored_text(lab.latest), "a failed change persisted")
-        return count(lab, ch, rejected=len(invalid), unconfirmed=False)
+        return count(lab, ch, rejected=len(invalid)-len(omitted), omitted=omitted, unconfirmed=False)
+
+
+async def conflict(binary, helper, root):
+    lab, end = spans.setup(binary, helper, root, pad=26, gap=23)
+    a, b, _, plan = bundle(end)
+    with t.session.transport(root, LIMITS) as ch:
+        mixed = marked(plan, remember_lines=w.RANGES)
+        await lab.ask(ch, "ambiguous", [a, mixed], additional={0: [b]}, question=QUESTION + " ambiguous", **OPTIONS)
+        out = t.note_output(root / "ambiguous")[-1]
+        check(has_commit(lab.packets[1]) and out["tool_name"] == "context.manage"
+              and not out["ok"] and "Confirm the offered plan alone" in out["summary"],
+              "conflicting confirmation did not reach the intended runtime guard")
+        await lab.ask(ch, "after", [], question=h.RECALL, **OPTIONS)
+        check(not h.window_card(lab) and not h.restored_text(lab.latest), "conflicting choice persisted")
+        return count(lab, ch, rejected=1, offered=True)
 
 
 async def interrupted(binary, helper, root):
@@ -316,7 +350,8 @@ async def main(args):
     tests = [
         ("previous", baseline, args.base), ("single", baseline, args.binary), ("paired", paired, args.binary),
         ("shorter", compact, args.binary), ("later", delayed, args.binary), ("revised", revise, args.binary),
-        ("middle", middle, args.binary), ("scope", rejected, args.binary), ("cancel", interrupted, args.binary),
+        ("middle", middle, args.binary), ("scope", rejected, args.binary), ("conflict", conflict, args.binary),
+        ("cancel", interrupted, args.binary),
         ("independent", research, args.binary), ("reserve", late, args.binary),
     ]
     runs = {}
