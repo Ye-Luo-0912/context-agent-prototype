@@ -695,6 +695,27 @@ mode extends `adaptive` and is off by default.
   deliberate index result, measured lookup time, packing and search
   availability. Confirm actual consumption before interpreting a choice.
   See [case controls and read priorities](AGENT_RUNTIME_SESSION.md#按交付结果调整分组与读取范围).
+- With the same effort settings, an original author can use
+  `distill_review_rule` after an explicit listing offers two compatible
+  pairs from separate publications. Each pair needs rated originals
+  and a rated independent review of the same question. The six tasks,
+  including both authors, must be distinct. The rule stays local to
+  the session. A reader of a third publication can receive comparison
+  counts and a typed exception. A matching forecast after seeing the
+  rule is tracked separately. A subsequent correction suspends the
+  advice. Use `withdraw_review_rule` on a new listing to withdraw it.
+  See [review decisions and evidence](AGENT_RUNTIME_SESSION.md#把两组独立复核经验用于下一次判断).
+- With the quoted reading settings above, a repeated call name outside
+  the chosen lines can trigger an optional wider range. Actual parent
+  cache usage, when available, describes the preceding request only.
+  To plan lines for a later question, enable
+  `FOCUS_AGENT_CONTEXT_BLOCKS=1`, `FOCUS_AGENT_READ_VIEW=1`,
+  `FOCUS_AGENT_INVESTIGATION_VIEWS=1` and `FOCUS_AGENT_VIEW_EVIDENCE=1`
+  in a checkpointed session with version checks. A separate
+  `context.manage` view with `name` and `remember_lines` records intervals
+  against received full pages. Task ownership, source input retention
+  and current file versions still apply. See
+  [planning lines across turns](AGENT_RUNTIME_SESSION.md#给下次调查留下行号).
 - On eligible inspections, `evidence_pace.effort` can offer a targeted
   check, a conditional independent review or an ordinary reply based on
   current originals, the remaining decision ceiling and the actual

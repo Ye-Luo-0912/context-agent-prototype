@@ -1,0 +1,285 @@
+{
+  "base_commit": "05ce23904d351ab57411879e31d26a9e33f090b2",
+  "source": "5a06957591f0a50cd712b5b8b1091a317b392728",
+  "scripted": true,
+  "external_model_calls": 0,
+  "matching_outcomes_and_packet_counts": true,
+  "runs": {
+    "primary": {
+      "record_sha256": "ae6fb5179d28c7e149178ce3a134cf0a2a2a6eacdf892ecc3dc08fd343db99fb",
+      "reverse": false,
+      "turns": 37,
+      "parent": 118,
+      "children": 0,
+      "body_bytes": 2778595,
+      "child_bytes": 0,
+      "absent": 1,
+      "approvals": {}
+    },
+    "repeat": {
+      "record_sha256": "689031e465a2610285e96cde607c88c6439eead2619a8511a7992f039aae2930",
+      "reverse": true,
+      "turns": 37,
+      "parent": 118,
+      "children": 0,
+      "body_bytes": 2778595,
+      "child_bytes": 0,
+      "absent": 1,
+      "approvals": {}
+    }
+  },
+  "data": {
+    "binary": "9ce3117dd29a92450cae345907dd5de970e36d431c85cceebd152d3a6ec086ec",
+    "helper": "8fff3e3d09a460ac54d76e786dcd5ed589fc01700ada4ca59bfc5c49634a5042",
+    "base": "ec2a8f76547666c3356a764d0e3b07d353973eeaeee7faf39a462dc305bb5e03",
+    "scripted": true,
+    "cases": {
+      "previous": {
+        "score": 2,
+        "suggestion": {},
+        "turns": 1,
+        "requests": 4,
+        "bytes": 87460,
+        "prefix_floor_bytes": 6144
+      },
+      "ignore": {
+        "score": 2,
+        "suggestion": {
+          "excerpt_bytes": [
+            844,
+            1724
+          ],
+          "on_next_read": {
+            "keep_lines": [
+              "harbor/policy.py:1-6",
+              "harbor/dispatch.py:1-22"
+            ]
+          },
+          "previous_parent_input": {
+            "cached": 620,
+            "total": 1100
+          }
+        },
+        "turns": 1,
+        "requests": 4,
+        "bytes": 87684,
+        "prefix_floor_bytes": 6144
+      },
+      "widen": {
+        "score": 3,
+        "suggestion": {
+          "excerpt_bytes": [
+            844,
+            1724
+          ],
+          "on_next_read": {
+            "keep_lines": [
+              "harbor/policy.py:1-6",
+              "harbor/dispatch.py:1-22"
+            ]
+          },
+          "previous_parent_input": {
+            "cached": 620,
+            "total": 1100
+          }
+        },
+        "turns": 1,
+        "requests": 4,
+        "bytes": 89953,
+        "prefix_floor_bytes": 7168
+      },
+      "normal": {
+        "score": 3,
+        "suggestion": {},
+        "turns": 1,
+        "requests": 4,
+        "bytes": 87234,
+        "prefix_floor_bytes": 6144
+      },
+      "unknown-cache": {
+        "score": 3,
+        "suggestion": {
+          "excerpt_bytes": [
+            844,
+            2420
+          ],
+          "on_next_read": {
+            "keep_lines": [
+              "harbor/policy.py:1-6",
+              "harbor/dispatch.py:1-30"
+            ]
+          }
+        },
+        "turns": 1,
+        "requests": 4,
+        "bytes": 94009,
+        "prefix_floor_bytes": 8192
+      },
+      "zero-cache": {
+        "score": 3,
+        "suggestion": {
+          "excerpt_bytes": [
+            844,
+            2420
+          ],
+          "on_next_read": {
+            "keep_lines": [
+              "harbor/policy.py:1-6",
+              "harbor/dispatch.py:1-30"
+            ]
+          },
+          "previous_parent_input": {
+            "cached": 0,
+            "total": 1100
+          }
+        },
+        "turns": 1,
+        "requests": 4,
+        "bytes": 94177,
+        "prefix_floor_bytes": 8192
+      },
+      "oversize": {
+        "score": 2,
+        "suggestion": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              87
+            ]
+          ],
+          "wider_ranges_do_not_fit": true
+        },
+        "turns": 1,
+        "requests": 4,
+        "bytes": 88497,
+        "prefix_floor_bytes": 6144
+      },
+      "revisit": {
+        "score": 3,
+        "suggestion": {
+          "file_index_and_span": [
+            [
+              1,
+              1,
+              87
+            ]
+          ],
+          "wider_ranges_do_not_fit": true
+        },
+        "turns": 1,
+        "requests": 5,
+        "bytes": 113577,
+        "prefix_floor_bytes": 10240
+      },
+      "tight-40": {
+        "whole_pages": 2,
+        "compact": false,
+        "received": true,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 96653,
+        "prefix_floor_bytes": 7168
+      },
+      "tight-41": {
+        "whole_pages": 2,
+        "compact": true,
+        "received": true,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 96715,
+        "prefix_floor_bytes": 7168
+      },
+      "tight-42": {
+        "whole_pages": 2,
+        "compact": false,
+        "received": false,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 96829,
+        "prefix_floor_bytes": 7168
+      },
+      "tight-55": {
+        "whole_pages": 1,
+        "compact": false,
+        "received": true,
+        "turns": 1,
+        "requests": 4,
+        "bytes": 95166,
+        "prefix_floor_bytes": 8192
+      },
+      "interrupted": {
+        "undelivered": 1,
+        "cancelled_before_commit": true,
+        "restored": false,
+        "turns": 2,
+        "requests": 5,
+        "bytes": 106305,
+        "prefix_floor_bytes": 11264
+      },
+      "cold": {
+        "excerpt_bytes": 750,
+        "whole_bytes": 5715,
+        "fields": 3,
+        "changed_fields_still_verified": 1,
+        "explicit_full_preserved": true,
+        "isolated": true,
+        "turns": 6,
+        "requests": 10,
+        "bytes": 226910,
+        "prefix_floor_bytes": 27648
+      },
+      "boundaries": {
+        "refused": {
+          "mixed": {
+            "whole_pages": 2,
+            "refusal": "separate offered"
+          },
+          "empty": {
+            "whole_pages": 2,
+            "refusal": "schema"
+          },
+          "duplicate": {
+            "whole_pages": 2,
+            "refusal": "one positive"
+          },
+          "oversize": {
+            "whole_pages": 2,
+            "refusal": "1-9 lines"
+          },
+          "off-page": {
+            "whole_pages": 2,
+            "refusal": "within a single"
+          },
+          "unknown": {
+            "whole_pages": 2,
+            "refusal": "within a single"
+          },
+          "partial": {
+            "whole_pages": 1,
+            "refusal": "whole originals"
+          },
+          "not-offered": {
+            "whole_pages": 2,
+            "refusal": "separate offered"
+          },
+          "outside-packet": {
+            "whole_pages": 1,
+            "refusal": "whole originals"
+          }
+        },
+        "older_view_preserved": true,
+        "replaced": true,
+        "retired": true,
+        "turns": 17,
+        "requests": 54,
+        "bytes": 1317426,
+        "prefix_floor_bytes": 191488
+      }
+    },
+    "turns": 37,
+    "requests": 118,
+    "bytes": 2778595,
+    "undelivered": 1
+  }
+}

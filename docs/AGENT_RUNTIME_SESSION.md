@@ -1388,6 +1388,46 @@ JSONL 客户端发送 `start` 后，收到 `approval_requested` 会看到工具�
 
 **排查缺少记忆线索。** 在具备项目记忆和相应工具的 deliberate 会话中，查看开始决策对应的 `tool_surface_planned.report.memory_discovery`。区分 `no_catalog`、`no_match`、`match`、`timed_out` 和 `unavailable`。结合 `lookup_micros`、`deadline_ms`、`alternate_matched`、`search_on_surface` 以及 `lead` 判断检索结果、是否仍有显式搜索入口、提示是否入包。用相同回合和工具版本找到 `model_started`，再按操作编号查 `context_consumed`。模型是否实际搜索还要查工具调用。没有记录就保留未知。这些诊断仅供宿主核对，不进入模型请求。
 
+#### 把两组独立复核经验用于下一次判断
+
+沿用带检查点的自主调查配置，启用 `FOCUS_AGENT_MEMORY_AUTONOMY=1`、`FOCUS_AGENT_DECISION_NOTES=deliberate` 和 `FOCUS_AGENT_EFFORT_GUIDANCE=adaptive` 或 `detailed`。需要可识别的模型配置、已发布的资料导航和可核对的版本。独立复核是否可用仍由本次工具、路径权限和余量决定。
+
+假设两个不同模块都要判断某个默认值会不会被调用方覆盖。在每个模块中，一个任务根据被纠正的交付写下有明确用途的分组。另两个任务分别在同一问题上选择直接根据原件答复和独立复核。两次都要先在首批完整读取中的同一个调用明确给出 `method_fit="apply"` 和相同的 `read_expectation`，随后由操作者独立评价实际交付。
+
+- 运行时只考虑当前任务和最近 32 个其他任务中仍可共享的记录。每个任务仍至多保留八条普通交付和两条独立复核交付。只比较同一模型配置、同一预判、相同检查方式以及相同用途的分组。用途限于 `definition`、`behavior` 或 `exception`。核验和指定调用方的要求继续按当前任务处理。
+- 两组比较须来自不同问题、不同导航、六个不同任务。每组须有一对可区分的交付，原件、版本和字段均可追溯。来源文件不能重叠，改名复制同一正文也不算独立样本。当前实现只处理恰好两组，更多候选时暂不选择。两组相互矛盾或两种回答都被纠正时，保留分歧，暂停提炼。
+- 在其中一个原作者任务中单独执行 `task.notes` 的 `op=list`。查找 `method_review.rows[].distill_review_rule`，按 `row_index` 取同次 `guide_learning` 行的候选值。检查 `private_claim`、`case_index`、每组结果和实际轮数。复核轮数包含子任务，`child_rounds` 已计入。完整提案没有进入实际收到的请求时，无法使用这个操作。
+
+例如模型可以提出下面的假设。候选值须替换为本次显示的值。
+
+```json
+{"op":"manage_learning","action":"distill_review_rule","candidate":"0123456789abcdef0123456789abcdef","strategy":{"principle":"默认值和实际分支有分歧时，考虑请另一位助手独立判断。","counterexample":"两位助手可能同时漏读外部调用方。","unless":"caller_override"}}
+```
+
+`principle` 和 `counterexample` 是不同的私有单行说明，每条最多 256 个 UTF-8 字节。`unless` 可选 `caller_override`、`different_conditions` 或 `verification_required`。运行时绑定比较依据并在保存前复查。另一位作者会看到 `already_covered`，不能替原作者改写。需要撤回时重新列出，再单独使用 `withdraw_review_rule` 和新候选，省略 `strategy`。撤回保留版本关系和原始反馈。
+
+**第三个来源的使用方式。** 匹配的新任务可能在 `working_method.same_profile.other_guides` 看到两组比较及轮数，私有说明不会进入该提示。只有已提炼、仍有效且完整送达的规则才携带 `unless`。模型自行判断例外是否适用。它在预判一致、选择应用且实际读到当前原件后，才可能收到针对性的复核建议。两边都有效时提示额外工作量，复核后出错时提醒自行核对。若独立复核更好，还需工具和足够预算才提示考虑独立检查。没有自动派发、跳过必需验证或自动完成任务。
+
+**下一次交付会更新判断。** 同预判下接收规则的交付单独记录，排除在新规则的对照样本外。原作者可查看 `after_review_rule`。只计有操作者评价的任务，重复回答不能冲掉纠错。出现纠错时，暂停这组建议并可向作者显示 `later_review_rule_correction`。它说明时间顺序，不能认定规则导致错误。撤回该评价后重新计算。撤回原始对照、改动版本或缺失可共享记录时则不能继续沿用旧依据。原始报告和检查点的留存边界仍然有效。
+
+#### 给下次调查留下行号
+
+**这一回合。** 开启上述自主调查及 `FOCUS_AGENT_CONTEXT_BLOCKS=1`、`FOCUS_AGENT_CONTEXT_CHOICES=1`、`FOCUS_AGENT_READ_TOGETHER=1`。在首批 2 到 4 份完整原件的每个 `fs.read` 上使用 `keep_lines=["quoted"]`。当选区内形如调用的名字还出现在区外，`read_selection.possible_gap` 可提供本次和扩大后的摘录字节数，以及下次确有新读取需要时可采用的 `on_next_read.keep_lines`。这只是一种词法线索，注释也可能命中。只看名字仍可能漏掉别名或其他文件。跨距过大时，`file_index_and_span` 给出从零开始的文件下标及候选起止行，模型可自行核对或补读。余量不足时可能仅显示 `call_name_outside`，也可能没有提示。`previous_parent_input` 只来自本指令上一次已确认的父请求，缺失时没有缓存估计。
+
+**下个回合。** 对有检查点和资源版本核对能力的命名会话，开启 `FOCUS_AGENT_CONTEXT_BLOCKS=1`、`FOCUS_AGENT_READ_VIEW=1`、`FOCUS_AGENT_INVESTIGATION_VIEWS=1` 和 `FOCUS_AGENT_VIEW_EVIDENCE=1`。在模型实际收到完整文件后，单独调用 `context.manage`。即使任务全程只读，也可以给准备再看的行命名。
+
+```json
+{"op":"view","name":"charge_basis","question":"复查金额和例外分支","remember_lines":[{"path":"harbor/policy.py","start_line":4,"end_line":6},{"path":"harbor/dispatch.py","start_line":5,"end_line":8}]}
+```
+
+- 使用上一个已接收请求中版本仍匹配的整份原件，每份至少 2,048 字节。每个文件一个闭区间，1 到 9 行，内容非空且小于文件一半，每段最多 1,536 字节。沿用八个路径、64 行、4,096 字节的总选区上限。不能混用 `focus`、`ranges` 或 `background`。提交回合后才保留，最多四个命名视图。
+- 后续同任务的指令唯一提及该名称时，可按仍然留存且版本确认的原件恢复。查看 `investigation_views.sources` 中的 `basis="reader_plan"` 和 `excerpt_lines`。仅有摘录时 `window_in_packet=false`，它指整份原件。明确要求原文件的独立需求优先。失效的页需要重新读取。视图不增加正文副本、保留期限、读取权限或验证结论。
+- 同名保存替换视图，普通命名 `focus` 可替换掉旧选行。指令被淘汰或同文重新提交导致原输入身份退出时，挂在旧输入上的视图也会退出。切换任务不会带走它。
+
+旧检查点没有这些字段时沿用原有行为。已保存新规则、预判标识或选行计划的会话应使用兼容版本续接，旧版本可能拒绝新字段。
+
+[查看原生会话对照和限制](reviews/review-rules-20261231/REPORT.md)
+
 #### 如何提议修订或合并
 
 另启用 `FOCUS_AGENT_CONTEXT_BLOCKS=1` 和 `FOCUS_AGENT_READ_TOGETHER=1`。在同一指令里明确查询导航，再用父模型自己的完整原件和选行决定新的范围。修改一份导航涉及的行段时，可以得到 `revised_guide`。如果最近两条独立查询的导航各自贡献了对方没有的文件，且选区覆盖两边的文件，可以得到 `combined_guide`。每个文件仍限一个 1–8 行的区间，总共最多四个文件。两次查询不能用一页模糊匹配替代。
