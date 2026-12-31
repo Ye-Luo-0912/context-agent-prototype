@@ -85,11 +85,14 @@ async def operator(lab, ch, actions, accepted):
                 revision = action["expected_revision"] + 1
                 event = dict(type="guide_reply_reported", feedback_revision=revision,
                              **{key: action[key] for key in ("result", "task_id", "turn_id")})
+                feedback = dict(revision=revision, result=action["result"])
+                if action.get("reason") is not None:
+                    event["reason"] = feedback["reason"] = action["reason"]
                 written.append(event)
                 check(all(value[k] == v for k, v in event.items() if k != "type")
                       and value["persistence"] == "checkpoint" and not value["task_completed"]
                       and not value["publication_changed"]
-                      and latest(lab.root, action)["feedback"] == dict(revision=revision, result=action["result"]),
+                      and latest(lab.root, action)["feedback"] == feedback,
                       "unsettled report")
         child.stdin.close()
         end = await asyncio.wait_for(receive("session_end"), 45)
