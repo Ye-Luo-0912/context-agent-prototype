@@ -192,7 +192,12 @@ def checkpoint_rows(root, owner):
             if task["id"] != owner:
                 continue
             rows = task["resume"].get("task_notes", {}).get("guide_outcomes", [])
-            check(len(rows) <= 8 and len({r["turn"] for r in rows}) == len(rows), "bad outcome ring")
+            spare = sum("proposal" not in row and (
+                row.get("method", {}).get("control", {}).get("state") == "shelved"
+                or (row.get("method_decision", {}).get("disposition") == "retired"
+                    and "correction" in row["method_decision"]["basis"])) for row in rows)
+            check(len(rows) <= 8 + min(2, spare) and len({r["turn"] for r in rows}) == len(rows),
+                  "bad outcome ring")
             for r in rows:
                 check(
                     r["owner"] == owner
@@ -215,7 +220,19 @@ def checkpoint_rows(root, owner):
                 )
                 if "grounding" in r:
                     g = r["grounding"]
-                    check(set(g) == {"files", "together", "terms"} and 2 <= g["files"] <= 4
+                    if "split" in g:
+                        split = g["split"]
+                        check(set(split) - {"dismissed"} == {"profile"} and len(split["profile"]) == 64
+                              and int(split["profile"], 16) > 0
+                              and ("dismissed" not in split or len(split["dismissed"]) == 36)
+                              and not g["together"] and r["route"] == "direct" and r["searches"] == 0
+                              and 2 <= r["batches"] <= r["tools"] == g["files"]
+                              and "strategy" not in r and "check" not in r and "shelf" not in g,
+                              "unbound split read")
+                    if "shelf" in g:
+                        check(len(g["shelf"]) == 64 and int(g["shelf"], 16) > 0
+                              and not any(k in r for k in ["method_use", "check", "trials"]), "bad shelf stamp")
+                    check(set(g) - {"split", "shelf"} == {"files", "together", "terms"} and 2 <= g["files"] <= 4
                           and 0 < len(g["terms"]) <= 8 and type(g["together"]) is bool
                           and all(set(t) == {"digest", "occurrences_in_files", "traced"}
                                   and len(t["digest"]) == 64 and type(t["traced"]) is bool
@@ -365,7 +382,9 @@ def checkpoint_rows(root, owner):
                           and set(edit) - {"replaces"} == {"id", "revision", "basis_turn"}
                           and (edit["revision"] > 1) == ("replaces" in edit)
                           and proposal["action"] in ("test_direct_same", "test_direct_related",
-                                                    "test_guide_same", "test_guide_related"),
+                                                    "test_guide_same", "test_guide_related", "test_batch_related")
+                          and (proposal["action"] != "test_batch_related"
+                               or set(r["grounding"]["split"]) == {"profile"}),
                           "unbound prediction")
                 if "trials" in r:
                     ids = r["trials"]
