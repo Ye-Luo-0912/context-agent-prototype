@@ -1,0 +1,726 @@
+{
+  "base_commit": "4b5f7274ce81d44a3cc3d31abc80d855262be19e",
+  "source": "d579730e7aea5691a9e95c72a3e3b2fccee4d0e3",
+  "scripted": true,
+  "external_model_calls": 0,
+  "matching_outcomes_and_packet_counts": true,
+  "runs": {
+    "primary": {
+      "record_sha256": "6950b02b0300244f3a6e593058d9a366501d9e83962648657e2fe5f18447ef98",
+      "reverse": false,
+      "wire_prefix": {
+        "totals": {
+          "requests": 132,
+          "subsequent": 116,
+          "changed_tool_schemas": 47,
+          "changed_settings": 2,
+          "prefix_min_bytes": 299008,
+          "prefix_at_least_1KiB": 113
+        },
+        "per_transport": {
+          "automatic": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "automatic-lookup": {
+            "requests": 9,
+            "subsequent": 8,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 21504,
+            "prefix_at_least_1KiB": 8
+          },
+          "base": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "budget": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "disabled": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 1,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "duplicate": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "independent": {
+            "requests": 6,
+            "subsequent": 5,
+            "changed_tool_schemas": 2,
+            "changed_settings": 2,
+            "prefix_min_bytes": 4096,
+            "prefix_at_least_1KiB": 2
+          },
+          "load": {
+            "requests": 10,
+            "subsequent": 9,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 24576,
+            "prefix_at_least_1KiB": 9
+          },
+          "load-off": {
+            "requests": 10,
+            "subsequent": 9,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 24576,
+            "prefix_at_least_1KiB": 9
+          },
+          "marked": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "marked-lookup": {
+            "requests": 9,
+            "subsequent": 8,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 21504,
+            "prefix_at_least_1KiB": 8
+          },
+          "no-profile": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "off": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "partial": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "unmarked": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "views": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          }
+        }
+      },
+      "turns": 31,
+      "parent": 130,
+      "children": 2,
+      "body_bytes": 2495095,
+      "child_bytes": 5652,
+      "absent": 0,
+      "approvals": {
+        "project.memory": 15
+      }
+    },
+    "repeat": {
+      "record_sha256": "016f3a586717d909460b15d36393d0ceb8b4d896a939438c9b59b08abf94adbb",
+      "reverse": true,
+      "wire_prefix": {
+        "totals": {
+          "requests": 132,
+          "subsequent": 116,
+          "changed_tool_schemas": 47,
+          "changed_settings": 2,
+          "prefix_min_bytes": 299008,
+          "prefix_at_least_1KiB": 113
+        },
+        "per_transport": {
+          "automatic": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "automatic-lookup": {
+            "requests": 9,
+            "subsequent": 8,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 21504,
+            "prefix_at_least_1KiB": 8
+          },
+          "base": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "budget": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "disabled": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 1,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "duplicate": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "independent": {
+            "requests": 6,
+            "subsequent": 5,
+            "changed_tool_schemas": 2,
+            "changed_settings": 2,
+            "prefix_min_bytes": 4096,
+            "prefix_at_least_1KiB": 2
+          },
+          "load": {
+            "requests": 10,
+            "subsequent": 9,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 24576,
+            "prefix_at_least_1KiB": 9
+          },
+          "load-off": {
+            "requests": 10,
+            "subsequent": 9,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 24576,
+            "prefix_at_least_1KiB": 9
+          },
+          "marked": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 2,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "marked-lookup": {
+            "requests": 9,
+            "subsequent": 8,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 21504,
+            "prefix_at_least_1KiB": 8
+          },
+          "no-profile": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "off": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "partial": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "unmarked": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          },
+          "views": {
+            "requests": 8,
+            "subsequent": 7,
+            "changed_tool_schemas": 3,
+            "changed_settings": 0,
+            "prefix_min_bytes": 18432,
+            "prefix_at_least_1KiB": 7
+          }
+        }
+      },
+      "turns": 31,
+      "parent": 130,
+      "children": 2,
+      "body_bytes": 2495095,
+      "child_bytes": 5652,
+      "absent": 0,
+      "approvals": {
+        "project.memory": 15
+      }
+    }
+  },
+  "data": {
+    "binary": "f84b95573a09c73dc8a4a25e6eecd15872afdeb01161fe45e129b9655f4ada9d",
+    "base": "9e838049005b7fc632c7644f795306873c34e07f8eb105bdfcfe55de2e579186",
+    "helper": "13be31ea4ad32dc4c5a0cdfc7579d0c54358e822099cd77eafa241f1b85011c9",
+    "scripted": true,
+    "cases": {
+      "base": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 151229,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            false,
+            false
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 51721,
+          "schema_changes": 1,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "off": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 151229,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            false,
+            false
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 51721,
+          "schema_changes": 1,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "automatic": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 153035,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            true,
+            true
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 53527,
+          "schema_changes": 0,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "unmarked": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 151658,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            false,
+            false
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 52150,
+          "schema_changes": 1,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "marked": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 153506,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            true,
+            true
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 53998,
+          "schema_changes": 0,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "duplicate": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 151742,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            false,
+            false
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 52234,
+          "schema_changes": 1,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "load": {
+        "turns": 2,
+        "requests": 10,
+        "children": 0,
+        "bytes": 191804,
+        "tools": 8,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            false,
+            true,
+            true,
+            false
+          ],
+          "requests": 5,
+          "tools": 4,
+          "reviews": 1,
+          "bytes": 92296,
+          "schema_changes": 3,
+          "common_prefix_floor": [
+            1024,
+            2048,
+            3072,
+            3072
+          ],
+          "graded_fields": 3
+        }
+      },
+      "load-off": {
+        "turns": 2,
+        "requests": 10,
+        "children": 0,
+        "bytes": 191804,
+        "tools": 8,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            false,
+            true,
+            true,
+            false
+          ],
+          "requests": 5,
+          "tools": 4,
+          "reviews": 1,
+          "bytes": 92296,
+          "schema_changes": 3,
+          "common_prefix_floor": [
+            1024,
+            2048,
+            3072,
+            3072
+          ],
+          "graded_fields": 3
+        }
+      },
+      "automatic-lookup": {
+        "turns": 2,
+        "requests": 9,
+        "children": 0,
+        "bytes": 172570,
+        "tools": 7,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            true,
+            true,
+            false
+          ],
+          "requests": 4,
+          "tools": 3,
+          "reviews": 1,
+          "bytes": 73062,
+          "schema_changes": 1,
+          "common_prefix_floor": [
+            1024,
+            2048,
+            3072
+          ],
+          "graded_fields": 3
+        }
+      },
+      "marked-lookup": {
+        "turns": 2,
+        "requests": 9,
+        "children": 0,
+        "bytes": 173205,
+        "tools": 7,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            true,
+            true,
+            false
+          ],
+          "requests": 4,
+          "tools": 3,
+          "reviews": 1,
+          "bytes": 73697,
+          "schema_changes": 1,
+          "common_prefix_floor": [
+            1024,
+            2048,
+            3072
+          ],
+          "graded_fields": 3
+        }
+      },
+      "views": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 159931,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            false,
+            false
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 60423,
+          "schema_changes": 1,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "disabled": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 150158,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            false,
+            false,
+            false
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 50650,
+          "schema_changes": 0,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "no-profile": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 151154,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            false,
+            false
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 51646,
+          "schema_changes": 1,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "partial": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 150531,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            false,
+            false
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 51023,
+          "schema_changes": 1,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "budget": {
+        "turns": 2,
+        "requests": 8,
+        "children": 0,
+        "bytes": 152957,
+        "tools": 6,
+        "reviews": 2,
+        "inspected": {
+          "choices": [
+            true,
+            false,
+            false
+          ],
+          "requests": 3,
+          "tools": 2,
+          "reviews": 1,
+          "bytes": 52297,
+          "schema_changes": 1,
+          "common_prefix_floor": [
+            1024,
+            2048
+          ],
+          "graded_fields": 3
+        }
+      },
+      "independent": {
+        "turns": 1,
+        "requests": 6,
+        "children": 2,
+        "bytes": 88582,
+        "tools": 3,
+        "reviews": 1,
+        "no_parent_search": true,
+        "graded_fields": 3
+      }
+    },
+    "turns": 31,
+    "requests": 132,
+    "tools": 99,
+    "reviews": 31,
+    "children": 2,
+    "bytes": 2495095
+  }
+}

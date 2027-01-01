@@ -1,0 +1,380 @@
+{
+  "base_commit": "4b5f7274ce81d44a3cc3d31abc80d855262be19e",
+  "source": "d579730e7aea5691a9e95c72a3e3b2fccee4d0e3",
+  "scripted": true,
+  "external_model_calls": 0,
+  "matching_outcomes_and_packet_counts": true,
+  "runs": {
+    "primary": {
+      "record_sha256": "c2b324410ce7d8275506be263ba6e78546e0aa234ff06391d0f3b880d04de8a8",
+      "reverse": false,
+      "wire_prefix": {
+        "totals": {
+          "requests": 184,
+          "subsequent": 174,
+          "changed_tool_schemas": 111,
+          "changed_settings": 0,
+          "prefix_min_bytes": 351232,
+          "prefix_at_least_1KiB": 174
+        },
+        "per_transport": {
+          "aged": {
+            "requests": 26,
+            "subsequent": 25,
+            "changed_tool_schemas": 19,
+            "changed_settings": 0,
+            "prefix_min_bytes": 50176,
+            "prefix_at_least_1KiB": 25
+          },
+          "baseline": {
+            "requests": 11,
+            "subsequent": 10,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 22528,
+            "prefix_at_least_1KiB": 10
+          },
+          "correction": {
+            "requests": 20,
+            "subsequent": 19,
+            "changed_tool_schemas": 13,
+            "changed_settings": 0,
+            "prefix_min_bytes": 38912,
+            "prefix_at_least_1KiB": 19
+          },
+          "decline": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 8,
+            "changed_settings": 0,
+            "prefix_min_bytes": 27648,
+            "prefix_at_least_1KiB": 13
+          },
+          "dependency": {
+            "requests": 19,
+            "subsequent": 18,
+            "changed_tool_schemas": 11,
+            "changed_settings": 0,
+            "prefix_min_bytes": 37888,
+            "prefix_at_least_1KiB": 18
+          },
+          "filtered": {
+            "requests": 11,
+            "subsequent": 10,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 22528,
+            "prefix_at_least_1KiB": 10
+          },
+          "learn": {
+            "requests": 28,
+            "subsequent": 27,
+            "changed_tool_schemas": 18,
+            "changed_settings": 0,
+            "prefix_min_bytes": 49152,
+            "prefix_at_least_1KiB": 27
+          },
+          "missing-path": {
+            "requests": 11,
+            "subsequent": 10,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 22528,
+            "prefix_at_least_1KiB": 10
+          },
+          "other-match": {
+            "requests": 11,
+            "subsequent": 10,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 22528,
+            "prefix_at_least_1KiB": 10
+          },
+          "sources": {
+            "requests": 33,
+            "subsequent": 32,
+            "changed_tool_schemas": 22,
+            "changed_settings": 0,
+            "prefix_min_bytes": 57344,
+            "prefix_at_least_1KiB": 32
+          }
+        }
+      },
+      "turns": 54,
+      "parent": 184,
+      "children": 0,
+      "body_bytes": 3613071,
+      "child_bytes": 0,
+      "absent": 0,
+      "approvals": {
+        "project.memory": 10
+      }
+    },
+    "repeat": {
+      "record_sha256": "b4981d3694a8cc34115bfeaed3cc2bb53e2a207b2c4b99206a936152269ad7d0",
+      "reverse": true,
+      "wire_prefix": {
+        "totals": {
+          "requests": 184,
+          "subsequent": 174,
+          "changed_tool_schemas": 111,
+          "changed_settings": 0,
+          "prefix_min_bytes": 351232,
+          "prefix_at_least_1KiB": 174
+        },
+        "per_transport": {
+          "aged": {
+            "requests": 26,
+            "subsequent": 25,
+            "changed_tool_schemas": 19,
+            "changed_settings": 0,
+            "prefix_min_bytes": 50176,
+            "prefix_at_least_1KiB": 25
+          },
+          "baseline": {
+            "requests": 11,
+            "subsequent": 10,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 22528,
+            "prefix_at_least_1KiB": 10
+          },
+          "correction": {
+            "requests": 20,
+            "subsequent": 19,
+            "changed_tool_schemas": 13,
+            "changed_settings": 0,
+            "prefix_min_bytes": 38912,
+            "prefix_at_least_1KiB": 19
+          },
+          "decline": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 8,
+            "changed_settings": 0,
+            "prefix_min_bytes": 27648,
+            "prefix_at_least_1KiB": 13
+          },
+          "dependency": {
+            "requests": 19,
+            "subsequent": 18,
+            "changed_tool_schemas": 11,
+            "changed_settings": 0,
+            "prefix_min_bytes": 37888,
+            "prefix_at_least_1KiB": 18
+          },
+          "filtered": {
+            "requests": 11,
+            "subsequent": 10,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 22528,
+            "prefix_at_least_1KiB": 10
+          },
+          "learn": {
+            "requests": 28,
+            "subsequent": 27,
+            "changed_tool_schemas": 18,
+            "changed_settings": 0,
+            "prefix_min_bytes": 49152,
+            "prefix_at_least_1KiB": 27
+          },
+          "missing-path": {
+            "requests": 11,
+            "subsequent": 10,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 22528,
+            "prefix_at_least_1KiB": 10
+          },
+          "other-match": {
+            "requests": 11,
+            "subsequent": 10,
+            "changed_tool_schemas": 5,
+            "changed_settings": 0,
+            "prefix_min_bytes": 22528,
+            "prefix_at_least_1KiB": 10
+          },
+          "sources": {
+            "requests": 33,
+            "subsequent": 32,
+            "changed_tool_schemas": 22,
+            "changed_settings": 0,
+            "prefix_min_bytes": 57344,
+            "prefix_at_least_1KiB": 32
+          }
+        }
+      },
+      "turns": 54,
+      "parent": 184,
+      "children": 0,
+      "body_bytes": 3613071,
+      "child_bytes": 0,
+      "absent": 0,
+      "approvals": {
+        "project.memory": 10
+      }
+    }
+  },
+  "data": {
+    "binary": "f84b95573a09c73dc8a4a25e6eecd15872afdeb01161fe45e129b9655f4ada9d",
+    "base": "9e838049005b7fc632c7644f795306873c34e07f8eb105bdfcfe55de2e579186",
+    "helper": "13be31ea4ad32dc4c5a0cdfc7579d0c54358e822099cd77eafa241f1b85011c9",
+    "scripted": true,
+    "cases": {
+      "baseline": {
+        "turns": 3,
+        "requests": 11,
+        "children": 0,
+        "bytes": 210893,
+        "tools": 8,
+        "reviews": 2,
+        "unchanged": true,
+        "prior": true
+      },
+      "learn": {
+        "turns": 8,
+        "requests": 28,
+        "children": 0,
+        "bytes": 548266,
+        "tools": 20,
+        "reviews": 6,
+        "original": [
+          4,
+          3,
+          1
+        ],
+        "observations": [
+          [
+            "proposed",
+            3,
+            1,
+            2,
+            1
+          ],
+          [
+            "observed",
+            3,
+            1,
+            2,
+            1
+          ],
+          [
+            "supported",
+            4,
+            2,
+            3,
+            1
+          ],
+          [
+            "counterexample",
+            3,
+            1,
+            2,
+            1
+          ]
+        ],
+        "cost": {
+          "comparable_attempts": 3,
+          "excluded_attempts": 0,
+          "extra_decisions": 0,
+          "fewer_decisions": 2,
+          "proposal_tool_calls_at_least": 2
+        },
+        "graded_fields": 3
+      },
+      "sources": {
+        "turns": 10,
+        "requests": 33,
+        "children": 0,
+        "bytes": 649032,
+        "tools": 23,
+        "reviews": 7,
+        "changed_before_edit": true,
+        "missing_path": true,
+        "changed_nonhit": true,
+        "new_member": true,
+        "exact_restore": true
+      },
+      "decline": {
+        "turns": 4,
+        "requests": 14,
+        "children": 0,
+        "bytes": 275129,
+        "tools": 10,
+        "reviews": 2,
+        "skipped": true
+      },
+      "correction": {
+        "turns": 6,
+        "requests": 20,
+        "children": 0,
+        "bytes": 399654,
+        "tools": 14,
+        "reviews": 3,
+        "graded_fields": 2,
+        "suspended": true,
+        "correction_removed": true
+      },
+      "other-match": {
+        "turns": 3,
+        "requests": 11,
+        "children": 0,
+        "bytes": 211115,
+        "tools": 8,
+        "reviews": 2,
+        "unchanged": true,
+        "prior": false
+      },
+      "missing-path": {
+        "turns": 3,
+        "requests": 11,
+        "children": 0,
+        "bytes": 210742,
+        "tools": 8,
+        "reviews": 2,
+        "unchanged": true,
+        "prior": false
+      },
+      "filtered": {
+        "turns": 3,
+        "requests": 11,
+        "children": 0,
+        "bytes": 210953,
+        "tools": 8,
+        "reviews": 2,
+        "unchanged": true,
+        "prior": false
+      },
+      "dependency": {
+        "turns": 5,
+        "requests": 19,
+        "children": 0,
+        "bytes": 378266,
+        "tools": 14,
+        "reviews": 3,
+        "required_batches": 2,
+        "later_file": true,
+        "graded_fields": 3,
+        "comparable": false
+      },
+      "aged": {
+        "turns": 9,
+        "requests": 26,
+        "children": 0,
+        "bytes": 519021,
+        "tools": 17,
+        "reviews": 3,
+        "other_scans": 4,
+        "expired": true,
+        "withdrawn": true
+      }
+    },
+    "turns": 54,
+    "requests": 184,
+    "children": 0,
+    "tools": 130,
+    "reviews": 32,
+    "bytes": 3613071
+  }
+}

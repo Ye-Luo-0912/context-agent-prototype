@@ -285,6 +285,28 @@ conditional calculation. Indistinguishable rounding choices suppress
 the numbers. Neither arithmetic nor recall establishes business validity.
 See [inquiry and rule examples](AGENT_RUNTIME_SESSION.md#保存待查问题并在恢复时复核).
 
+### Retained project revisions
+
+`FOCUS_AGENT_PROJECT_EVOLUTION=1` lets a named project retain the
+preceding publication while replacing an existing head. Add
+`FOCUS_AGENT_PROJECT_ARCHIVE=1` to keep up to four older published
+versions in a separate bounded store. Archive readers also need both
+settings. The archive flag requires a named shared project and evolution.
+Both settings default to off. The separate
+`FOCUS_AGENT_PROJECT_REVISION=1` option enables one-call revision of
+source-bound findings with the same prerequisites. All project writes
+continue to require the appropriate Core authorization.
+
+Search a current result's exact `memory_id` with `view=history`. The
+optional `history_indexed` field counts references. History returns
+one superseded publication per page. A missing or damaged archive can
+prevent paging. `change_to_successor` describes a comparison of two
+retained records. It conveys no present file validity or permission.
+Ordinary search and automatic discovery exclude old claims. Withdrawing
+a publication unlinks its history without promising physical erasure.
+After a cold rollover the catalog uses format 6 and requires a compatible
+reader. See [project history](AGENT_RUNTIME_SESSION.md#跨会话追溯已发布的旧版本).
+
 ### Optional lessons and counterexamples
 
 In a named session with project memory and source version checks, set
@@ -732,6 +754,20 @@ mode extends `adaptive` and is off by default.
   and current publication inputs. Operator reports, registered verification
   exits and measured decision counts remain distinct.
   See [batch trials](AGENT_RUNTIME_SESSION.md#让模型先提出一次读取试验).
+- When a complete literal search only located the files explicitly
+  named in the request, the same profile can offer `test_named_first`
+  or `skip_named_first` after a standalone list. The reader must have
+  the same fields, supplied paths, source versions and search scope.
+  The four most recent retained scan records are the only source for
+  rechecking this scope. See [starting with supplied files](AGENT_RUNTIME_SESSION.md#在已知路径上试验先读再搜).
+- `FOCUS_AGENT_SEARCH_CONTINUITY=requested` offers `fs.read.keep_search`
+  during eligible deliberate inspections with effort guidance and a
+  checkpoint. Mark one initial full read with `true` to request a short
+  opportunity to search. `automatic` attempts this without a marker.
+  Other values keep it off. Only a fresh, optional, read-only search
+  matching the previously offered tool table can use spare room after
+  ordinary packing. This never executes a search. Check the current
+  tools again before calling. See [post-read search](AGENT_RUNTIME_SESSION.md#在读取后保留一次搜索机会).
 - In addition to eight active replies, up to two dormant method records
   can occupy a reserve in the same checkpoint. A pinned trial still needs
   an active slot. The owner can check `in_method_reserve` and may see
