@@ -13,9 +13,14 @@ mod batch;
 pub(crate) use batch::Split;
 const MAX_JOINT: usize = 8;
 pub(crate) const BATCH_ACTIONS: [Action; 2] = [Action::TestBatchRelated, Action::SkipBatch];
+pub(crate) const NAMED_ACTIONS: [Action; 2] = [Action::TestNamedFirst, Action::SkipNamedFirst];
+
+pub(crate) fn read_actions(named: bool) -> [Action; 2] {
+    if named { NAMED_ACTIONS } else { BATCH_ACTIONS }
+}
 
 pub(crate) fn is_action(a: Action) -> bool {
-    ACTIONS.contains(&a) || BATCH_ACTIONS.contains(&a)
+    ACTIONS.contains(&a) || BATCH_ACTIONS.contains(&a) || NAMED_ACTIONS.contains(&a)
 }
 
 pub(crate) const ACTIONS: [Action; 5] = [
@@ -32,6 +37,13 @@ pub(crate) enum Scope {
     Same,
     Related,
     BatchRelated,
+    NamedFirst,
+}
+
+impl Scope {
+    pub(crate) fn targets_reads(self) -> bool {
+        matches!(self, Self::BatchRelated | Self::NamedFirst)
+    }
 }
 
 fn prediction(action: Action) -> Option<(Route, Scope)> {
@@ -40,6 +52,7 @@ fn prediction(action: Action) -> Option<(Route, Scope)> {
         TestDirectSame => (Route::Direct, Scope::Same),
         TestDirectRelated => (Route::Direct, Scope::Related),
         TestBatchRelated => (Route::Direct, Scope::BatchRelated),
+        TestNamedFirst => (Route::Direct, Scope::NamedFirst),
         TestGuideSame => (Route::Guide, Scope::Same),
         TestGuideRelated => (Route::Guide, Scope::Related),
         _ => return None,
@@ -63,7 +76,9 @@ impl Proposal {
             && e.replaces.is_none_or(|id| id != e.id && !id.0.is_nil())
             && prediction(self.action).is_some_and(|(route, scope)| {
                 row.can_test(route)
-                    && (scope != Scope::BatchRelated || row.split_profile().is_some())
+                    && (!scope.targets_reads()
+                        || (row.split_profile().is_some()
+                            && (scope == Scope::NamedFirst) == row.search_subject().is_some()))
             })
     }
 }
@@ -114,6 +129,7 @@ impl Outcome {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Basis {
     pub split: Option<ContentDigest>,
+    pub named: bool,
     pub declined: bool,
     pub turn: TurnId,
     pub inputs: ContentDigest,
@@ -131,9 +147,9 @@ impl Menu {
     pub(crate) fn actions(self) -> Vec<Action> {
         ACTIONS
             .into_iter()
-            .chain(BATCH_ACTIONS)
+            .chain(read_actions(self.named()))
             .filter(|a| {
-                if BATCH_ACTIONS.contains(a) {
+                if !ACTIONS.contains(a) {
                     return self.prior.is_none() && self.basis.and_then(|b| b.split).is_some();
                 }
                 if *a == Action::WithdrawTrial {
@@ -185,6 +201,7 @@ impl History {
             {
                 result.basis = Some(Basis {
                     split: r.split_profile(),
+                    named: r.search_subject().is_some(),
                     declined: r
                         .grounding
                         .as_ref()
@@ -226,7 +243,10 @@ impl History {
             let anchor = self.0.iter_mut().find(|r| {
                 r.owner == owner && r.key == key && r.proposal.as_deref() == Some(&prior)
             })?;
-            if prior.action == Action::TestBatchRelated {
+            if matches!(
+                prior.action,
+                Action::TestBatchRelated | Action::TestNamedFirst
+            ) {
                 if withdrawing {
                     anchor.dismiss_split(id)?;
                 } else {
@@ -243,7 +263,7 @@ impl History {
             if anchor.needs_correction() {
                 return None;
             }
-            if action == Action::SkipBatch {
+            if matches!(action, Action::SkipBatch | Action::SkipNamedFirst) {
                 anchor.dismiss_split(id)?;
             } else {
                 anchor.proposal = Some(Box::new(Proposal { edit, action }));
@@ -353,7 +373,7 @@ impl Source<'_> {
         {
             return None;
         }
-        if self.scope == Scope::BatchRelated {
+        if self.scope.targets_reads() {
             return Some(self.classify_batch(row));
         }
         Some(if row.route != self.target {
@@ -405,7 +425,7 @@ impl<'a> Study<'a> {
         question: ContentDigest,
         inputs: ContentDigest,
     ) -> Option<Review> {
-        self.for_reader(question, inputs, None)
+        self.for_reader(question, inputs, None, None)
     }
 
     pub(crate) fn for_owner(&self, owner: TaskId) -> Option<Review> {
@@ -435,8 +455,10 @@ impl<'a> Study<'a> {
                 let intersects = match (scope, on) {
                     (Scope::Same, Scope::Same) => r.question == peer.question,
                     (Scope::Same, _) | (_, Scope::Same) => r.question != peer.question,
-                    (Scope::BatchRelated, Scope::BatchRelated) => {
-                        r.split_profile() == peer.split_profile() && r.scope() == peer.scope()
+                    (left, right) if left.targets_reads() && right.targets_reads() => {
+                        r.split_profile() == peer.split_profile()
+                            && r.scope() == peer.scope()
+                            && (left != right || r.search_subject() == peer.search_subject())
                     }
                     _ => true,
                 };

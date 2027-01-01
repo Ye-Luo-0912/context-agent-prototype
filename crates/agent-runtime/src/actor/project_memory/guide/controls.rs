@@ -14,7 +14,7 @@ struct TrialOption {
 impl TrialOption {
     fn accepts(&self, index: usize, action: GuideLearningAction) -> bool {
         self.index == index
-            && (self.batch || !trials::BATCH_ACTIONS.contains(&action))
+            && (self.batch || trials::ACTIONS.contains(&action))
             && self.menu.actions().contains(&action)
     }
 }
@@ -38,7 +38,44 @@ fn fit_identifiers(listing: &mut serde_json::Value) -> Option<()> {
             }
         }
     }
+    if listing.to_string().len() > 3072 {
+        listing["optional"] = json!("One listed action.");
+    }
+    if listing.to_string().len() > 3072 {
+        // Colliding prefixes must still be distinguishable. Use short,
+        // explicitly local labels only as a last resort. A label never
+        // substitutes for the original opaque candidate.
+        let mut labels = std::collections::BTreeMap::new();
+        for row in listing.get_mut("rows")?.as_array_mut()? {
+            let id = row[0].as_str()?.to_owned();
+            let next = labels.len() + 1;
+            let number = labels.entry(id.clone()).or_insert(next);
+            row[0] = json!(format!("{}~{number}", id.get(..4)?));
+        }
+        listing["columns"][0] = json!("memory_label");
+    }
     (listing.to_string().len() <= 3072).then_some(())
+}
+
+fn original_retained(
+    turn: &ActiveTurn,
+    owner: TaskId,
+    key: crate::execution::task_notes::observations::Key,
+    menu: Menu,
+) -> bool {
+    if !menu.named() {
+        return true;
+    }
+    menu.basis
+        .and_then(|b| {
+            turn.execution
+                .task_notes
+                .guide_outcomes
+                .row(owner, key, b.turn)
+        })
+        .and_then(|r| r.scan_stamp())
+        .and_then(|stamp| management::retained_scan(&turn.execution, stamp))
+        .is_some()
 }
 
 /// Pack all applicable actions before spending any space on per-row
@@ -144,11 +181,15 @@ impl Offer {
     }
 }
 
-fn includes_batch_actions(spec: &ToolSpec) -> bool {
+fn includes_batch_actions(spec: &ToolSpec, named: bool) -> bool {
     includes_trial_actions(spec)
         && spec.input_schema["properties"]["action"]["enum"]
             .as_array()
-            .is_some_and(|a| trials::BATCH_ACTIONS.iter().all(|v| a.contains(&json!(v))))
+            .is_some_and(|a| {
+                trials::read_actions(named)
+                    .iter()
+                    .all(|v| a.contains(&json!(v)))
+            })
 }
 
 fn includes_trial_actions(spec: &ToolSpec) -> bool {
@@ -191,22 +232,31 @@ impl RuntimeActor {
 
     /// Only after a bare list and only on the profile which observed
     /// separated complete reads. Recheck per row after final pricing.
-    pub(in crate::actor) fn offer_batch_actions(&self) -> bool {
+    pub(in crate::actor) fn read_trial_actions(&self) -> Vec<GuideLearningAction> {
         let (Some((_, profile)), Some(turn), Some(owner)) = (
             self.services.effort_profile(),
             self.state.turn.as_ref(),
             self.state.task_id,
         ) else {
-            return false;
+            return vec![];
         };
         let notes = &turn.execution.task_notes;
-        notes.samples(owner).iter().any(|r| {
-            r.state.is_none()
-                && notes
-                    .guide_outcomes
-                    .trial_menu(owner, r.key, false)
-                    .offers_batch(profile)
-        })
+        let mut enabled = [false; 2];
+        for row in notes
+            .samples(owner)
+            .into_iter()
+            .filter(|r| r.state.is_none())
+        {
+            let menu = notes.guide_outcomes.trial_menu(owner, row.key, false);
+            if menu.offers_batch(profile) && original_retained(turn, owner, row.key, menu) {
+                enabled[usize::from(menu.named())] = true;
+            }
+        }
+        [false, true]
+            .into_iter()
+            .filter(|&named| enabled[usize::from(named)])
+            .flat_map(trials::read_actions)
+            .collect()
     }
 
     // A model can discover the management path on a later related task
@@ -234,10 +284,12 @@ impl RuntimeActor {
         let menu = notes.outcomes_for(key).trial_menu(owner, key, false);
         // Avoid encouraging a note detour on a tight delivery. Respect
         // explicit user priorities and any parent review reservation.
-        let reason = if menu
-            .prior
-            .is_some_and(|p| p.action == GuideLearningAction::TestBatchRelated)
-        {
+        let reason = if menu.prior.is_some_and(|p| {
+            matches!(
+                p.action,
+                GuideLearningAction::TestBatchRelated | GuideLearningAction::TestNamedFirst
+            )
+        }) {
             let anchor = notes
                 .shared_outcomes(key)
                 .row(owner, key, menu.prior?.edit.basis_turn)?;
@@ -263,7 +315,11 @@ impl RuntimeActor {
             ) {
                 return None;
             }
-            "Your co-read prediction has contrary evidence. List to inspect or withdraw."
+            if menu.prior?.action == GuideLearningAction::TestNamedFirst {
+                "Your supplied-path prediction has contrary evidence. List to inspect or withdraw."
+            } else {
+                "Your co-read prediction has contrary evidence. List to inspect or withdraw."
+            }
         } else if reviewing && menu.prior.is_some() {
             "Revisit your earlier route prediction if useful."
         } else if !reviewing
@@ -272,8 +328,13 @@ impl RuntimeActor {
                 .effort_profile()
                 .is_some_and(|(_, p)| menu.offers_batch(p))
             && notes.shared_outcomes(key).trial_menu(owner, key, false) == menu
+            && original_retained(self.state.turn.as_ref()?, owner, key, menu)
         {
-            "You read whole files separately. If independent, consider testing a single batch on another question."
+            if menu.named() {
+                "The search found only files the request named. Consider testing whether reading them first helps."
+            } else {
+                "You read whole files separately. If independent, consider testing a single batch on another question."
+            }
         } else if !reviewing
             && menu.prior.is_none()
             && menu
@@ -296,7 +357,7 @@ impl RuntimeActor {
         &self,
         rows: &[(String, Sample)],
         listing: &mut serde_json::Value,
-        batch_schema: bool,
+        specs: &[ToolSpec],
     ) -> Vec<TrialOption> {
         let Some(turn) = &self.state.turn else {
             return vec![];
@@ -315,22 +376,30 @@ impl RuntimeActor {
             }
         }
         for (index, r, menu) in menus {
-            let batch = batch_schema
+            let batch = specs
+                .iter()
+                .any(|s| includes_batch_actions(s, menu.named()))
                 && r.state.is_none()
+                && original_retained(turn, r.owner, r.key, menu)
                 && self
                     .services
                     .effort_profile()
                     .is_some_and(|(_, p)| menu.offers_batch(p));
             let mut actions = menu.actions();
             if !batch {
-                actions.retain(|a| !trials::BATCH_ACTIONS.contains(a));
+                actions.retain(|a| trials::ACTIONS.contains(a));
             }
             let mut item = json!({"row_index":index,"actions":actions});
             if let Some(basis) = menu.basis {
                 item["baseline"] = json!({"via":basis.route,"batches":basis.cost[0],
                     "decisions":basis.cost[1],"tools":basis.cost[2]});
             }
-            if batch {
+            if batch && menu.named() {
+                item["baseline"]["named_files_located"] = json!(menu.basis.map(|b| b.cost[2] - 1));
+                item["hypothesis"] = json!(
+                    "A complete literal search matched only supplied paths. test_named_first tries reading those files first on a new question. Keep necessary searches. skip_named_first mutes this idea."
+                );
+            } else if batch {
                 item["baseline"]["whole_files_read_apart"] = json!(menu.basis.map(|b| b.cost[2]));
                 item["hypothesis"] = json!(
                     "test_batch_related predicts one batch on other questions with these fields. Only if independent. skip_batch mutes this prompt."
@@ -354,8 +423,10 @@ impl RuntimeActor {
                 if let Some(review) = study.for_owner(r.owner) {
                     item["state"] = json!(review.state);
                     item["observations"] = json!(review.stats);
-                    if p.action == GuideLearningAction::TestBatchRelated
-                        && let Some(cost) = study.batch_effort(r.owner)
+                    if matches!(
+                        p.action,
+                        GuideLearningAction::TestBatchRelated | GuideLearningAction::TestNamedFirst
+                    ) && let Some(cost) = study.batch_effort(r.owner)
                     {
                         item["batch_effort"] = json!(cost);
                     }
@@ -465,11 +536,7 @@ impl RuntimeActor {
         }
         let base = listing.to_string();
         let trials = if input.tool_schemas.iter().any(includes_trial_actions) {
-            self.trial_listing(
-                &offered,
-                &mut listing,
-                input.tool_schemas.iter().any(includes_batch_actions),
-            )
+            self.trial_listing(&offered, &mut listing, &input.tool_schemas)
         } else {
             vec![]
         };
@@ -796,13 +863,13 @@ impl ActiveTurn {
                 .find(|entry| entry.accepts(index, action))
                 .ok_or_else(missing)?;
             if !self.tool_surface.as_ref().is_some_and(|s| {
-                s.specs
-                    .iter()
-                    .any(if trials::BATCH_ACTIONS.contains(&action) {
-                        includes_batch_actions
+                s.specs.iter().any(|spec| {
+                    if trials::ACTIONS.contains(&action) {
+                        includes_trial_actions(spec)
                     } else {
-                        includes_trial_actions
-                    })
+                        includes_batch_actions(spec, entry.menu.named())
+                    }
+                })
             }) {
                 return Err(missing());
             }
@@ -820,6 +887,37 @@ impl ActiveTurn {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guide_trial_pressure_keeps_distinct_addresses_when_display_prefixes_collide() {
+        let rows: Vec<_> = (0..28)
+            .map(|i| {
+                json!([
+                    format!("ffffffff{:08x}", i / 2),
+                    u64::MAX,
+                    "forgotten",
+                    1,
+                    3,
+                    5,
+                    format!("{i:032x}")
+                ])
+            })
+            .collect();
+        let mut listing = json!({"columns":["memory_prefix","revision","learning","visits","via_guide","direct","candidate"],
+             "rows":rows,"tool":"task_notes","op":"manage_learning","route_trials":{"padding":"x".repeat(420)}});
+        fit_identifiers(&mut listing).unwrap();
+        assert_eq!(listing["columns"][0], "memory_label");
+        for (i, v) in rows.iter().enumerate() {
+            assert_eq!(listing["rows"][i][6], v[6]);
+            for j in 0..i {
+                assert_eq!(
+                    listing["rows"][i][0] == listing["rows"][j][0],
+                    i / 2 == j / 2
+                );
+            }
+        }
+        assert!(listing.to_string().len() <= 3072);
+    }
 
     #[test]
     fn guide_trial_listing_never_hides_the_last_candidate_or_adds_an_action() {
@@ -848,7 +946,7 @@ mod tests {
             }
             let details:Vec<_>=(total-8..total).map(|i| {
                 let mut actions=trials::ACTIONS.to_vec();
-                if total==28{actions.extend(trials::BATCH_ACTIONS);}
+                if total==28{actions.extend(trials::read_actions(i%2==0));}
                 actions.remove(i%4);
                 json!({"row_index":i,"actions":actions,"current":"test_direct_related","trial_revision":u64::MAX,
                     "baseline":{"via":"guide","batches":3,"decisions":5,"tools":3},
@@ -875,7 +973,11 @@ mod tests {
             let trials = &shown["route_trials"];
             for detail in &details {
                 let index = &detail["row_index"];
-                for action in trials::ACTIONS.into_iter().chain(trials::BATCH_ACTIONS) {
+                for action in trials::ACTIONS
+                    .into_iter()
+                    .chain(trials::BATCH_ACTIONS)
+                    .chain(trials::NAMED_ACTIONS)
+                {
                     let action = json!(action);
                     let offered = if let Some(items) = trials["options"].as_array() {
                         items.iter().find(|o| o["row_index"] == *index).unwrap()["actions"]

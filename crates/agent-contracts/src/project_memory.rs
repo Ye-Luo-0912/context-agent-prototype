@@ -32,6 +32,8 @@ pub enum ProjectMemoryView {
     Summary,
     /// Exact record only. Never a candidate for current project guidance.
     Previous,
+    /// One retained, superseded publication per page, newest first.
+    History,
 }
 
 impl ProjectMemoryView {
@@ -143,7 +145,7 @@ impl ProjectMemoryRequest {
             "search" if args.id.is_none() && args.expected_revision.is_none() && no_finding => {
                 Self::Search(ProjectMemoryQuery {
                     query: args.query.ok_or_else(invalid)?,
-                    limit: args.limit.unwrap_or(3),
+                    limit: args.limit.unwrap_or(if args.view == Some(ProjectMemoryView::History) {1} else {3}),
                     cursor: args.cursor,
                     view: args.view.unwrap_or_default(),
                 })
@@ -223,6 +225,11 @@ impl ProjectMemoryRequest {
 
 impl ProjectMemoryQuery {
     pub fn validate(&self) -> Result<(), String> {
+        if self.view == ProjectMemoryView::History
+            && (self.limit != 1 || self.query.parse::<ContentDigest>().is_err())
+        {
+            return Err("history requires the exact memory_id and limit 1".into());
+        }
         if self.view == ProjectMemoryView::Previous
             && (self.cursor.is_some() || self.query.trim().parse::<ContentDigest>().is_err())
         {
@@ -285,6 +292,24 @@ pub struct ProjectMemoryEvidence {
     pub artifact: Option<ProjectArtifactStatus>,
 }
 
+/// Only compares what two retained authorship records cited. Never a
+/// current source check, a statement of correctness or a causal claim.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PublishedFiles {
+    Same,
+    Changed,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PublicationChange {
+    pub claim_changed: bool,
+    pub kind_changed: bool,
+    pub cited_files: PublishedFiles,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectMemoryHit {
     pub memory_id: ContentDigest,
@@ -296,6 +321,12 @@ pub struct ProjectMemoryHit {
     pub replaces_revision: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub superseded_by_revision: Option<u64>,
+    /// Number of predecessor references, not proof their files are readable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history_indexed: Option<usize>,
+    /// Absent across a retention gap, even if another later note exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_to_successor: Option<PublicationChange>,
     #[serde(default)]
     pub source_directive_revision: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -399,6 +430,34 @@ mod tests {
                 .unwrap()
                 .extend(bad.as_object().unwrap().clone());
             assert!(parse(&changed).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn history_is_a_single_identity_read_with_a_separate_continuation() {
+        let id = ContentDigest::sha256_bytes(b"public").to_string();
+        let parse = |v| ProjectMemoryRequest::from_tool_arguments(&v);
+        let req = parse(json!({"op":"search","query":id,"view":"history"})).unwrap();
+        assert!(
+            matches!(&req,ProjectMemoryRequest::Search(q) if q.view==ProjectMemoryView::History && q.limit==1 && q.cursor.is_none())
+        );
+        assert!(
+            req.write_target(ContentDigest::sha256_bytes(b"project"))
+                .is_none()
+        );
+        assert!(
+            parse(json!({"op":"search","query":id,"view":"history","cursor":"opaque","limit":1}))
+                .is_ok()
+        );
+        for bad in [
+            json!({"op":"search","query":"symbol","view":"history"}),
+            json!({"op":"search","query":id,"view":"history","limit":2}),
+            json!({"op":"search","query":id,"view":"history","cursor":""}),
+            json!({"op":"publish","id":"finding","expected_revision":1,"view":"history"}),
+            json!({"op":"withdraw","id":"finding","expected_revision":1,"view":"history"}),
+            json!({"op":"revise","id":"finding","expected_revision":1,"view":"history","text":"x","evidence_paths":["a"]}),
+        ] {
+            assert!(parse(bad).is_err());
         }
     }
 

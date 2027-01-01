@@ -60,7 +60,7 @@ fn study(rows: &[Outcome]) -> Review {
         &History::default(),
         all.iter().map(|(t, h)| (*t, h)),
     )
-    .for_reader(digest("other"), origin.inputs.unwrap(), scope())
+    .for_reader(digest("other"), origin.inputs.unwrap(), scope(), None)
     .unwrap()
 }
 
@@ -110,16 +110,16 @@ fn guide_batch_idea_needs_separate_whole_reads_and_the_current_profile() {
             Some((digest("profile"), digest("other fields"))),
         ),
     ] {
-        assert!(study.for_reader(q, r.inputs.unwrap(), fg).is_none());
+        assert!(study.for_reader(q, r.inputs.unwrap(), fg, None).is_none());
     }
     assert!(
         study
-            .for_reader(digest("x"), digest("changed inputs"), scope())
+            .for_reader(digest("x"), digest("changed inputs"), scope(), None)
             .is_none()
     );
     let own = Study::new(r.owner, r.key, &source, std::iter::empty());
     assert!(
-        own.for_reader(digest("new"), r.inputs.unwrap(), scope())
+        own.for_reader(digest("new"), r.inputs.unwrap(), scope(), None)
             .is_none()
     );
     let mut forged = source.clone();
@@ -252,4 +252,123 @@ fn guide_batch_skip_and_withdraw_survive_restart_without_reactivating_the_idea()
             Some(id)
         );
     }
+}
+
+fn supplied() -> Outcome {
+    let mut row = split();
+    row.searches = 1;
+    row.tools = 3;
+    let g = row.grounding.as_mut().unwrap();
+    g.together = true;
+    g.split = None;
+    row.note_supplied_sources(digest("profile"), 1, digest("name"), digest("scan"));
+    assert!(row.valid());
+    row
+}
+
+#[test]
+fn guide_named_first_requires_matching_profile_subject_and_explicit_paths() {
+    let row = supplied();
+    let mut history = History(VecDeque::from([row.clone()]));
+    let menu = history.trial_menu(row.owner, row.key, false);
+    assert!(menu.actions().contains(&Action::TestNamedFirst));
+    assert!(menu.actions().contains(&Action::SkipNamedFirst));
+    assert!(!menu.actions().contains(&Action::TestBatchRelated));
+    assert!(!menu.actions().contains(&Action::SkipBatch));
+    history
+        .edit_trial(
+            row.owner,
+            row.key,
+            menu,
+            Action::TestNamedFirst,
+            OperationId::new(),
+        )
+        .unwrap();
+    let empty = History::default();
+    let book = Study::new(
+        TaskId::new(),
+        row.key,
+        &empty,
+        [(row.owner, &history)].into_iter(),
+    );
+    let ask =
+        |intent, subject| book.for_reader(digest("other"), row.inputs.unwrap(), intent, subject);
+    assert!(ask(scope(), None).is_none());
+    assert!(ask(scope(), Some(digest("another name"))).is_none());
+    assert!(ask(None, Some(digest("name"))).is_none());
+    assert!(ask(scope(), Some(digest("name"))).is_some());
+    for n in 0..5 {
+        let mut bad = history.clone();
+        let r = &mut bad.0[0];
+        match n {
+            0 => r.searches = 0,
+            1 => r.grounding.as_mut().unwrap().together = false,
+            2 => r.grounding.as_mut().unwrap().terms[0].occurrences_in_files = 1,
+            3 => r.proposal.as_mut().unwrap().action = Action::TestBatchRelated,
+            _ => r.grounding.as_mut().unwrap().split = None,
+        }
+        assert!(bad.validate(Some(row.owner)).is_err());
+    }
+}
+
+#[test]
+fn guide_named_first_compares_only_exposed_complete_files_and_stops_on_a_new_check_failure() {
+    let row = supplied();
+    let mut history = History(VecDeque::from([row.clone()]));
+    let menu = history.trial_menu(row.owner, row.key, false);
+    let stamp = history
+        .edit_trial(
+            row.owner,
+            row.key,
+            menu,
+            Action::TestNamedFirst,
+            OperationId::new(),
+        )
+        .unwrap();
+    let proposal = &history.0[0];
+    let assess = |r: Outcome| {
+        let h = History(VecDeque::from([r.clone()]));
+        Study::new(row.owner, row.key, &history, [(r.owner, &h)].into_iter())
+            .for_owner(row.owner)
+            .unwrap()
+    };
+    let mut r = later(proposal, "early");
+    assert_eq!(assess(r.clone()).stats.saved, 1);
+    r.inputs = Some(digest("changed inputs"));
+    assert_eq!(assess(r.clone()).stats.other_pages, 1);
+    r.inputs = row.inputs;
+    r.batches = 2;
+    r.tools = 3;
+    r.decisions = 3;
+    r.searches = 1;
+    let repeat = assess(r.clone());
+    assert_eq!(repeat.stats.no_gain, 1);
+    assert_eq!(repeat.strategy(), Strategy::ReviewTrial);
+    r.searches = 0;
+    r.check = Some(results::Check {
+        recipe: digest("checks"),
+        source: digest("tree"),
+        passed: false,
+    });
+    assert_eq!(assess(r).stats.check_failed, 1);
+    let menu = history.trial_menu(row.owner, row.key, false);
+    let retired = history
+        .edit_trial(
+            row.owner,
+            row.key,
+            menu,
+            Action::WithdrawTrial,
+            OperationId::new(),
+        )
+        .unwrap();
+    assert_eq!(retired.replaces, Some(stamp.id));
+    let recovered: History =
+        serde_json::from_slice(&serde_json::to_vec(&history).unwrap()).unwrap();
+    assert!(
+        !recovered
+            .trial_menu(row.owner, row.key, false)
+            .actions()
+            .contains(&Action::TestNamedFirst)
+    );
+    assert!(!recovered.has_trial(row.key));
 }

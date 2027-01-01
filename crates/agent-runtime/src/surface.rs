@@ -48,10 +48,13 @@ pub(crate) enum TextOnlyFinalizationReason {
     SuiteObservationReply,
 }
 
+mod continuity;
+
 /// Mutable only while one round is being prepared. It is consumed into the
 /// final immutable `ToolSurfaceSnapshot` before `ModelStarted` is emitted.
 pub(crate) struct RoundSurfacePlan {
     specs: Vec<ToolSpec>,
+    deferred_search: Option<Box<continuity::Search>>,
     demands: BTreeMap<String, ToolSurfaceDemand>,
     /// Per-tool authority source, so report rows can answer why the tool
     /// entered consideration (task intent vs dispatcher vs catalog load).
@@ -417,6 +420,7 @@ impl RoundSurfacePlan {
 
         let mut plan = Self {
             specs,
+            deferred_search: None,
             demands,
             origins,
             omissions,
@@ -578,6 +582,7 @@ impl RoundSurfacePlan {
         omission_reason: ToolSurfaceOmissionReason,
     ) {
         self.text_only = Some(reason);
+        self.deferred_search = None;
         let specs = std::mem::take(&mut self.specs);
         // The omission sample may already be full from earlier budget
         // decisions. Reserve one diagnostic slot so a text-only surface can
@@ -998,6 +1003,97 @@ mod tests {
             tool_name: name.into(),
             demand,
             reason: String::new(),
+        }
+    }
+
+    #[test]
+    fn search_continuity_prices_the_previous_table_and_binds_only_the_new_profile() {
+        let base = vec![spec("fs.read", 5), spec("task.manage", 4)];
+        let mut prior = base.clone();
+        prior.insert(1, spec("search.grep", 4));
+        let make = || {
+            let mut plan = RoundSurfacePlan::build(
+                ToolSurfaceSnapshot {
+                    specs: base.clone(),
+                    ..Default::default()
+                },
+                &[],
+                |_| false,
+            );
+            assert!(plan.compile_schema_profiles().is_empty());
+            plan
+        };
+        let mut accepted = make();
+        accepted.defer_search(spec("search.grep", 4), &prior);
+        assert_eq!(accepted.specs().len(), 2);
+        assert!(accepted.fit_search(&base, |proposal| {
+            assert_eq!(
+                serde_json::to_vec(proposal).unwrap(),
+                serde_json::to_vec(&prior).unwrap()
+            );
+            true
+        }));
+        let snapshot = accepted.into_snapshot(8);
+        assert_eq!(snapshot.specs.len(), 3);
+        assert_eq!(snapshot.schema_profiles.len(), 3);
+        assert!(snapshot.schema_profiles.contains_key("search.grep"));
+
+        let mut low = make();
+        low.defer_search(spec("search.grep", 4), &prior);
+        assert!(!low.fit_search(&base, |_| false));
+        assert!(!low.fit_search(&base, |_| true));
+        let snapshot = low.into_snapshot(9);
+        assert_eq!(snapshot.specs.len(), 2);
+        assert_eq!(snapshot.omissions.len(), 1);
+        assert_eq!(
+            snapshot.omissions[0].reason,
+            ToolSurfaceOmissionReason::ProviderInputBudget
+        );
+        assert!(!snapshot.schema_profiles.contains_key("search.grep"));
+    }
+
+    #[test]
+    fn search_continuity_never_overrides_text_only_changed_tools_or_schema_limits() {
+        let base = vec![spec("fs.read", 2)];
+        for mode in 0..7 {
+            let mut actual = base.clone();
+            let mut plan = RoundSurfacePlan::build(
+                ToolSurfaceSnapshot {
+                    specs: base.clone(),
+                    ..Default::default()
+                },
+                &[],
+                |_| false,
+            );
+            assert!(plan.compile_schema_profiles().is_empty());
+            let mut search = spec("search.grep", 4);
+            let mut prior = base.clone();
+            prior.push(search.clone());
+            match mode {
+                0 => prior[0].description.push('!'),
+                1 => search.risk = ToolRisk::WorkspaceWrite,
+                2 => actual[0] = spec("fs.read", 6),
+                3 => {
+                    search = spec("search.grep", 30_000);
+                    prior[1] = search.clone();
+                }
+                4 => {
+                    search.input_schema = json!({"type":"object","unsupportedNewKeyword":true});
+                    prior[1] = search.clone();
+                }
+                5 => search.description.push('?'),
+                _ => {}
+            }
+            plan.defer_search(search, &prior);
+            if mode == 6 {
+                plan.force_budget_finalization();
+            }
+            assert!(!plan.fit_search(&actual, |_| panic!(
+                "offered an ineligible candidate {mode}"
+            )));
+            let snapshot = plan.into_snapshot(7);
+            assert_eq!(snapshot.specs.len(), usize::from(mode != 6));
+            assert!(!snapshot.schema_profiles.contains_key("search.grep"));
         }
     }
 

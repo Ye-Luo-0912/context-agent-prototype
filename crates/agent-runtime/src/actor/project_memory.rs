@@ -1011,7 +1011,8 @@ async fn search(
             deadline,
         )
         .await;
-    let lookahead = if query.cursor.is_none()
+    let lookahead = if query.view != ProjectMemoryView::History
+        && query.cursor.is_none()
         && !matches.iter().any(usable)
         && Instant::now() < deadline
         && let Some(cursor) = candidates.next_cursor_after(matches.len())
@@ -1130,7 +1131,10 @@ async fn search(
                 "next_cursor": response.next_cursor,
             });
             if (goal_outcomes || workspace.supports_project_revision())
-                && query.view != ProjectMemoryView::Previous
+                && matches!(
+                    query.view,
+                    ProjectMemoryView::Full | ProjectMemoryView::Summary
+                )
                 && let Some((task, _)) = active
             {
                 // Only records on this returned page owned by the same
@@ -1327,6 +1331,8 @@ fn assess(
         note_revision: note.revision,
         replaces_revision: candidate.replaces_revision,
         superseded_by_revision: candidate.superseded_by_revision,
+        history_indexed: candidate.history_indexed,
+        change_to_successor: candidate.change_to_successor,
         source_directive_revision: note.directive_revision,
         source_basis: note.basis.map(|mut basis| {
             if view != ProjectMemoryView::Full

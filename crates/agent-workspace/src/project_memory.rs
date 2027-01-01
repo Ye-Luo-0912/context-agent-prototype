@@ -18,6 +18,7 @@ use super::{
     open_or_create_child_dir,
 };
 
+mod archive;
 mod mutation;
 mod ranking;
 
@@ -26,6 +27,7 @@ const EVICTING_VERSION: u8 = 2;
 const VERSION: u8 = 3;
 const HISTORY_VERSION: u8 = 4;
 const REVISION_VERSION: u8 = 5;
+const ARCHIVE_VERSION: u8 = 6;
 const DIR: &str = ".project-memory-v1";
 const CATALOG: &str = "catalog.json";
 const LOCK: &str = "writer.lock";
@@ -52,6 +54,8 @@ struct Publication {
     publisher_directive_revision: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     previous: Option<Box<PreviousPublication>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    archive: Option<archive::Reference>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     revision_receipt: Option<Box<mutation::PublicationReceipt>>,
 }
@@ -129,6 +133,8 @@ pub struct ProjectMemoryCandidate {
     pub publisher_directive_revision: Option<u64>,
     pub replaces_revision: Option<u64>,
     pub superseded_by_revision: Option<u64>,
+    pub history_indexed: Option<usize>,
+    pub change_to_successor: Option<agent_contracts::PublicationChange>,
     pub artifacts: Vec<Option<ProjectArtifactStatus>>,
 }
 
@@ -187,6 +193,17 @@ impl Workspace {
 
     pub fn retains_project_predecessor(&self) -> bool {
         self.retain_project_predecessor
+    }
+
+    /// Opt into indexed history of already published versions. Only
+    /// accessible through a named workspace with predecessor retention.
+    pub fn with_project_archive(mut self, enabled: bool) -> Self {
+        self.project_archive = enabled;
+        self
+    }
+
+    pub fn supports_project_archive(&self) -> bool {
+        self.project_archive && self.retains_project_predecessor() && self.has_project_memory()
     }
 
     pub fn with_project_revision(mut self, enabled: bool) -> Self {
@@ -300,7 +317,13 @@ impl Workspace {
     ) -> AgentResult<ProjectMemoryCandidates> {
         query.validate().map_err(AgentError::InvalidRequest)?;
         let scope = self.project_memory_scope()?;
-        tokio::task::spawn_blocking(move || scope.search(query))
+        let archive = self.supports_project_archive();
+        if query.view == agent_contracts::ProjectMemoryView::History && !archive {
+            return Err(AgentError::InvalidRequest(
+                "Project history is disabled".into(),
+            ));
+        }
+        tokio::task::spawn_blocking(move || scope.search(query, archive))
             .await
             .map_err(|error| storage("search worker", error))?
     }
@@ -451,7 +474,14 @@ impl ProjectMemoryScope {
         }
     }
 
-    fn search(&self, request: ProjectMemoryQuery) -> AgentResult<ProjectMemoryCandidates> {
+    fn search(
+        &self,
+        request: ProjectMemoryQuery,
+        archive: bool,
+    ) -> AgentResult<ProjectMemoryCandidates> {
+        if request.view == agent_contracts::ProjectMemoryView::History {
+            return self.history(&request);
+        }
         let Some(catalog) = self.search_catalog()? else {
             return if request.cursor.is_none() {
                 Ok(ProjectMemoryCandidates::default())
@@ -530,6 +560,8 @@ impl ProjectMemoryScope {
                     note: note.clone(),
                     publisher_directive_revision: publisher,
                     superseded_by_revision: prior.map(|_| entry.note.revision),
+                    change_to_successor: None,
+                    history_indexed: archive.then(|| entry.history_count()).filter(|&v| v != 0),
                     replaces_revision: catalog
                         .catalog
                         .heads
@@ -606,14 +638,14 @@ impl ProjectMemoryScope {
             LEGACY_VERSION if catalog.heads.is_empty() && catalog.last_write.is_none() => {
                 entries_digest
             }
-            EVICTING_VERSION | VERSION | HISTORY_VERSION | REVISION_VERSION => {
+            EVICTING_VERSION | VERSION | HISTORY_VERSION | REVISION_VERSION | ARCHIVE_VERSION => {
                 catalog.payload_digest()?
             }
             _ => return Err(storage("verify catalog", "unsupported version")),
         };
         let entry_limit = if matches!(
             catalog.version,
-            VERSION | HISTORY_VERSION | REVISION_VERSION
+            VERSION | HISTORY_VERSION | REVISION_VERSION | ARCHIVE_VERSION
         ) {
             MAX_REVISION_HEADS
         } else {
@@ -632,7 +664,10 @@ impl ProjectMemoryScope {
         for (index, entry) in catalog.entries.iter().enumerate() {
             if !valid_project_session_name(&entry.session)
                 || (entry.previous.is_some() && catalog.version < HISTORY_VERSION)
-                || (entry.revision_receipt.is_some() && catalog.version != REVISION_VERSION)
+                || (entry.revision_receipt.is_some() && catalog.version < REVISION_VERSION)
+                || entry.archive.is_some_and(|a| {
+                    catalog.version != ARCHIVE_VERSION || !a.valid() || entry.previous.is_none()
+                })
                 || positions.insert(self.entry_id(entry), index).is_some()
             {
                 return Err(storage(

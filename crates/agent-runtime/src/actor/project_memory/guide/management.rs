@@ -476,21 +476,99 @@ pub(in crate::actor) async fn confirm(services: &RuntimeServices, keys: &[Key]) 
     confirm_sources(services, keys, until).await.map(|_| ())
 }
 
+/// Bind the original, complete scan including the files with no hits.
+/// Never copy its paths or text into the transferable outcome.
+pub(in crate::actor) fn scan_stamp(
+    body: ContentDigest,
+    scan: &agent_contracts::SearchObservation,
+) -> Option<ContentDigest> {
+    if scan.scope != "."
+        || !scan.complete
+        || !scan.is_bounded()
+        || !scan.directories.contains_key(".")
+    {
+        return None;
+    }
+    Some(ContentDigest::sha256_bytes(
+        &serde_json::to_vec(&("named-read.v1", body, scan)).ok()?,
+    ))
+}
+
+pub(in crate::actor) fn retained_scan(
+    state: &crate::ExecutionState,
+    expected: ContentDigest,
+) -> Option<&agent_contracts::SearchObservation> {
+    state.retained_searches.iter().find_map(|s| {
+        (scan_stamp(s.body_digest, &s.observation) == Some(expected)).then_some(&s.observation)
+    })
+}
+
+pub(in crate::actor) async fn confirm_scan(
+    services: &RuntimeServices,
+    scan: &agent_contracts::SearchObservation,
+) -> bool {
+    let Some(oracle) = services.resource_version_oracle() else {
+        return false;
+    };
+    if !scan.complete
+        || !scan.is_bounded()
+        || scan.scope != "."
+        || !scan.directories.contains_key(".")
+    {
+        return false;
+    }
+    let until = Instant::now() + std::time::Duration::from_millis(150);
+    let files = scan
+        .files
+        .iter()
+        .map(|(path, v)| (path.clone(), Some(v.to_string())))
+        .collect();
+    let membership = async {
+        for (path, digest) in &scan.directories {
+            if oracle.directory_membership(path).await.ok().flatten() != Some(*digest) {
+                return false;
+            }
+        }
+        true
+    };
+    let (versions, dirs) = tokio::join!(
+        check_versions(services, &files, until),
+        tokio::time::timeout_at(until, membership)
+    );
+    versions.is_ok() && matches!(dirs, Ok(true))
+}
+
 /// Optional guidance must not wait on a slow project index or oracle.
 pub(in crate::actor) async fn confirmed_inputs(
     services: &RuntimeServices,
     key: Key,
 ) -> Option<ContentDigest> {
+    confirmed_directive_inputs(services, key, None)
+        .await
+        .map(|(id, _)| id)
+}
+
+pub(in crate::actor) async fn confirmed_directive_inputs(
+    services: &RuntimeServices,
+    key: Key,
+    text: Option<&str>,
+) -> Option<(ContentDigest, bool)> {
     let until = Instant::now() + std::time::Duration::from_millis(100);
     let files = tokio::time::timeout_at(until, confirm_sources(services, &[key], until))
         .await
         .ok()?
         .ok()?;
-    crate::execution::task_notes::guide_outcomes::results::inputs(
+    let digest = crate::execution::task_notes::guide_outcomes::results::inputs(
         files
             .iter()
             .map(|(p, v)| (p.as_str(), v.as_deref().unwrap_or_default())),
-    )
+    )?;
+    let supplied = text.is_some_and(|s| {
+        files
+            .iter()
+            .all(|(p, _)| agent_contracts::path_exactly_in_directive(s, p))
+    });
+    Some((digest, supplied))
 }
 
 /// Verify each historical comparison against its own publication, then

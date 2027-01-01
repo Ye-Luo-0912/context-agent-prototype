@@ -574,6 +574,80 @@ impl RuntimeActor {
     }
 }
 
+impl ActiveTurn {
+    /// A subject supplied by the user can still need a search for
+    /// exceptions after reading the first files. Bound the opportunity
+    /// to two pure read batches on this exact directive.
+    pub(in crate::actor) fn short_read_sequence(&self, requested: bool) -> bool {
+        if self.project_recall.directive_revision != Some(self.execution.directive_revision)
+            || super::guide::subject(&self.turn_frame.user_message).is_none()
+        {
+            return false;
+        }
+        let Some(steps) = self
+            .turn_frame
+            .steps
+            .get(self.project_recall.lesson_start..)
+        else {
+            return false;
+        };
+        if steps.is_empty() || steps.len() > 11 {
+            return false;
+        }
+        let mut batches = 0;
+        let mut requests = 0;
+        let mut calls = std::collections::HashSet::new();
+        let mut pending = std::collections::HashSet::new();
+        for step in steps {
+            match step {
+                TurnFrameStep::AssistantToolCalls { calls: batch, .. } if pending.is_empty() => {
+                    if batch.is_empty() {
+                        continue;
+                    }
+                    batches += 1;
+                    if requested && batches == 1 {
+                        requests = batch
+                            .iter()
+                            .filter(|c| c.arguments["keep_search"] == true)
+                            .count();
+                    } else if requested
+                        && batch
+                            .iter()
+                            .any(|c| c.arguments.get("keep_search").is_some())
+                    {
+                        return false;
+                    }
+                    if batches > 2
+                        || batch.len() > 4
+                        || batch.iter().any(|c| {
+                            c.name != "fs.read"
+                                || c.id.is_empty()
+                                || !calls.insert(&c.id)
+                                || !pending.insert(&c.id)
+                        })
+                    {
+                        return false;
+                    }
+                }
+                TurnFrameStep::ToolResult {
+                    output,
+                    facts: Some(facts),
+                    disposition: ToolResultDisposition::PersistObservation,
+                    ..
+                } if pending.remove(&output.call_id)
+                    && output.ok
+                    && output.tool_name == "fs.read"
+                    && output.artifact_ref.is_none()
+                    && facts.may_mutate_workspace() == Some(false)
+                    && crate::actor::evidence_review::admitted_file_window(output, facts)
+                        .is_some_and(|w| w.complete && w.covers_file) => {}
+                _ => return false,
+            }
+        }
+        batches > 0 && pending.is_empty() && (!requested || requests == 1)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

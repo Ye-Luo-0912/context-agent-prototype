@@ -1535,6 +1535,11 @@ async fn compose_runtime(
         .with_deliberate_guides(
             env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("deliberate"),
         )
+        .with_search_continuity(match env.var("FOCUS_AGENT_SEARCH_CONTINUITY").as_deref() {
+            Ok("requested") => agent_contracts::SearchContinuity::Requested,
+            Ok("automatic") => agent_contracts::SearchContinuity::Automatic,
+            _ => agent_contracts::SearchContinuity::Off,
+        })
         .with_effort_guidance(match env.var("FOCUS_AGENT_EFFORT_GUIDANCE").as_deref() {
             Ok("adaptive") => agent_contracts::EffortGuidance::Adaptive,
             Ok("detailed") => agent_contracts::EffortGuidance::Detailed,

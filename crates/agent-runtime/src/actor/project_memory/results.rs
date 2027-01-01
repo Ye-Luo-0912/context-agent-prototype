@@ -83,10 +83,15 @@ impl Offer {
                         == crate::execution::task_notes::guide_outcomes::trials::Scope::BatchRelated
                     {
                         detail["one_read_batch"] = json!(trial.cost[2]);
+                    } else if scope
+                        == crate::execution::task_notes::guide_outcomes::trials::Scope::NamedFirst
+                    {
+                        detail["supplied_paths"] = json!(trial.cost[2] - 1);
                     }
                     detail["below_batches"] = json!(trial.cost[0]);
                     detail["below_decisions"] = json!(trial.cost[1]);
-                    detail["at_most_tools"] = json!(trial.cost[2]);
+                    detail["at_most_tools"] =
+                        json!(trial.cost[2] - u16::from(detail.get("supplied_paths").is_some()));
                 }
             }
         }
@@ -97,6 +102,8 @@ impl Offer {
                 "A prior route prediction has contrary evidence. Decide from current sources. Review the originating task before revising it.",
             _ if strategy == Strategy::ReviewTrial =>
                 "Too little room for lookup and another read. Preserve the reply. Use known sources if needed.",
+            _ if detail.get("supplied_paths").is_some() =>
+                "Try the supplied files first if sufficient. Search for other uses and run required checks when needed.",
             _ if detail.get("one_read_batch").is_some() =>
                 "Test one batch only for independent originals. Follow new leads and required checks.",
             _ => strategy.guidance(),
@@ -341,12 +348,13 @@ impl RuntimeActor {
         {
             return None;
         }
-        let observed = guide::management::confirmed_inputs(&self.services, key).await?;
+        let text = &self.state.turn.as_ref()?.turn_frame.user_message;
+        let (observed, supplied) =
+            guide::management::confirmed_directive_inputs(&self.services, key, Some(text)).await?;
         let registered = self
             .services
             .verification_recipe_probes()
             .unwrap_or_default();
-        let text = &self.state.turn.as_ref()?.turn_frame.user_message;
         let mut named = registered.iter().filter(|p| {
             text.split(|c: char| !c.is_alphanumeric() && !"._-".contains(c))
                 .any(|word| word.trim_end_matches('.') == p.recipe_id)
@@ -460,11 +468,31 @@ impl RuntimeActor {
                     methods::signature(fields.into_iter().map(methods::token)),
                 ))
             });
-            Some(study.for_reader(
+            let trial = study.for_reader(
                 ContentDigest::sha256_bytes(text.as_bytes()),
                 observed,
                 batch,
-            )?)
+                supplied
+                    .then(|| guide::subject(text).map(methods::token))
+                    .flatten(),
+            )?;
+            if matches!(
+                trial.target,
+                Some((
+                    _,
+                    crate::execution::task_notes::guide_outcomes::trials::Scope::NamedFirst
+                ))
+            ) {
+                let mut original = None;
+                for (owner, digest) in study.scans(&trial)? {
+                    let state = &self.state.tasks.get(owner)?.resume;
+                    original = Some(guide::management::retained_scan(state, digest)?);
+                }
+                if !guide::management::confirm_scan(&self.services, original?).await {
+                    return None;
+                }
+            }
+            Some(trial)
         } else {
             None
         };

@@ -1,4 +1,5 @@
 use super::*;
+mod cold;
 use agent_contracts::{
     ArgumentDigest, CancellationToken, EffectDurability, EffectId, EffectReceipt, EffectReconciler,
     EffectReconciliation, OperationEffectContext, OperationId, PROJECT_MEMORY_TOOL,
@@ -632,6 +633,7 @@ async fn legacy_catalog_migrates_without_losing_the_revision_floor() {
         session: "owner".into(),
         note: latest.clone(),
         previous: None,
+        archive: None,
         revision_receipt: None,
         publisher_directive_revision: None,
     };

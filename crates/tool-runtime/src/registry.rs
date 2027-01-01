@@ -365,6 +365,7 @@ impl BuiltinToolDispatcher {
         if workspace.has_project_memory() {
             tools.push(Arc::new(ProjectMemoryTool {
                 revise: workspace.supports_project_revision(),
+                archive: workspace.supports_project_archive(),
             }));
         }
         if let Some(tool) = VerificationRunTool::new(

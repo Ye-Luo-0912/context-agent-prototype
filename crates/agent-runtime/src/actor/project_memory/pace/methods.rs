@@ -109,6 +109,60 @@ fn traced(
     })
 }
 
+/// A separate locator round is a testable cost only when the directive
+/// already supplied every path, the complete literal search returned
+/// precisely those files and the same versions reached the next request.
+pub(in crate::actor::project_memory) fn supplied_search(
+    steps: &[TurnFrameStep],
+    input: &ModelInput,
+    pages: &[FileBodyWindow],
+) -> Option<(ContentDigest, ContentDigest)> {
+    let [
+        TurnFrameStep::AssistantToolCalls { calls, .. },
+        result,
+        TurnFrameStep::AssistantToolCalls { calls: batch, .. },
+        ..,
+    ] = steps
+    else {
+        return None;
+    };
+    let [scan] = calls.as_slice() else {
+        return None;
+    };
+    let text = &input.turn_frame.user_message;
+    let name = guide::subject(text)?;
+    if scan.name != "search.grep"
+        || scan.arguments != serde_json::json!({"pattern":name,"literal":true})
+        || batch.len() != pages.len()
+        || batch.iter().any(|c| c.name != "fs.read")
+        || !pages.iter().all(|w| {
+            w.complete && w.covers_file && agent_contracts::path_exactly_in_directive(text, &w.path)
+        })
+    {
+        return None;
+    }
+    let (output, facts) = sources::visible_search_result(steps, scan, result, input)?;
+    let proof = sources::searched(output, facts, &scan.arguments)?;
+    let hits = sources::matches(
+        proof,
+        &output.model_content,
+        output.metadata["returned"].as_u64()?,
+    )?;
+    (hits.len() == pages.len()
+        && pages.iter().all(|w| {
+            hits.contains(w.path.as_str())
+                && proof.files.get(&w.path).map(ToString::to_string) == w.revision
+        }))
+    .then_some(())?;
+    Some((
+        token(name),
+        super::super::guide::management::scan_stamp(
+            ContentDigest::sha256_bytes(output.model_content.as_bytes()),
+            proof,
+        )?,
+    ))
+}
+
 pub(in crate::actor::project_memory) fn grounding(
     steps: &[TurnFrameStep],
     input: &ModelInput,

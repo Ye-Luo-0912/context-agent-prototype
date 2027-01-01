@@ -161,6 +161,16 @@ pub enum EffortGuidance {
     Detailed,
 }
 
+/// Operator preference for a bounded post-read search opportunity.
+/// All variants use the normal model input limits and tool permissions.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum SearchContinuity {
+    #[default]
+    Off,
+    Automatic,
+    Requested,
+}
+
 /// Optional prediction on an initial read. Neither a command nor a grade.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -235,6 +245,10 @@ pub enum GuideLearningAction {
     /// originals on a different question. Skip mutes this one invitation.
     TestBatchRelated,
     SkipBatch,
+    /// Test whether supplied file paths are a better starting point
+    /// than locating an already named symbol again.
+    TestNamedFirst,
+    SkipNamedFirst,
     WithdrawTrial,
     RememberMethod,
     RetireMethod,

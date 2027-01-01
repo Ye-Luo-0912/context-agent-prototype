@@ -21,6 +21,7 @@ const MAX_RECEIPT_BYTES: u64 = 16 * 1024;
 struct PublicationOptions {
     directive_revision: Option<u64>,
     retain_previous: bool,
+    retain_older: bool,
     base: Option<TaskNote>,
 }
 
@@ -42,7 +43,10 @@ struct SealedReceipt {
 
 impl Catalog {
     pub(super) fn payload_digest(&self) -> AgentResult<ContentDigest> {
-        if matches!(self.version, HISTORY_VERSION | REVISION_VERSION) {
+        if matches!(
+            self.version,
+            HISTORY_VERSION | REVISION_VERSION | ARCHIVE_VERSION
+        ) {
             return digest(&(self.version, &self.entries, &self.heads, &self.last_write));
         }
         digest(&(&self.entries, &self.heads, &self.last_write))
@@ -54,6 +58,7 @@ impl Workspace {
     pub async fn publish_project_note(&self, note: TaskNote) -> AgentResult<ContentDigest> {
         let scope = self.project_memory_scope()?;
         let retain_previous = self.retain_project_predecessor;
+        let retain_older = self.supports_project_archive();
         tokio::task::spawn_blocking(move || {
             let target = ProjectMemoryWrite {
                 project: scope.project,
@@ -68,6 +73,7 @@ impl Workspace {
                 PublicationOptions {
                     directive_revision: None,
                     retain_previous,
+                    retain_older,
                     base: None,
                 },
                 None,
@@ -137,6 +143,7 @@ impl Workspace {
         #[cfg(feature = "test-faults")]
         let test_cancel = cancel.clone();
         let retain_previous = self.retain_project_predecessor;
+        let retain_older = self.supports_project_archive();
         let prepared = tokio::task::spawn_blocking(move || {
             scope.prepare(
                 task,
@@ -145,6 +152,7 @@ impl Workspace {
                 PublicationOptions {
                     directive_revision: Some(publisher_revision),
                     retain_previous,
+                    retain_older,
                     base,
                 },
                 Some(context),
@@ -233,7 +241,7 @@ impl ProjectMemoryScope {
             let note_digest = digest(&entry.note)?;
             if let Some(receipt) = &entry.revision_receipt {
                 self.verify_receipt(receipt)?;
-                if catalog.version != REVISION_VERSION
+                if catalog.version < REVISION_VERSION
                     || receipt.target.kind != ProjectMemoryWriteKind::Revise
                     || receipt.session != entry.session
                     || receipt.memory_id != self.entry_id(entry)
@@ -333,6 +341,19 @@ impl ProjectMemoryScope {
             .map_err(|error| storage("sync project directory", error))?;
         let lock = writer_lock(&dir)?;
         let mut catalog = self.mutable_catalog(&dir)?;
+        let displaced = if options.retain_older && target.kind != ProjectMemoryWriteKind::Withdraw {
+            catalog
+                .entries
+                .iter()
+                .find(|e| {
+                    self.entry_id(e) == memory_id
+                        && e.note.revision < target.note_revision
+                        && e.previous.is_some()
+                })
+                .cloned()
+        } else {
+            None
+        };
         match (target.kind, note) {
             (ProjectMemoryWriteKind::Revise, Some(note)) => {
                 let original = options.base.as_ref().ok_or_else(|| {
@@ -382,7 +403,7 @@ impl ProjectMemoryScope {
                     .filter(|entry| self.entry_id(entry) == memory_id)
                     .ok_or_else(|| storage("prepare revision", "missing staged successor"))?;
                 entry.revision_receipt = Some(Box::new(receipt));
-                catalog.version = REVISION_VERSION;
+                catalog.version = catalog.version.max(REVISION_VERSION);
             }
             (ProjectMemoryWriteKind::Publish, Some(note))
                 if note.task_id == task
@@ -420,6 +441,19 @@ impl ProjectMemoryScope {
             }
         }
 
+        let update = if let Some(old) = displaced {
+            let (reference, payload) = old.rotate(&dir, memory_id)?;
+            let successor = catalog
+                .entries
+                .last_mut()
+                .filter(|p| self.entry_id(p) == memory_id)
+                .ok_or_else(|| storage("prepare history", "missing successor"))?;
+            successor.archive = Some(reference);
+            catalog.version = ARCHIVE_VERSION;
+            Some((reference.filename(memory_id), payload))
+        } else {
+            None
+        };
         // An unacknowledged publication from another session remains
         // recoverable even if this call replaces or evicts its note.
         if let Some(previous) = catalog.last_write.take() {
@@ -438,16 +472,29 @@ impl ProjectMemoryScope {
         }
         cancelled(cancel)?;
         let mut stage = StagedFile::new(dir, STAGE, &bytes)?;
-        if cancel.is_cancelled() {
-            stage.rollback()?;
-            return Err(AgentError::Cancelled);
-        }
-        Ok(PreparedProjectMemory {
+        let archive = if let Some((name, payload)) = update {
+            match StagedFile::new(stage.dir.clone(), archive::STAGE_NAME, &payload) {
+                Ok(file) => Some((name, file)),
+                Err(e) => {
+                    stage.rollback()?;
+                    return Err(e);
+                }
+            }
+        } else {
+            None
+        };
+        let pending = PreparedProjectMemory {
             stage,
+            archive,
             target,
             memory_id,
             _lock: lock,
-        })
+        };
+        if cancel.is_cancelled() {
+            pending.discard()?;
+            return Err(AgentError::Cancelled);
+        }
+        Ok(pending)
     }
 
     fn verify_receipt(&self, receipt: &PublicationReceipt) -> AgentResult<()> {
@@ -575,6 +622,7 @@ impl ProjectMemoryScope {
             ));
         }
         clear_stage(&dir, OsStr::new(STAGE))?;
+        clear_stage(&dir, OsStr::new(archive::STAGE_NAME))?;
         dir.sync_all()
             .map_err(|error| storage("confirm catalog durability", error))?;
         self.directory
@@ -675,6 +723,7 @@ fn publish_entry(
         return Err(storage("publish note", "revision catalog capacity reached"));
     }
     let mut previous = None;
+    let mut archive = None;
     if let Some(index) = catalog
         .entries
         .iter()
@@ -687,6 +736,7 @@ fn publish_entry(
             return Ok(());
         }
         let prior = catalog.entries.remove(index);
+        archive = prior.archive;
         // In the same staged catalog as the new head. A failed prepare,
         // cancellation or rejected commit leaves the active record intact.
         if retain_previous || prior.previous.is_some() {
@@ -703,6 +753,7 @@ fn publish_entry(
         note,
         publisher_directive_revision: publisher_revision,
         previous,
+        archive,
         revision_receipt: None,
     });
     Ok(())
@@ -710,6 +761,7 @@ fn publish_entry(
 
 struct PreparedProjectMemory {
     stage: StagedFile,
+    archive: Option<(String, StagedFile)>,
     target: ProjectMemoryWrite,
     memory_id: ContentDigest,
     _lock: ProjectMemoryWriteLock,
@@ -717,6 +769,30 @@ struct PreparedProjectMemory {
 
 impl PreparedProjectMemory {
     fn apply(mut self) -> EffectReceipt {
+        // The inactive slot contains only already published predecessors.
+        // It must be durable before the catalog can point to it. An orphan
+        // after interruption cannot prove that the publication committed.
+        if let Some((name, mut archive)) = self.archive.take() {
+            match archive.install(&name, None) {
+                EffectReceipt::Applied {
+                    durability: EffectDurability::Durable,
+                    ..
+                } => {}
+                other => {
+                    if let Err(e) = self.stage.rollback() {
+                        return EffectReceipt::Unknown {
+                            error: e.to_string(),
+                        };
+                    }
+                    return match other {
+                        EffectReceipt::NotApplied { .. } | EffectReceipt::Unknown { .. } => other,
+                        _ => EffectReceipt::Unknown {
+                            error: format!("history durability unconfirmed: {}", other.summary()),
+                        },
+                    };
+                }
+            }
+        }
         self.stage.install(
             CATALOG,
             Some(effect_evidence(self.memory_id, self.target.note_revision)),
@@ -724,7 +800,13 @@ impl PreparedProjectMemory {
     }
 
     fn discard(mut self) -> AgentResult<()> {
-        self.stage.rollback()
+        let cleanup = self
+            .archive
+            .as_mut()
+            .map(|(_, file)| file.rollback())
+            .transpose();
+        self.stage.rollback()?;
+        cleanup.map(|_| ())
     }
 }
 
@@ -761,13 +843,14 @@ impl Effect for PreparedProjectMemory {
 }
 
 struct StagedFile {
-    dir: ConfinedDir,
+    dir: Arc<ConfinedDir>,
     name: OsString,
     file: Option<File>,
 }
 
 impl StagedFile {
-    fn new(dir: ConfinedDir, name: &str, bytes: &[u8]) -> AgentResult<Self> {
+    fn new(dir: impl Into<Arc<ConfinedDir>>, name: &str, bytes: &[u8]) -> AgentResult<Self> {
+        let dir = dir.into();
         let name = OsString::from(name);
         clear_stage(&dir, &name)?;
         let file = dir
@@ -786,35 +869,46 @@ impl StagedFile {
         Ok(staged)
     }
 
+    /// The Windows staging handle pins its original entry. That alone
+    /// cannot confirm that another name points to the file after rename.
+    fn verify_name(&self, name: &OsStr, file: &File) -> io::Result<()> {
+        #[cfg(windows)]
+        {
+            self.dir.verify_staged_sibling(name, file)
+        }
+        #[cfg(not(windows))]
+        {
+            if self.dir.named_entry_matches_file(name, file)? {
+                Ok(())
+            } else {
+                Err(io::Error::other("project memory file identity changed"))
+            }
+        }
+    }
+
     fn install(&mut self, destination: &str, evidence: Option<String>) -> EffectReceipt {
         let file = self.file.as_ref().expect("staged file");
         let destination = OsStr::new(destination);
-        let replacement = self
-            .dir
-            .named_entry_matches_file(&self.name, file)
-            .and_then(|matches| {
-                if !matches {
-                    return Err(io::Error::other("project memory stage was substituted"));
-                }
-                self.dir.replace_file(file, &self.name, destination)
-            });
-        if let Err(error) = replacement {
-            // As with source edits, confirm the replacement's identity
-            // before describing a failed rename as unapplied.
-            match self.dir.named_entry_matches_file(destination, file) {
-                Ok(false) => return self.failed_replacement(error),
-                Err(check) if check.kind() == io::ErrorKind::NotFound => {
-                    return self.failed_replacement(error);
-                }
-                Ok(true) => {}
-                Err(check) => {
-                    return EffectReceipt::Unknown {
-                        error: format!(
-                            "project memory replacement could not be confirmed: {error}; {check}"
-                        ),
-                    };
-                }
+        if let Err(e) = self.dir.child_file(destination)
+            && e.kind() != io::ErrorKind::NotFound
+        {
+            return self.failed_replacement(e);
+        }
+        let result = self
+            .verify_name(&self.name, file)
+            .and_then(|()| self.dir.replace_file(file, &self.name, destination));
+        if let Err(check) = self.verify_name(destination, file) {
+            if let Err(error) = result
+                && self.verify_name(&self.name, file).is_ok()
+            {
+                return self.failed_replacement(error);
             }
+            // Ownership after a possibly completed rename is uncertain.
+            // In particular Drop must not unlink the destination by handle.
+            self.file.take();
+            return EffectReceipt::Unknown {
+                error: format!("project memory replacement could not be confirmed: {check}"),
+            };
         }
         self.file.take();
         let durability = match self.dir.sync_all() {

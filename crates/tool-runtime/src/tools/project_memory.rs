@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 pub(crate) struct ProjectMemoryTool {
     pub(crate) revise: bool,
+    pub(crate) archive: bool,
 }
 
 #[async_trait::async_trait]
@@ -50,6 +51,13 @@ impl super::Tool for ProjectMemoryTool {
                 "items":{"type":"string","maxLength":agent_contracts::MAX_RESOURCE_PATH_CHARS},
                 "description":"For revise: exact source paths read in full this turn."});
         }
+        if self.archive {
+            let view = &mut spec.input_schema["properties"]["view"];
+            view["enum"] = json!(["full", "summary", "previous", "history"]);
+            view["description"] = json!(
+                "Summary omits evidence. By exact memory_id, previous gives the prior publication. History pages through retained older versions (limit 1, newest first). Compare change_to_successor when retained. There may be gaps. Never current guidance."
+            );
+        }
         spec
     }
 
@@ -62,6 +70,13 @@ impl super::Tool for ProjectMemoryTool {
         _cancel: CancellationToken,
     ) -> AgentResult<ToolOutcome> {
         let request = ProjectMemoryRequest::from_tool_arguments(&arguments)?;
+        if !self.archive
+            && matches!(&request,ProjectMemoryRequest::Search(q) if q.view==agent_contracts::ProjectMemoryView::History)
+        {
+            return Err(AgentError::InvalidRequest(
+                "Project history is disabled".into(),
+            ));
+        }
         if !matches!(request, ProjectMemoryRequest::Search(_)) {
             return Err(AgentError::InvalidRequest(
                 "project memory writes require an admitted task note operation".into(),

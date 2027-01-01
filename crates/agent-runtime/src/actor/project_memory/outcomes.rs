@@ -63,6 +63,7 @@ pub(super) struct Trace {
     after_read: Option<Fit>,
     expansion: Option<Box<Expansion>>,
     grounding: Option<Box<Grounding>>,
+    supplied_search: Option<(ContentDigest, ContentDigest)>,
     observed: Option<ContentDigest>,
     shelf: Option<Box<crate::execution::task_notes::guide_outcomes::methods::ShelfObservation>>,
     trial_state: Option<crate::execution::task_notes::guide_outcomes::trials::State>,
@@ -422,6 +423,7 @@ impl ActiveTurn {
                 after_read: None,
                 expansion: None,
                 grounding: None,
+                supplied_search: None,
                 observed: recall.result_offer.as_ref().map(|o| o.inputs),
                 shelf: recall
                     .result_offer
@@ -539,6 +541,18 @@ impl ActiveTurn {
                 .filter(|m| m.check == agent_contracts::GuideMethodCheck::TraceUses)
                 .map(|m| m.focus),
         );
+        trace.supplied_search = if trace.effort_profile.is_some()
+            && trace.strategy.is_none()
+            && trace.grounding.as_ref().is_some_and(|g| g.together)
+        {
+            super::pace::methods::supplied_search(
+                &self.turn_frame.steps[self.project_recall.lesson_start..],
+                input,
+                &trace.pages,
+            )
+        } else {
+            None
+        };
     }
 
     pub(super) fn consume_route(&mut self, op: OperationId) {
@@ -953,7 +967,11 @@ impl ActiveTurn {
         if let Some(profile) = trace.effort_profile
             && let Some(names) = super::guide::quoted_names(&self.turn_frame.user_message, true)
         {
-            row.note_split(profile, names.len());
+            if let Some((subject, scan)) = trace.supplied_search {
+                row.note_supplied_sources(profile, names.len(), subject, scan);
+            } else {
+                row.note_split(profile, names.len());
+            }
         }
         self.execution.task_notes.guide_outcomes.record(row);
     }

@@ -9,6 +9,7 @@ mod decision_sources;
 mod project_basis;
 mod reply_evidence;
 mod resume_notes;
+mod search_continuity;
 mod search_scope;
 mod suite_sequence;
 pub(super) use decision_sources::decision_records;
@@ -2029,6 +2030,8 @@ impl RuntimeActor {
                 .filter(|entry| entry.state.in_surface())
                 .map(|entry| entry.name),
         );
+        let revisit_search = self.can_continue_search(&visible_names, &requirements)
+            && self.services.tool_load_for_lease("search.grep").is_ok();
         for requirement in &requirements {
             if !visible_names.contains(&requirement.tool_name) {
                 let _ = self.services.tool_load_for_lease(&requirement.tool_name);
@@ -2149,12 +2152,11 @@ impl RuntimeActor {
                             crate::execution::task_notes::guide_outcomes::trials::ACTIONS
                                 .map(|a| serde_json::json!(a)),
                         );
-                        if self.offer_batch_actions() {
-                            actions.extend(
-                                crate::execution::task_notes::guide_outcomes::trials::BATCH_ACTIONS
-                                    .map(|a| serde_json::json!(a)),
-                            );
-                        }
+                        actions.extend(
+                            self.read_trial_actions()
+                                .into_iter()
+                                .map(|a| serde_json::json!(a)),
+                        );
                     }
                     self.add_method_surface(properties);
                     properties["id"]["description"] = serde_json::json!(
@@ -2228,6 +2230,7 @@ impl RuntimeActor {
             && let Some(spec) = candidates.specs.iter_mut().find(|s| s.name == "fs.read")
         {
             self.offer_method_fit(spec);
+            self.offer_search_preference(spec);
         }
         if self.services.deliberate_guides()
             && let Some(spec) = candidates
@@ -2380,6 +2383,19 @@ impl RuntimeActor {
                 .map(|task| task.anchor.validation_checks.as_slice())
                 .unwrap_or_default(),
         );
+        // Only a new, optional lease requested by this turn can wait
+        // outside the normal fit. Never park a dispatcher, host or
+        // task-requested tool to make room for something else.
+        let deferred_search =
+            if revisit_search && self.services.tool_may_omit_from_round("search.grep") {
+                candidates
+                    .specs
+                    .iter()
+                    .position(|v| v.name == "search.grep")
+                    .map(|at| candidates.specs.remove(at))
+            } else {
+                None
+            };
         let candidate_names: HashSet<String> = candidates
             .specs
             .iter()
@@ -2613,6 +2629,15 @@ impl RuntimeActor {
         // MustSurface requirement is an explicit unsatisfiable refusal,
         // never a silently dropped tool.
         let schema_blocked = surface_plan.compile_schema_profiles();
+        if let Some(search) = deferred_search
+            && let Some(previous) = self
+                .state
+                .turn
+                .as_ref()
+                .and_then(|t| t.tool_surface.as_ref())
+        {
+            surface_plan.defer_search(search, &previous.specs);
+        }
         if !schema_blocked.is_empty() {
             let rejected_names = schema_blocked
                 .iter()
@@ -5017,6 +5042,20 @@ impl RuntimeActor {
                     self.closeout_body_bytes(input)
                 });
             final_inputs.append_priced_state_note(priced, extra_note_limit, wire.as_mut());
+        }
+        if self.services.search_continuity()
+            && !settlement_projection_diagnostics
+            && materialized.required_misses.is_empty()
+            && !reserve_current_receipt
+            && run_input_pack_target.is_none()
+            && !compact_review_parent
+        {
+            self.finish_read_surface(
+                &mut surface_plan,
+                &mut final_inputs,
+                wire.as_ref(),
+                extra_note_limit,
+            );
         }
         // COST-3 (D04): the destructured totals ARE the final derivation —
         // no extra message re-serialization for the accounting read, and no

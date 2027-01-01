@@ -692,6 +692,22 @@ impl RuntimeActor {
                 return Some(completion);
             }
         };
+        let scan = match &change {
+            NoteChange::Learning(edit)
+                if edit.action == agent_contracts::GuideLearningAction::TestNamedFirst =>
+            {
+                self.state.turn.as_ref().and_then(|turn| {
+                    let state = &turn.execution;
+                    let stamp = state
+                        .task_notes
+                        .guide_outcomes
+                        .row(edit.sample.owner, edit.sample.key, edit.trial?.basis_turn)?
+                        .scan_stamp()?;
+                    management::retained_scan(state, stamp).cloned()
+                })
+            }
+            _ => None,
+        };
         let operation = self
             .state
             .turn
@@ -714,6 +730,18 @@ impl RuntimeActor {
             let verify = async {
                 let change = match &change {
                     NoteChange::Learning(edit) => {
+                        if edit.action == agent_contracts::GuideLearningAction::TestNamedFirst {
+                            let Some(observed) = scan.as_ref() else {
+                                return Err(AgentError::InvalidRequest(
+                                    "The original search is no longer retained.".into(),
+                                ));
+                            };
+                            if !management::confirm_scan(&services, observed).await {
+                                return Err(AgentError::InvalidRequest(
+                                    "Search inputs changed or could not be confirmed.".into(),
+                                ));
+                            }
+                        }
                         if let Some(expected) = edit.verify_check
                             && !super::project_memory::current_check(&services, expected).await
                         {
@@ -1240,12 +1268,14 @@ fn format_change_response(
                     serde_json::json!(sample.state.is_none() && !retired);
             }
             if let Some(edit) = change.trial {
+                use agent_contracts::GuideLearningAction as Action;
+                let skipped = matches!(change.action, Action::SkipBatch | Action::SkipNamedFirst);
                 output.metadata["trial"] = serde_json::json!({
                     "revision":edit.revision, "revised":edit.replaces.is_some(),
                     "withdrawn":change.action==agent_contracts::GuideLearningAction::WithdrawTrial,
-                    "prediction_only":change.action!=agent_contracts::GuideLearningAction::SkipBatch
+                    "prediction_only":!skipped
                 });
-                if change.action == agent_contracts::GuideLearningAction::SkipBatch {
+                if skipped {
                     output.metadata["trial"]["skipped"] = serde_json::json!(true);
                 }
                 let paused = matches!(
@@ -1254,12 +1284,7 @@ fn format_change_response(
                 );
                 output.metadata["paused"] = serde_json::json!(paused);
                 output.metadata["session_eligible"] = serde_json::json!(
-                    sample.state.is_none()
-                        && !matches!(
-                            change.action,
-                            agent_contracts::GuideLearningAction::WithdrawTrial
-                                | agent_contracts::GuideLearningAction::SkipBatch
-                        )
+                    sample.state.is_none() && !skipped && change.action != Action::WithdrawTrial
                 );
             }
             output.model_content = output.metadata.to_string();
