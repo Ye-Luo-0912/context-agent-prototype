@@ -222,11 +222,19 @@ def checkpoint_rows(root, owner):
                     g = r["grounding"]
                     if "split" in g:
                         split = g["split"]
-                        check(set(split) - {"dismissed"} == {"profile"} and len(split["profile"]) == 64
-                              and int(split["profile"], 16) > 0
+                        if "search_subject" in split:
+                            check(g["together"] and r["searches"] == 1 and r["batches"] == 2
+                                  and len(split["scan"]) == 64 and int(split["scan"], 16) > 0
+                                  and r["tools"] == g["files"] + 1 and int(split["search_subject"], 16) > 0
+                                  and any(t["digest"] == split["search_subject"]
+                                          and t["occurrences_in_files"] == g["files"] for t in g["terms"]),
+                                  "unbound search before supplied file reads")
+                        else:
+                            check("scan" not in split and not g["together"] and r["searches"] == 0
+                                  and 2 <= r["batches"] <= r["tools"] == g["files"], "unbound split reads")
+                        check(set(split) - {"dismissed", "search_subject", "scan"} == {"profile"} and len(split["profile"]) == 64
+                              and int(split["profile"], 16) > 0 and r["route"] == "direct"
                               and ("dismissed" not in split or len(split["dismissed"]) == 36)
-                              and not g["together"] and r["route"] == "direct" and r["searches"] == 0
-                              and 2 <= r["batches"] <= r["tools"] == g["files"]
                               and "strategy" not in r and "check" not in r and "shelf" not in g,
                               "unbound split read")
                     if "shelf" in g:
@@ -382,7 +390,10 @@ def checkpoint_rows(root, owner):
                           and set(edit) - {"replaces"} == {"id", "revision", "basis_turn"}
                           and (edit["revision"] > 1) == ("replaces" in edit)
                           and proposal["action"] in ("test_direct_same", "test_direct_related",
-                                                    "test_guide_same", "test_guide_related", "test_batch_related")
+                                                    "test_guide_same", "test_guide_related", "test_batch_related",
+                                                    "test_named_first")
+                          and (proposal["action"] != "test_named_first"
+                               or set(r["grounding"]["split"]) == {"profile", "search_subject", "scan"})
                           and (proposal["action"] != "test_batch_related"
                                or set(r["grounding"]["split"]) == {"profile"}),
                           "unbound prediction")

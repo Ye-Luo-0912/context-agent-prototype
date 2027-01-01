@@ -253,6 +253,8 @@ async def run(
     registered_unit_check=False,
     effort_guidance=None,
     profile_temperature=None,
+    project_archive=False,
+    search_continuity=False,
 ):
     folder.mkdir(parents=True)
     snapshot = project_snapshot(project)
@@ -341,6 +343,7 @@ async def run(
             return (
                 args.get("op") == "search"
                 or (publish and args.get("op") == "publish")
+                or (publish and project_archive and delegate is None and args.get("op") == "revise")
                 or (withdraw and delegate is None and args.get("op") == "withdraw")
             )
         return tool in {
@@ -374,6 +377,14 @@ async def run(
         )
         configure(profile, "choice" if child else "solo")
         cfg = read(profile)
+        if search_continuity:
+            check(delegate is None, "search continuity requires a local fixture")
+            check(search_continuity in ("automatic", "requested"), "invalid search continuity profile")
+            cfg["environment"]["FOCUS_AGENT_SEARCH_CONTINUITY"] = search_continuity
+        if project_archive:
+            check(delegate is None, "project archive requires a local fixture")
+            cfg["environment"].update(FOCUS_AGENT_PROJECT_EVOLUTION="1", FOCUS_AGENT_PROJECT_ARCHIVE="1",
+                                      FOCUS_AGENT_PROJECT_REVISION="1")
         if registered_unit_check:
             check(delegate is None and not child and not interrupted, "unit check requires a local read-only fixture")
             cfg["discover_project_recipes"] = True
