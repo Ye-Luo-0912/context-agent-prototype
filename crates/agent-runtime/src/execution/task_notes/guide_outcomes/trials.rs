@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 mod batch;
+mod work;
 pub(crate) use batch::Split;
 const MAX_JOINT: usize = 8;
 pub(crate) const BATCH_ACTIONS: [Action; 2] = [Action::TestBatchRelated, Action::SkipBatch];
@@ -170,16 +171,17 @@ impl Menu {
 
 impl History {
     pub(super) fn valid_trial_bindings(&self) -> bool {
-        self.0.iter().enumerate().all(|(i, row)| {
-            row.proposal.as_deref().is_none_or(|p| {
-                self.0.iter().take(i).all(|other| {
-                    other
-                        .proposal
-                        .as_ref()
-                        .is_none_or(|v| v.edit.id != p.edit.id && other.key != row.key)
+        self.distinct_charges()
+            && self.0.iter().enumerate().all(|(i, row)| {
+                row.proposal.as_deref().is_none_or(|p| {
+                    self.0.iter().take(i).all(|other| {
+                        other
+                            .proposal
+                            .as_ref()
+                            .is_none_or(|v| v.edit.id != p.edit.id && other.key != row.key)
+                    })
                 })
             })
-        })
     }
 
     pub(crate) fn trial_menu(&self, owner: TaskId, key: Key, paused: bool) -> Menu {
@@ -336,7 +338,7 @@ impl Review {
 
 struct Source<'a> {
     base: &'a Outcome,
-    proposal: Proposal,
+    id: OperationId,
     target: Route,
     scope: Scope,
 }
@@ -368,7 +370,7 @@ impl Source<'_> {
             || row.key != self.base.key
             || row.turn == self.base.turn
             || row.strategy != Some(matched)
-            || !row.trials.contains(&self.proposal.edit.id)
+            || !row.trials.contains(&self.id)
             || !self.accepts(row.question)
         {
             return None;
@@ -490,7 +492,7 @@ impl<'a> Study<'a> {
                 let (target, scope) = prediction(proposal.action)?;
                 let src = Source {
                     base: row,
-                    proposal,
+                    id: proposal.edit.id,
                     target,
                     scope,
                 };

@@ -16,7 +16,17 @@ pub(in crate::actor) struct NoticeKey {
     pub(in crate::actor) reviewed: bool,
 }
 
+/// Optional next steps use adapter spellings. No operation is issued
+/// here, and the deciding request must still expose every full body.
+struct Review {
+    originals: Vec<String>,
+    read_tool: String,
+}
+
 pub(in crate::actor) struct Offer {
+    note_tool: String,
+    project_tool: String,
+    review: Option<Review>,
     id: String,
     revision: u64,
     applicability: TaskNoteApplicability,
@@ -65,7 +75,7 @@ impl Offer {
             "id": self.id, "expected_revision": self.revision,
             "stage": "inspect_sources", "applicability": self.applicability,
             "changed": self.changed, "missing": self.missing, "unconfirmed": self.unconfirmed,
-            "optional": true, "note_tool": "task.notes",
+            "optional": true, "note_tool": self.note_tool,
             "inspect_note": {"op":"list","id":self.id,"expected_revision":self.revision},
         });
         let mut reviewed = reads.is_some();
@@ -74,7 +84,7 @@ impl Offer {
             card["evidence_paths"] = json!(reads.iter().map(|w| &w.path).collect::<Vec<_>>());
             card["options"] = json!([
                 "keep",
-                "task.notes put with your revised judgment",
+                format!("{} put with your revised judgment", self.note_tool),
                 "clear watch with attention=auto"
             ]);
         } else {
@@ -85,9 +95,39 @@ impl Offer {
             ]);
         }
         if let Some(id) = self.publication.filter(|_| offered(PROJECT_MEMORY_TOOL)) {
-            card["project_tool"] = json!(PROJECT_MEMORY_TOOL);
+            card["project_tool"] = json!(self.project_tool);
             card["project_lookup"] = json!({"op":"search","query":id,"limit":1,"view":"summary"});
             card["project_state"] = json!("index_hint_only");
+        }
+        if let Some(review) = &self.review {
+            let mut next = card.clone();
+            if reviewed
+                && input
+                    .tool_schemas
+                    .iter()
+                    .any(super::super::task_notes::offers_decision)
+            {
+                next["options"] = json!([
+                    "keep",
+                    "revise privately with decision plus text, applies_when and rejected",
+                    "clear watch with attention=auto"
+                ]);
+                next["decision"] = json!({"op":"decision","id":self.id,"expected_revision":self.revision,
+                    "scope":"sources","attention":"watch","evidence_paths":review.originals});
+            } else if !reviewed
+                && input
+                    .tool_schemas
+                    .iter()
+                    .any(|s| s.name == "fs.read" && s.risk == agent_contracts::ToolRisk::ReadOnly)
+            {
+                // The changed subset alone is insufficient for revising a
+                // two-file conclusion. Expose the whole set or none of it.
+                next["original_files"] =
+                    json!({"read_tool":review.read_tool,"paths":review.originals});
+            }
+            if next.to_string().len() <= MAX_CARD_BYTES {
+                card = next
+            }
         }
         // Prefer complete source identifiers. If they do not fit, use the
         // existing exact note lookup instead of cutting a path or evidence set.
@@ -195,7 +235,11 @@ impl RuntimeActor {
             {
                 searched |= call.name == PROJECT_MEMORY_TOOL && call.arguments["op"] == "search";
                 if call.arguments["id"] == note.id
-                    && (call.name == "task.notes" && call.arguments["op"] == "put"
+                    && (call.name == "task.notes"
+                        && matches!(
+                            call.arguments["op"].as_str(),
+                            Some("put" | "decision" | "retain" | "plan" | "attention")
+                        )
                         || call.name == PROJECT_MEMORY_TOOL && call.arguments["op"] != "search")
                 {
                     attempted = true;
@@ -239,7 +283,31 @@ impl RuntimeActor {
             } else {
                 None
             };
+            let transport = self.services.model_transport();
+            let review = if self.services.learning_review()
+                && self.guide_reply_available()
+                && turn.project_recall.lesson_start == 0
+                // The original scope is descriptive, even when a fresh
+                // process has no settled usage yet. Offering an edit still
+                // needs a real allowance for an action and the parent reply.
+                && (reads.is_none() || self.trial_room().is_some_and(|(actions, _)| actions>0))
+                && assessment.missing.is_empty()
+                && assessment.coverage.unconfirmed == 0
+                && super::reconciliation::plain_finding(note)
+            {
+                super::reconciliation::files(&task_notes::reply_dependency(note)).map(|sources| {
+                    Review {
+                        originals: sources.into_keys().collect(),
+                        read_tool: transport.model_tool_name("fs.read"),
+                    }
+                })
+            } else {
+                None
+            };
             return Some(Box::new(Offer {
+                note_tool: transport.model_tool_name("task.notes"),
+                project_tool: transport.model_tool_name(PROJECT_MEMORY_TOOL),
+                review,
                 id: note.id.clone(),
                 revision: note.revision,
                 applicability: task_notes::note_applicability(
@@ -290,6 +358,9 @@ mod tests {
         };
         (
             Offer {
+                note_tool: "task_notes".into(),
+                project_tool: "project_memory".into(),
+                review: None,
                 id: "decision".into(),
                 revision: 2,
                 applicability: TaskNoteApplicability::SourceBound,
@@ -302,6 +373,57 @@ mod tests {
             },
             read,
         )
+    }
+
+    #[test]
+    fn watch_review_lists_the_whole_scope_and_gates_revision_on_visible_reads() {
+        let (mut offer, a) = fixture("main.rs");
+        let b = FileBodyWindow {
+            path: "route.rs".into(),
+            ..a.clone()
+        };
+        let both = [a, b];
+        offer.reads = Some(both.to_vec());
+        offer.review = Some(Review {
+            originals: vec!["main.rs".into(), "route.rs".into()],
+            read_tool: "fs_read".into(),
+        });
+        let mut surface = input(&["task.notes", "fs.read", PROJECT_MEMORY_TOOL]);
+        surface.tool_schemas[0].input_schema =
+            json!({"properties":{"op":{"enum":["decision"]},"applies_when":{},"rejected":{}}});
+        let render = |input: &ModelInput, visible: &[FileBodyWindow]| {
+            let (_, m) = offer.message(input, visible).unwrap();
+            assert_eq!(m.role, ModelRole::User);
+            assert!(m.content.len() <= MAX_CARD_BYTES);
+            serde_json::from_str::<serde_json::Value>(&m.content).unwrap()
+        };
+        let first = render(&surface, &both[..1]);
+        assert_eq!(first["note_tool"], "task_notes");
+        assert_eq!(first["project_tool"], "project_memory");
+        assert_eq!(
+            first["original_files"],
+            json!({"paths":["main.rs","route.rs"],"read_tool":"fs_read"})
+        );
+        assert!(first.get("decision").is_none());
+        let finish = render(&surface, &both);
+        assert_eq!(finish["decision"]["expected_revision"], 2);
+        assert_eq!(
+            finish["decision"]["evidence_paths"],
+            first["original_files"]["paths"]
+        );
+        assert_eq!(finish["decision"]["attention"], "watch");
+        assert!(finish.get("original_files").is_none());
+        let hidden = input(&["task.notes"]);
+        assert!(render(&hidden, &[]).get("original_files").is_none());
+        assert!(render(&hidden, &both).get("decision").is_none());
+        offer
+            .review
+            .as_mut()
+            .unwrap()
+            .originals
+            .push("x".repeat(MAX_CARD_BYTES));
+        let (_, fallback) = offer.message(&surface, &[]).unwrap();
+        assert!(!fallback.content.contains("original_files"));
     }
 
     #[test]

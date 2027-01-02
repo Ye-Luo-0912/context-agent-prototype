@@ -196,6 +196,7 @@ impl Candidate {
 }
 
 pub(in crate::actor) struct Staged {
+    review_pair: Option<Box<super::reconciliation::Offer>>,
     renewal: Option<Box<super::guide::renew::Renewal>>,
     resets: Vec<(String, Key)>,
     guide: Option<Box<super::guide::usage::Step>>,
@@ -209,6 +210,7 @@ pub(in crate::actor) struct Staged {
 
 #[derive(Default)]
 pub(in crate::actor) struct Advice {
+    review_pair: Option<Box<super::reconciliation::Offer>>,
     renewal: Option<Box<super::guide::renew::Renewal>>,
     resets: Vec<(String, Key)>,
     pub(super) guide: Option<Box<super::guide::usage::Step>>,
@@ -346,6 +348,7 @@ impl ActiveTurn {
         &mut self,
         op: OperationId,
         advice: Advice,
+        input: &ModelInput,
         shown: bool,
         offered: bool,
     ) {
@@ -357,6 +360,13 @@ impl ActiveTurn {
         });
         self.project_recall.staged = (shown || offered || guide.is_some()).then(|| {
             Box::new(Staged {
+                review_pair: advice.review_pair.filter(|p| {
+                    shown
+                        && input.current_state_frame.iter().any(|m| {
+                            m.name.as_deref() == Some("publication_review")
+                                && ContentDigest::sha256_bytes(m.content.as_bytes()) == p.digest
+                        })
+                }),
                 renewal: advice.renewal.filter(|_| shown),
                 resets: if shown { advice.resets } else { Vec::new() },
                 guide,
@@ -402,6 +412,24 @@ impl ActiveTurn {
         if let Some(step) = staged.guide.take() {
             step.consume(self);
         }
+    }
+
+    pub(in crate::actor) fn reviewed_pair(
+        &self,
+        token: &str,
+        paths: &[String],
+    ) -> Option<Box<super::reconciliation::Pair>> {
+        let staged = self.project_recall.staged.as_ref()?;
+        let pair = staged.review_pair.as_ref()?;
+        if token != pair.token
+            || !pair.pair.same_paths(paths)
+            || self.execution.directive_revision != staged.revision
+            || self.project_recall.directive_revision != Some(staged.revision)
+            || !matches!(self.turn_frame.steps.get(staged.consumed?..),Some([TurnFrameStep::AssistantToolCalls{calls,..}])if calls.len()==1)
+        {
+            return None;
+        }
+        Some(Box::new(pair.pair.clone()))
     }
 
     pub(in crate::actor) fn retain_lesson(
@@ -582,6 +610,7 @@ fn locations(question: &str, pages: &Pages) -> Option<TaskNoteRequest> {
         }
     }
     (files.len() >= 2).then(|| TaskNoteRequest::Decision {
+        candidate: None,
         id: "example".into(),
         expected_revision: 0,
         attention: None,
@@ -843,6 +872,16 @@ impl RuntimeActor {
         let question = &input.turn_frame.user_message;
         let values = calculation::inputs(question);
         let mut advice = Advice::default();
+        if allow_candidate
+            && findings.is_none()
+            && !recall.lesson_seen
+            && values.is_none()
+            && let Some((msg, review)) = self.review_publications(turn, input, visible)
+        {
+            advice.review = Some(msg);
+            advice.review_pair = review;
+            return Some(advice);
+        }
         if self.services.deliberate_guides()
             && let Some((card, keys)) = super::guide::management::listing(turn, owner, input)
         {

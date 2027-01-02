@@ -149,6 +149,7 @@ impl Candidate {
         attention: Option<agent_contracts::TaskNoteAttention>,
     ) -> TaskNoteRequest {
         TaskNoteRequest::Decision {
+            candidate: None,
             id,
             expected_revision: 0,
             attention,

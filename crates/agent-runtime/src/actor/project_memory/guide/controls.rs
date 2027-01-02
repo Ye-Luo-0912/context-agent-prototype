@@ -4,10 +4,13 @@ use super::*;
 use crate::execution::task_notes::guide_learning::{Change, Sample};
 use crate::execution::task_notes::guide_outcomes::trials::{self, Menu, Study};
 use agent_contracts::GuideLearningAction;
+mod delivery;
+pub(in crate::actor::project_memory) use delivery::Delivery;
 
 struct TrialOption {
     index: usize,
     batch: bool,
+    reply_with: Option<GuideLearningAction>,
     menu: Menu,
 }
 
@@ -139,6 +142,8 @@ fn fit_trials(
         "state",
         "trial_revision",
         "current_baseline",
+        "reply_with",
+        "decision_balance",
         "overlap",
         "observations",
         "batch_effort",
@@ -309,6 +314,35 @@ impl RuntimeActor {
                     .map(|t| (t.id, t.resume.task_notes.shared_outcomes(key))),
             );
             let result = study.for_owner(owner)?;
+            if self.services.learning_review()
+                && matches!(
+                    result.state,
+                    trials::State::Supported | trials::State::Counterexample
+                )
+                && self.trial_room()?.0 >= 4
+                && let Some(balance) =
+                    study.decision_balance(owner, self.services.effort_profile()?.1)
+                && let Some(delta) = balance.saved_after_edits
+            {
+                // Show the owner a result without requiring a detour through
+                // another list. A favourable price never vetoes a correction.
+                let mut progress = json!({
+                    "read_trial":result.state,
+                    "decisions_saved_after_edits":delta,
+                    "optional":"Comparable retained attempts only. No quality or billing inference."
+                });
+                if result.state == trials::State::Counterexample {
+                    progress["op"] = json!("list");
+                    progress["tool"] = json!(
+                        self.services
+                            .model_transport()
+                            .model_tool_name("task.notes")
+                    );
+                    progress["optional"] =
+                        json!("Counterevidence paused this trial. List to inspect or withdraw.");
+                }
+                return Some(progress);
+            }
             if !matches!(
                 result.state,
                 trials::State::Counterexample | trials::State::BasisCorrected
@@ -441,11 +475,26 @@ impl RuntimeActor {
                 }
             }
             options.push(item);
-            offered.push(TrialOption { index, menu, batch });
+            offered.push(TrialOption {
+                index,
+                menu,
+                batch,
+                reply_with: None,
+            });
+        }
+        if self.services.learning_review() {
+            self.add_trial_review(rows, specs, &mut offered, &mut options);
         }
         let Some(complete) = fit_trials(listing, &options) else {
             return vec![];
         };
+        for (i, entry) in offered.iter_mut().enumerate() {
+            if let Some(action) = entry.reply_with
+                && complete["route_trials"]["options"][i]["reply_with"] != json!(action)
+            {
+                entry.reply_with = None;
+            }
+        }
         *listing = complete;
         offered
     }
@@ -569,7 +618,7 @@ impl RuntimeActor {
 impl RuntimeActor {
     /// The setting can be confirmed after its durable receipt. Only the
     /// immediate list -> change sequence may reserve the last text reply.
-    pub(in crate::actor::project_memory) fn after_learning_control(&self) -> bool {
+    pub(in crate::actor) fn after_learning_control(&self) -> bool {
         if !self.guide_reply_available()
             || self.state.checkpoint_write_failed
             || self.state.pending_task_note.is_some()
@@ -629,6 +678,7 @@ impl ActiveTurn {
         operation: OperationId,
         option: Option<Box<Offer>>,
     ) {
+        self.stage_trial_closeout(operation);
         self.project_recall.learning_controls = option
             .filter(|offer| {
                 input.current_state_frame.iter().any(|m| {
@@ -649,6 +699,7 @@ impl ActiveTurn {
     }
 
     pub(in crate::actor) fn consume_controls(&mut self, operation: OperationId) {
+        self.acknowledge_trial_closeout(operation);
         if let Some(offer) = self.project_recall.learning_controls.as_mut() {
             offer.consumed = offer.operation == Some(operation)
                 && offer.through == self.turn_frame.steps.len()
@@ -676,6 +727,7 @@ impl ActiveTurn {
             review_after,
             strategy,
             case_index,
+            reply,
         } = request
         else {
             return Err(missing());
@@ -860,7 +912,10 @@ impl ActiveTurn {
             let entry = offer
                 .trials
                 .iter()
-                .find(|entry| entry.accepts(index, action))
+                .find(|entry| {
+                    entry.accepts(index, action)
+                        && (reply.is_none() || entry.reply_with == Some(action))
+                })
                 .ok_or_else(missing)?;
             if !self.tool_surface.as_ref().is_some_and(|s| {
                 s.specs.iter().any(|spec| {

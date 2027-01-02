@@ -7,7 +7,9 @@ use super::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Split {
-    profile: ContentDigest,
+    pub(super) profile: ContentDigest,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) work: Option<super::work::Work>,
     /// Present only when the separate round was a complete literal
     /// search whose exact hits were the explicitly supplied files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -41,6 +43,7 @@ impl Outcome {
             g.split = Some(Box::new(Split {
                 profile,
                 search_subject: None,
+                work: None,
                 scan: None,
                 dismissed: None,
             }));
@@ -81,6 +84,7 @@ impl Outcome {
             g.split = Some(Box::new(Split {
                 profile,
                 search_subject: Some(subject),
+                work: None,
                 scan: Some(scan),
                 dismissed: None,
             }));
@@ -107,6 +111,7 @@ impl Outcome {
                         }
                     }
                     && s.dismissed.is_none_or(|id| !id.0.is_nil())
+                    && s.work.is_none_or(|work| work.valid(self, s))
             })
     }
 
@@ -257,7 +262,7 @@ impl Study<'_> {
         }
         let source = Source {
             base,
-            proposal,
+            id: proposal.edit.id,
             target,
             scope,
         };

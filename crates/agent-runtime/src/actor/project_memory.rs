@@ -24,6 +24,7 @@ pub(super) use methods::current_check;
 mod outcomes;
 pub(super) use outcomes::RouteLead;
 mod pace;
+pub(super) mod reconciliation;
 mod results;
 pub(super) use pace::settled as settled_investigation_budget;
 pub(super) use results::Advice as RouteAdvice;
@@ -59,6 +60,7 @@ pub(super) struct ProjectRecall {
     /// Ephemeral acknowledgement of the last parent packet only.
     pub(super) prior_parent_cache: Option<(u64, u64, u64)>,
     lesson_start: usize,
+    first_round: usize,
     pub(super) lesson_pending: Option<OperationId>,
     pub(super) lesson_seen: bool,
     // Single-use, non-checkpointed receipt. The draft stays in the
@@ -69,6 +71,7 @@ pub(super) struct ProjectRecall {
     // withholds its usage. This scratch tail never enters a checkpoint.
     transient_visits: crate::execution::task_notes::guide_history::History,
     pub(super) learning_controls: Option<Box<guide::controls::Offer>>,
+    trial_delivery: Option<Box<guide::controls::Delivery>>,
     // Address only, through the next ordinary review of the same draft.
     recalled_lines: Option<Box<pace::RecalledLines>>,
     reviewed_lookup: Option<usize>,
@@ -439,6 +442,7 @@ impl RuntimeActor {
                 directive_revision: Some(revision),
                 examined_steps,
                 lesson_start: examined_steps,
+                first_round: round,
                 ..Default::default()
             };
         }
@@ -950,6 +954,7 @@ pub(super) struct SearchContext<'a> {
     pub(super) directive_revision: Option<u64>,
     pub(super) decision_checks: bool,
     pub(super) goal_outcomes: bool,
+    pub(super) learning_review: bool,
 }
 
 /// Search resolves on the admitted tool worker. Only a fenced current
@@ -969,7 +974,7 @@ pub(super) async fn resolve_search(
         Ok(()) => tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(AgentError::Cancelled),
-            result = search(context.workspace, output, query, identity.task_id.zip(context.directive_revision), deadline,context.decision_checks,context.goal_outcomes) => result,
+            result = search(&context, output, query, identity.task_id.zip(context.directive_revision), deadline) => result,
         },
     };
     if let Err(error) = result {
@@ -978,29 +983,42 @@ pub(super) async fn resolve_search(
 }
 
 async fn search(
-    workspace: Option<&Workspace>,
+    context: &SearchContext<'_>,
     output: &mut ToolOutput,
     query: ProjectMemoryQuery,
     active: Option<(TaskId, u64)>,
     deadline: Instant,
-    decision_checks: bool,
-    goal_outcomes: bool,
 ) -> AgentResult<()> {
+    let workspace = context.workspace.ok_or_else(disabled)?;
     // Keep provisional records searchable. Their evidence may still be
     // current, but an open hypothesis is not a recommendation.
     let usable = |hit: &ProjectMemoryHit| {
         current_and_applicable(hit)
-            && (!decision_checks
+            && (!context.decision_checks
                 || matches!(
                     hit.kind,
                     agent_contracts::TaskNoteKind::Finding | agent_contracts::TaskNoteKind::Failure
                 ))
     };
-    let workspace = workspace.ok_or_else(disabled)?;
     let mut candidates =
         tokio::time::timeout_at(deadline, workspace.search_project_notes_page(query.clone()))
             .await
             .map_err(|_| AgentError::Io("project memory search deadline expired".into()))??;
+    // Summary views intentionally omit plan bodies. Remember the shape
+    // before the projection so different guide ranges cannot be mistaken
+    // for duplicate findings. No text or authority travels in this flag.
+    let plain_page = context.learning_review
+        && query.cursor.is_none()
+        && matches!(
+            query.view,
+            ProjectMemoryView::Full | ProjectMemoryView::Summary
+        )
+        && candidates.matches.len() >= 2
+        && candidates.matching == candidates.matches.len()
+        && candidates
+            .matches
+            .iter()
+            .all(|c| reconciliation::plain_finding(&c.note));
     let mut checks = SearchSourceChecks::default();
     let matches = checks
         .assess_page(
@@ -1130,7 +1148,10 @@ async fn search(
                 "truncated": response.truncated,
                 "next_cursor": response.next_cursor,
             });
-            if (goal_outcomes || workspace.supports_project_revision())
+            if plain_page && !response.truncated {
+                output.metadata["plain_findings"] = serde_json::json!(true);
+            }
+            if (context.goal_outcomes || workspace.supports_project_revision())
                 && matches!(
                     query.view,
                     ProjectMemoryView::Full | ProjectMemoryView::Summary

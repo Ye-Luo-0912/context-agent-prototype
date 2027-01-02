@@ -598,6 +598,10 @@ pub enum TaskNoteRequest {
     ManageLearning {
         candidate: String,
         action: GuideLearningAction,
+        /// Ordinary answer to review only after an offered read trial edit
+        /// has reached its checkpoint. Never a task completion report.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         case_index: Option<u8>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -652,6 +656,10 @@ pub enum TaskNoteRequest {
     /// A proposed interpretation of whole files, including its limits.
     /// Persisted as a normal source-bound finding after Runtime admission.
     Decision {
+        /// Optional, one-request comparison of two published findings.
+        /// A new private decision still needs the current source files.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        candidate: Option<String>,
         id: String,
         expected_revision: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -713,6 +721,15 @@ impl GuideLearningAction {
     }
 }
 
+fn validate_draft(reply: Option<&str>) -> Result<(), String> {
+    if reply.is_some_and(|s| {
+        s.trim().is_empty() || s.chars().count() > crate::MAX_TOOL_MODEL_CONTENT_CHARS
+    }) {
+        return Err("reply must be a nonblank answer within the tool content limit".into());
+    }
+    Ok(())
+}
+
 fn case_argument(action: GuideLearningAction, index: Option<u8>) -> bool {
     match action {
         GuideLearningAction::PauseCase | GuideLearningAction::RecheckCase => {
@@ -723,9 +740,9 @@ fn case_argument(action: GuideLearningAction, index: Option<u8>) -> bool {
 }
 impl TaskNoteArguments {
     fn request(self) -> AgentResult<TaskNoteRequest> {
-        if self.reply.is_some() && self.op != "retain" {
+        if self.reply.is_some() && !matches!(self.op.as_str(), "retain" | "manage_learning") {
             return Err(AgentError::InvalidRequest(
-                "reply is only available on retain".into(),
+                "reply needs retain or an eligible learning trial".into(),
             ));
         }
         if self.verdict.is_some()
@@ -786,6 +803,7 @@ impl TaskNoteArguments {
                     Ok(TaskNoteRequest::ManageLearning {
                         candidate,
                         action,
+                        reply: self.reply,
                         method: self.method,
                         case_index: self.case_index,
                         skip_reason: self.skip_reason,
@@ -853,9 +871,9 @@ impl TaskNoteArguments {
                 attention: self.attention,
             });
         }
-        if self.candidate.is_some() {
+        if self.candidate.is_some() && self.op != "decision" {
             return Err(AgentError::InvalidRequest(
-                "candidate is only supported by retain".into(),
+                "candidate needs retain or a reviewed decision".into(),
             ));
         }
         if self.op == "decision" {
@@ -867,6 +885,7 @@ impl TaskNoteArguments {
                 return Err(required());
             }
             return Ok(TaskNoteRequest::Decision {
+                candidate: self.candidate,
                 id: self.id.ok_or_else(required)?,
                 expected_revision: self.expected_revision.ok_or_else(required)?,
                 attention: self.attention,
@@ -952,6 +971,7 @@ impl TaskNoteRequest {
     /// Display fields are claims. They are never parsed back as proof.
     pub fn decision_finding(&self) -> Result<Self, String> {
         let Self::Decision {
+            candidate,
             id,
             expected_revision,
             attention,
@@ -964,6 +984,17 @@ impl TaskNoteRequest {
         else {
             return Err("expected a decision".into());
         };
+        if candidate.as_ref().is_some_and(|c| {
+            c.len() != 32
+                || !c.bytes().all(|b| b.is_ascii_hexdigit())
+                || *expected_revision != 0
+                || *scope != TaskNoteScope::Sources
+        }) {
+            return Err(
+                "Use the current publication_review candidate for a new source-bound decision."
+                    .into(),
+            );
+        }
         for value in [text, applies_when, rejected] {
             if value.trim().is_empty()
                 || value.chars().any(char::is_control)
@@ -996,12 +1027,26 @@ impl TaskNoteRequest {
             Self::ManageLearning {
                 candidate,
                 action,
+                reply,
                 method,
                 skip_reason,
                 review_after,
                 strategy,
                 case_index,
             } => {
+                if reply.is_some()
+                    && !matches!(
+                        action,
+                        GuideLearningAction::TestBatchRelated
+                            | GuideLearningAction::TestNamedFirst
+                            | GuideLearningAction::WithdrawTrial
+                    )
+                {
+                    return Err(
+                        "reply requires proposing or withdrawing a listed read trial".into(),
+                    );
+                }
+                validate_draft(reply.as_deref())?;
                 if !case_argument(*action, *case_index) {
                     return Err(
                         "Only pause_case and recheck_case require a listed case_index from 0 to 2."
@@ -1077,13 +1122,7 @@ impl TaskNoteRequest {
                 ..
             } => {
                 validate_note_id(id)?;
-                if reply.as_ref().is_some_and(|s| {
-                    s.trim().is_empty() || s.chars().count() > crate::MAX_TOOL_MODEL_CONTENT_CHARS
-                }) {
-                    return Err(
-                        "reply must be a nonblank answer within the tool content limit".into(),
-                    );
-                }
+                validate_draft(reply.as_deref())?;
                 if let Some(plan) = plan {
                     if !matches!(plan.as_ref(), TaskNotePlan::Guide { .. }) {
                         return Err("only guide ranges can be edited during retain".into());
@@ -1525,6 +1564,58 @@ mod tests {
         args["case_index"] = serde_json::Value::Null;
         assert!(decode(&args).is_ok());
         assert!(decode(&json!({"op":"list","action":null})).is_ok());
+    }
+
+    #[test]
+    fn publication_review_can_only_propose_a_new_source_bound_decision() {
+        let decode = TaskNoteRequest::from_tool_arguments;
+        let op = json!({"op":"decision","candidate":"a".repeat(32),"id":"fresh","scope":"sources","expected_revision":0,
+            "evidence_paths":["engine.rs"],"text":"The limit is 10.","applies_when":"default","rejected":"5"});
+        let req = decode(&op).unwrap();
+        assert_eq!(serde_json::to_value(&req).unwrap(), op);
+        assert!(
+            !serde_json::to_string(&req.decision_finding().unwrap())
+                .unwrap()
+                .contains("candidate")
+        );
+        for (key, bad) in [
+            ("candidate", json!("abc")),
+            ("candidate", json!("g".repeat(32))),
+            ("reply", json!("ok")),
+            ("scope", json!("task")),
+            ("expected_revision", json!(1)),
+            ("evidence_paths", json!([])),
+        ] {
+            let mut v = op.clone();
+            v[key] = bad;
+            assert!(decode(&v).is_err(), "{key}");
+        }
+    }
+
+    #[test]
+    fn read_trial_drafts_are_bounded_and_do_not_extend_other_learning_actions() {
+        let decode = TaskNoteRequest::from_tool_arguments;
+        for action in ["test_batch_related", "test_named_first", "withdraw_trial"] {
+            let mut a = json!({"op":"manage_learning","action":action,"candidate":"a".repeat(32),"reply":"  试验已记录。\n"});
+            assert_eq!(serde_json::to_value(decode(&a).unwrap()).unwrap(), a);
+            for bad in [
+                json!("   "),
+                json!(false),
+                json!("长".repeat(crate::MAX_TOOL_MODEL_CONTENT_CHARS + 1)),
+            ] {
+                a["reply"] = bad;
+                assert!(decode(&a).is_err());
+            }
+        }
+        for action in [
+            "forget",
+            "pause",
+            "test_direct_related",
+            "skip_batch",
+            "skip_named_first",
+        ] {
+            assert!(decode(&json!({"op":"manage_learning","candidate":"a".repeat(32),"action":action,"reply":"done"})).is_err());
+        }
     }
 
     #[test]

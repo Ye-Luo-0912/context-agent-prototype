@@ -968,6 +968,7 @@ impl RuntimeActor {
             .map(|turn| turn.execution.directive_revision);
         let decision_checks = self.services.decision_checks;
         let goal_outcomes = self.services.goal_outcomes;
+        let learning_review = self.services.learning_review();
         let memory_preparer = self.project_memory_preparer(&call, operation_id);
         let project_workspace = (call.name == agent_contracts::PROJECT_MEMORY_TOOL)
             .then(|| self.services.project_memory_workspace().cloned())
@@ -1099,6 +1100,7 @@ impl RuntimeActor {
                                     directive_revision: memory_directive_revision,
                                     decision_checks,
                                     goal_outcomes,
+                                    learning_review,
                                 },
                                 &mut output,
                                 &completion_identity,

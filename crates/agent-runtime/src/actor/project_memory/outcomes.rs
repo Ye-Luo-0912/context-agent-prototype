@@ -663,6 +663,7 @@ impl ActiveTurn {
     }
 
     pub(in crate::actor) fn record_route_after_commit(&mut self, owner: Option<TaskId>) {
+        self.record_trial_delivery(owner);
         let Some(trace) = self.project_recall.comparison.take() else {
             return;
         };

@@ -73,7 +73,7 @@ pub(in crate::actor::project_memory) fn offered(spec: &ToolSpec) -> bool {
             .is_some_and(|ops| ops.iter().any(|op| op == "assess_guide"))
 }
 
-pub(super) fn fresh_token() -> String {
+pub(in crate::actor::project_memory) fn fresh_token() -> String {
     ContentDigest::sha256_bytes(OperationId::new().to_string().as_bytes()).to_string()[..32].into()
 }
 

@@ -86,6 +86,7 @@ impl NoteChange {
 }
 
 pub(super) struct ContentChange {
+    review_pair: Option<Box<super::project_memory::reconciliation::Pair>>,
     consulted: Vec<Key>,
     replacement: Option<Box<super::project_memory::guide::renew::Renewal>>,
     note: TaskNote,
@@ -105,8 +106,12 @@ pub(super) struct GuideReply {
     identity: ToolOperationIdentity,
     directive: u64,
     sequence: u64,
-    note_id: String,
-    revision: u64,
+    saved: Saved,
+}
+
+enum Saved {
+    Guide { note_id: String, revision: u64 },
+    Trial,
 }
 
 pub(super) fn offers_guide_reply(spec: &ToolSpec) -> bool {
@@ -134,6 +139,8 @@ impl RuntimeActor {
             .guide_reply
             .take()?;
         if !self.guide_reply_available()
+            || matches!(receipt.saved, Saved::Trial)
+                && (!self.services.learning_review() || !self.after_learning_control())
             || self.state.durable_sequence != Some(receipt.sequence)
             || self.state.checkpoint_write_failed
             || self.state.pending_task_note.is_some()
@@ -176,15 +183,20 @@ impl RuntimeActor {
         {
             return None;
         }
-        let note = turn.execution.task_notes.get(&receipt.note_id)?;
-        if note.revision != receipt.revision
-            || note.directive_revision != receipt.directive
-            || Some(note.task_id) != receipt.identity.task_id
-        {
-            return None;
-        }
         let answer = call.arguments["reply"].as_str()?.to_owned();
-        turn.reply_evidence.bind_guide_versions(note);
+        match receipt.saved {
+            Saved::Guide { note_id, revision } => {
+                let note = turn.execution.task_notes.get(&note_id)?;
+                if note.revision != revision
+                    || note.directive_revision != receipt.directive
+                    || Some(note.task_id) != receipt.identity.task_id
+                {
+                    return None;
+                }
+                turn.reply_evidence.bind_guide_versions(note);
+            }
+            Saved::Trial => turn.submit_trial_answer(receipt.identity.operation_id)?,
+        }
         Some(answer)
     }
 
@@ -364,6 +376,32 @@ impl RuntimeActor {
             .as_ref()
             .ok_or_else(|| AgentError::InvalidRequest("no active note turn".into()))?;
         let notes = &turn.execution.task_notes;
+        let review_pair = if let TaskNoteRequest::Decision {
+            candidate: Some(token),
+            evidence_paths,
+            ..
+        } = &request
+        {
+            if !self.services.learning_review()
+                || !self.guide_reply_available()
+                || identity.generation != self.state.generation
+            {
+                return Err(AgentError::InvalidRequest(
+                    "Publication review is not available here.".into(),
+                ));
+            }
+            let stale = || {
+                AgentError::InvalidRequest(
+                "Use the latest publication_review candidate and all original paths in one call.".into()
+            )
+            };
+            Some(
+                turn.reviewed_pair(token, evidence_paths)
+                    .ok_or_else(stale)?,
+            )
+        } else {
+            None
+        };
         let verification = matches!(&request, TaskNoteRequest::Retain { .. })
             && self.services.verification_notes()
             && turn.project_recall.verification_offer.is_some();
@@ -467,7 +505,14 @@ impl RuntimeActor {
                 ));
             }
         }
-        if let TaskNoteRequest::ManageLearning { .. } = &request {
+        if let TaskNoteRequest::ManageLearning { reply, .. } = &request {
+            if reply.is_some()
+                && (!self.services.learning_review() || !self.guide_reply_available())
+            {
+                return Err(AgentError::InvalidRequest(
+                    "A trial reply is not available on this request.".into(),
+                ));
+            }
             if !self.services.deliberate_guides()
                 || self.checkpoint_store().is_none()
                 || identity.generation != self.state.generation
@@ -636,6 +681,7 @@ impl RuntimeActor {
         }
         let attention_changed = attention.is_some_and(|mode| notes.attention(&note) != mode);
         Ok(NoteChange::Note(Box::new(ContentChange {
+            review_pair,
             retained_guide,
             guide_reply,
             consulted,
@@ -781,6 +827,10 @@ impl RuntimeActor {
                         .filter_map(|source| source.artifact_ref.as_deref())
                         .collect::<Vec<_>>();
                     verify_note_artifacts(workspace.as_ref(), core.run_id(), &references).await?;
+                }
+                if let Some(pair) = &change.review_pair {
+                    pair.confirm(services.project_memory_workspace(), &change.note)
+                        .await?;
                 }
                 if change.decision {
                     confirm_decision_sources(&services, &change.note).await?;
@@ -1025,16 +1075,28 @@ impl RuntimeActor {
                     && let Some(turn) = self.state.turn.as_mut()
                 {
                     match &change {
-                        NoteChange::Learning(_) => {
-                            turn.confirm_learning_control(identity, sequence)
+                        NoteChange::Learning(edit) => {
+                            turn.confirm_learning_control(identity, sequence);
+                            if self.services.learning_review()
+                                && turn.begin_trial_accounting(edit, identity)
+                            {
+                                turn.project_recall.guide_reply = Some(Box::new(GuideReply {
+                                    identity: identity.clone(),
+                                    sequence,
+                                    directive: turn.execution.directive_revision,
+                                    saved: Saved::Trial,
+                                }));
+                            }
                         }
                         NoteChange::Note(saved) if saved.guide_reply && saved.note_changed => {
                             turn.project_recall.guide_reply = Some(Box::new(GuideReply {
                                 identity: identity.clone(),
                                 sequence,
                                 directive: saved.note.directive_revision,
-                                note_id: saved.note.id.clone(),
-                                revision: saved.note.revision,
+                                saved: Saved::Guide {
+                                    note_id: saved.note.id.clone(),
+                                    revision: saved.note.revision,
+                                },
                             }));
                         }
                         _ => {}
@@ -1361,6 +1423,12 @@ fn format_change_response(
         "persistence":persistence,"checkpoint_sequence":checkpoint_sequence,
         "storage_scope":"task_local",
     });
+    if change.review_pair.is_some() {
+        for data in [&mut body, &mut output.metadata] {
+            data["reviewed_publications"] = serde_json::json!(2);
+            data["publication_changed"] = serde_json::json!(false);
+        }
+    }
     if let Some(mode) = change.attention {
         for data in [&mut body, &mut output.metadata] {
             data["attention"] = serde_json::json!(mode);

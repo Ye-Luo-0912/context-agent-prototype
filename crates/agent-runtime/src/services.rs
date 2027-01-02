@@ -187,6 +187,7 @@ pub struct RuntimeServices {
     deliberate: bool,
     effort_guidance: agent_contracts::EffortGuidance,
     search_continuity: agent_contracts::SearchContinuity,
+    learning_review: bool,
     pub(crate) investigation_views: bool,
     view_evidence: bool,
     question_context: bool,
@@ -454,6 +455,7 @@ impl RuntimeServices {
             deliberate: false,
             effort_guidance: agent_contracts::EffortGuidance::Off,
             search_continuity: agent_contracts::SearchContinuity::Off,
+            learning_review: false,
             investigation_views: false,
             view_evidence: false,
             question_context: false,
@@ -1198,6 +1200,16 @@ impl RuntimeServices {
     pub fn with_search_continuity(mut self, mode: agent_contracts::SearchContinuity) -> Self {
         self.search_continuity = mode;
         self
+    }
+
+    /// Optional accounting and review for model-proposed read trials.
+    pub fn with_learning_review(mut self, enabled: bool) -> Self {
+        self.learning_review = enabled;
+        self
+    }
+
+    pub(crate) fn learning_review(&self) -> bool {
+        self.learning_review && self.effort_profile().is_some()
     }
 
     pub(crate) fn search_continuity(&self) -> bool {

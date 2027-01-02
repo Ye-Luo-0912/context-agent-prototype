@@ -1535,6 +1535,7 @@ async fn compose_runtime(
         .with_deliberate_guides(
             env.var("FOCUS_AGENT_DECISION_NOTES").as_deref() == Ok("deliberate"),
         )
+        .with_learning_review(env.var("FOCUS_AGENT_LEARNING_REVIEW").as_deref() == Ok("1"))
         .with_search_continuity(match env.var("FOCUS_AGENT_SEARCH_CONTINUITY").as_deref() {
             Ok("requested") => agent_contracts::SearchContinuity::Requested,
             Ok("automatic") => agent_contracts::SearchContinuity::Automatic,

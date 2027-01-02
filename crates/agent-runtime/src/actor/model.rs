@@ -2175,7 +2175,11 @@ impl RuntimeActor {
                 if self.guide_reply_surface() {
                     properties["reply"] = serde_json::json!({
                         "type":"string","minLength":1,"maxLength":agent_contracts::MAX_TOOL_MODEL_CONTENT_CHARS,
-                        "description":"Optional on guide retain only. Your ordinary answer for review after local save."
+                        "description": if self.offer_trial_draft() {
+                            "Optional on guide retain or manage_learning when the row names reply_with. Ordinary answer reviewed only after local save."
+                        } else {
+                            "Optional on guide retain only. Your ordinary answer for review after local save."
+                        }
                     });
                 }
                 properties["verdict"] = serde_json::json!({
@@ -5480,6 +5484,7 @@ impl RuntimeActor {
             turn.stage_learning(
                 operation_id,
                 learning.unwrap_or_default(),
+                &input,
                 checked_review,
                 offered_lesson,
             );

@@ -393,9 +393,17 @@ impl RuntimeActor {
                 detail["related_records"] = serde_json::json!(entry.related_count);
                 detail["lookup"] =
                     serde_json::json!({"op":"search","query":terms,"limit":4,"view":"summary"});
-                detail["optional"] = serde_json::json!(
-                    "Multiple related publications. Compare summaries with project memory search before choosing an exact ID. Check current sources."
-                );
+                detail["optional"] = if self.services.learning_review()
+                    && self.guide_reply_surface()
+                {
+                    serde_json::json!(
+                        "Multiple publications. Compare summaries with lookup, then read current files before adopting or reconciling claims."
+                    )
+                } else {
+                    serde_json::json!(
+                        "Multiple related publications. Compare summaries with project memory search before choosing an exact ID. Check current sources."
+                    )
+                };
             } else if let Some(count) = entry.guide_files {
                 detail["guide_files"] = serde_json::json!(count);
                 detail["optional"] = serde_json::json!(
