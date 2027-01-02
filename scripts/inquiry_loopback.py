@@ -113,6 +113,8 @@ DELEGATE = ("research_request", {"question": QUESTION, "paths": PATHS, "max_deci
 CHILD_REPORT = "dock/units.py:2 rounds up. Check the entry conditions separately."
 CARDS = {
     "guide_learning",
+    "publication_review",
+    "memory_watch",
     "method_review",
     "method_attention",
     "investigation_views",
@@ -235,6 +237,7 @@ async def run(
     interrupted=False,
     unconfirmed_source=None,
     unconfirmed_range=None,
+    unconfirmed_pair=False,
     research_paths=None,
     child_reads=None,
     child_reply=None,
@@ -255,6 +258,7 @@ async def run(
     profile_temperature=None,
     project_archive=False,
     search_continuity=False,
+    learning_review=False,
 ):
     folder.mkdir(parents=True)
     snapshot = project_snapshot(project)
@@ -377,6 +381,9 @@ async def run(
         )
         configure(profile, "choice" if child else "solo")
         cfg = read(profile)
+        if learning_review:
+            check(delegate is None, "local learning review fixture only")
+            cfg["environment"]["FOCUS_AGENT_LEARNING_REVIEW"] = "1"
         if search_continuity:
             check(delegate is None, "search continuity requires a local fixture")
             check(search_continuity in ("automatic", "requested"), "invalid search continuity profile")
@@ -393,7 +400,7 @@ async def run(
         if local_decision_limit is not None:
             check(delegate is None, "only a local fixture can set its initial decision limit")
             cfg["max_decisions"] = local_decision_limit
-        if session == "breakpoint":
+        if session == "breakpoint" or (learning_review and interrupted):
             check(delegate is None, "only a local model can exercise the cancellation fixture")
             cfg["disabled_tools"].remove("fs.write")
             cfg["always_loaded_tools"].append("fs.write")
@@ -497,7 +504,14 @@ async def run(
                     [x["status"], x["applicability"], x["note_id"], x["changed_resources"]]
                     for x in data["matches"]
                 ]
-    if unconfirmed_source is not None:
+    if unconfirmed_pair:
+        check(learning_review and unconfirmed_source and not interrupted and not unconfirmed_range
+              and details["tools"] == [["project.memory", True]]
+              and sorted(x[0] for x in details["hits"]) == ["source_changed", "sources_unchanged"]
+              and [x[-1] for x in details["hits"] if x[0] == "source_changed"] == [[unconfirmed_source]]
+              and any(e["type"] == "failure" and e["message"].startswith("The current result could not be confirmed.")
+                      for e in ev), "unconfirmed pair requires one exact changed file and no replacement")
+    elif unconfirmed_source is not None:
         expected = [["project.memory", True]]
         if unconfirmed_range is not None:
             expected.append(["fs.read", True])
