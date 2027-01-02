@@ -1,0 +1,1983 @@
+{
+  "source": "f46c1cd0784006e8ed4ce60a3715e3dd07723632",
+  "implementation": "3b28d4ef72006928e2b8c4e483601bfdef2507a7",
+  "base": "ae030385ff7a9bde4664da528bb67788edbf6406",
+  "binary": "8aa40a4ca93d99c8f7b9eeb88d7a5f0ec38fdf9606e8c147be15666abb3311f2",
+  "helper": "59433018f7d27ff85e867435c6555863f5494a73236a7162bc4b964127354277",
+  "source_inputs": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "rustfmt.toml",
+    "crates",
+    "scripts",
+    ".github/workflows/ci.yml",
+    "docs/TOOL_INVENTORY.json",
+    "docs/experiments/terminal-bench-pilot/selection.lock.json",
+    "docs/reviews/core-verification-audit-20261125/zero-ack.ndjson"
+  ],
+  "file_count": 7450,
+  "sha256_manifest": "72d85fe9409231b84b6eba2605cc3a700bc4a21f7d04309f82b0f859f43d38f8",
+  "shared_tree_check": {
+    "preserved_files": 60,
+    "isolated_file_hunks": 1
+  },
+  "cargo_fmt": true,
+  "ci_shard_consistency": true,
+  "workspace_build": true,
+  "host_check_all_targets": true,
+  "clippy_workspace_all_targets": true,
+  "focused": {
+    "scope": 188,
+    "contracts": 16,
+    "project_contracts": 4,
+    "project_workspace": 25
+  },
+  "new_rust_cases": [
+    "publication_review_can_only_propose_a_new_source_bound_decision",
+    "read_trial_drafts_are_bounded_and_do_not_extend_other_learning_actions",
+    "guide_read_trial_work_is_private_versioned_and_only_counts_comparable_exposures",
+    "guide_read_trial_preserves_edit_prices_without_reinstating_a_withdrawn_prediction",
+    "guide_read_trial_unknown_cost_and_tampered_receipts_cannot_create_credit",
+    "guide_read_trial_retention_recomputes_the_price_and_releases_the_withdrawn_row",
+    "guide_read_trial_rejects_reused_management_turns_on_restore",
+    "watch_review_lists_the_whole_scope_and_gates_revision_on_visible_reads",
+    "publication_review_rechecks_both_public_heads_before_a_private_decision",
+    "publication_review_rejects_unconfirmed_scope_missing_rows_and_ambiguous_pages"
+  ],
+  "checked_long_and_interruption_cases": [
+    "completion::thousand_completed_tasks_stay_bounded_and_searchable",
+    "tests::distill::long_task_10k_turns_keeps_the_working_set_episode_bounded",
+    "directive_long::tb157_thousand_dialogue_turns_keep_scoped_amendments_through_gc_and_cold_restore",
+    "completed_tasks_release_hot_budgets_across_many_tasks_and_reopens",
+    "original_deadline_cancels_a_held_provider_and_keeps_the_unknown_receipt",
+    "original_deadline_reaps_a_started_verifier_before_the_recipe_timeout"
+  ],
+  "rust_workspace": {
+    "harnesses": 167,
+    "passed": 4967,
+    "failed": 0,
+    "ignored": 35,
+    "filtered_harnesses_excluded": 9
+  },
+  "python": {
+    "suites": {
+      "scripts/tests": {
+        "total": 692,
+        "passed": 670,
+        "skipped": 22
+      },
+      "scripts/package_endurance_v3/tests": {
+        "total": 40,
+        "passed": 40,
+        "skipped": 0
+      },
+      "scripts/package_endurance_v4/tests": {
+        "total": 31,
+        "passed": 31,
+        "skipped": 0
+      },
+      "scripts/billing_endurance": {
+        "total": 29,
+        "passed": 29,
+        "skipped": 0
+      }
+    },
+    "reasons": {
+      "native command drain regression uses Linux shell": 1,
+      "native active-writer regression uses Linux shell": 1,
+      "symlink creation unavailable on this host": 1,
+      "bounded native drain uses Linux shell": 1,
+      "real SDK lifecycle requires Linux Harbor": 1,
+      "owned process group uses Linux signals": 2,
+      "real Harbor EnvVar serialization requires Linux runtime": 1,
+      "Harbor SDK is installed in the Linux test runtime": 1,
+      "real Harbor SDK required": 3,
+      "real Harbor constructor requires Linux runtime": 2,
+      "real Harbor start requires Linux runtime": 1,
+      "cgroup proof runs on Linux": 1,
+      "systemd host runs on Linux": 1,
+      "contained child directory is a Linux fixture": 1,
+      "SIGINT watchdog needs a POSIX child": 1,
+      "dangling symlink without Windows privilege": 2,
+      "opt-in real Windows/WSL service-manager boundary": 1
+    }
+  },
+  "earlier_commands": {
+    "n00": "python -B scripts/guide_result_wire_loopback.py --binary $binary --helper $helper --base $base --base-helper $baseHelper --output \"$fresh/n00\"",
+    "n01": "python -B scripts/guide_result_wire_loopback.py --binary $binary --helper $helper --base $base --base-helper $baseHelper --reverse --output \"$fresh/n01\"",
+    "n02": "python -B scripts/guide_result_loopback.py --binary $binary --helper $helper --base $resultBaseline --output \"$fresh/n02\"",
+    "n03": "python -B scripts/guide_stewardship_loopback.py --binary $binary --helper $helper --output \"$fresh/n03\"",
+    "n04": "python -B scripts/guide_learning_loopback.py --binary $binary --helper $helper --output \"$fresh/n04\"",
+    "n05": "python -B scripts/selection_outcomes_loopback.py --binary $binary --output \"$fresh/n05\"",
+    "n06": "python -B scripts/decision_paths_loopback.py --binary $binary --output \"$fresh/n06\"",
+    "n07": "python -B scripts/source_reflection_loopback.py --binary $binary --output \"$fresh/n07\"",
+    "n08": "python -B scripts/visible_line_choices_loopback.py --binary $binary --base $visibleBaseline --output \"$fresh/n08\"",
+    "n09": "python -B scripts/memory_choices_loopback.py --binary $binary --helper $helper --output \"$fresh/n09\"",
+    "n10": "python -B scripts/selection_transfer_loopback.py --binary $binary --output \"$fresh/n10\"",
+    "n11": "python -B scripts/evidence_choices_loopback.py --binary $binary --output \"$fresh/n11\"",
+    "n12": "python -B scripts/final_opportunity_loopback.py --binary $binary --output \"$fresh/n12\"",
+    "n13": "python -B scripts/child_selection_loopback.py --binary $binary --output \"$fresh/n13\"",
+    "n14": "python -B scripts/independent_comparison_loopback.py --binary $binary --output \"$fresh/n14\"",
+    "n15": "python -B scripts/guide_discovery_loopback.py --binary $binary --output \"$fresh/n15\"",
+    "n16": "python -B scripts/context_choices_loopback.py --binary $binary --output \"$fresh/n16\"",
+    "n17": "python -B scripts/save_reply_loopback.py --binary $binary --output \"$fresh/n17\"",
+    "n18": "python -B scripts/agency_loopback.py --binary $binary --adapter $helper --output \"$fresh/n18\"",
+    "n19": "python -B scripts/adaptive_history_loopback.py --binary $binary --adapter $helper --output \"$fresh/n19\"",
+    "n20": "python -B scripts/adaptive_loopback.py --binary $binary --adapter $helper --output \"$fresh/n20\"",
+    "n21": "python -B scripts/pace_loopback.py --binary $binary --adapter $helper --output \"$fresh/n21\"",
+    "n22": "python -B scripts/judgment_loopback.py --binary $binary --output \"$fresh/n22\"",
+    "n23": "python -B scripts/deliberate_loopback.py --binary $binary --output \"$fresh/n23\"",
+    "n24": "python -B scripts/transfer_loopback.py --binary $binary --output \"$fresh/n24\"",
+    "n25": "python -B scripts/route_trial_loopback.py --binary $binary --helper $helper --output \"$fresh/n25\"",
+    "n26": "python -B scripts/route_capacity_loopback.py --binary $binary --output \"$fresh/n26\"",
+    "legacy-scope": "python -B scripts/method_scope_loopback.py --binary $binary --helper $helper --base $scopeBaseline --output \"$fresh/legacy-scope\"",
+    "legacy-transfer": "python -B scripts/method_transfer_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-transfer\"",
+    "legacy-cross": "python -B scripts/method_transfer_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-cross\"",
+    "legacy-method": "python -B scripts/working_method_loopback.py --binary $binary --helper $helper --base $workingBaseline --output \"$fresh/legacy-method\"",
+    "legacy-value": "python -B scripts/method_value_loopback.py --binary $binary --helper $helper --base $valueBaseline --output \"$fresh/legacy-value\"",
+    "legacy-cost": "python -B scripts/method_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/legacy-cost\"",
+    "legacy-rehearsal-dry": "python -B scripts/method_choice_trial.py --binary $binary --helper $helper --output \"$fresh/legacy-rehearsal\"",
+    "prior-trials": "python -B scripts/method_purpose_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-trials\" --base $purposeBaseline",
+    "prior-windows": "python -B scripts/working_windows_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-windows\" --base $purposeBaseline",
+    "prior-cost": "python -B scripts/method_purpose_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-cost\" --base $purposeBaseline",
+    "prior-practice-judgment": "python -B scripts/practice_review_loopback.py --binary $binary --helper $helper --base $practiceBaseline --output \"$fresh/prior-practice-judgment\"",
+    "prior-practice-status": "python -B scripts/investigation_status_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-practice-status\"",
+    "prior-practice-value": "python -B scripts/practice_value_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-practice-value\"",
+    "prior-profile-effort": "python -B scripts/effort_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-profile-effort\" --base $profileBaseline",
+    "prior-profile-cost": "python -B scripts/effort_cost_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-profile-cost\" --base $profileBaseline",
+    "prior-cases-decisions": "python -B scripts/case_decisions_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-cases-decisions\" --base $caseBaseline",
+    "prior-cases-plans": "python -B scripts/reading_plan_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-cases-plans\" --base $caseBaseline",
+    "prior-rules-rules": "python -B scripts/review_rule_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-rules-rules\" --base $ruleBaseline",
+    "prior-rules-context": "python -B scripts/context_handoff_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-rules-context\" --base $ruleBaseline",
+    "prior-lifecycle-lifecycle": "python -B scripts/method_lifecycle_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-lifecycle-lifecycle\" --base $lifecycleBaseline",
+    "prior-lifecycle-spans": "python -B scripts/separate_lines_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-lifecycle-spans\" --base $lifecycleBaseline",
+    "prior-initiative-initiative": "python -B scripts/method_initiative_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-initiative-initiative\" --base $initiativeBaseline",
+    "prior-initiative-ahead": "python -B scripts/evidence_plan_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-initiative-ahead\" --base $initiativeBaseline",
+    "prior-continuity-history": "python -B scripts/public_history_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-continuity-history\"",
+    "prior-continuity-named": "python -B scripts/named_source_trial_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-continuity-named\" --base $continuityBaseline",
+    "prior-continuity-continuity": "python -B scripts/search_continuity_loopback.py --binary $binary --helper $helper --output \"$fresh/prior-continuity-continuity\" --base $continuityBaseline"
+  },
+  "command_inputs": {
+    "binary": "8aa40a4ca93d99c8f7b9eeb88d7a5f0ec38fdf9606e8c147be15666abb3311f2",
+    "helper": "59433018f7d27ff85e867435c6555863f5494a73236a7162bc4b964127354277",
+    "base": "f84b95573a09c73dc8a4a25e6eecd15872afdeb01161fe45e129b9655f4ada9d",
+    "baseHelper": "13be31ea4ad32dc4c5a0cdfc7579d0c54358e822099cd77eafa241f1b85011c9",
+    "fresh": "separate output directory",
+    "workingBaseline": "aff07fe7955be80c70483da2d0db8a3c496da4dc09dbf4770badaa28e2556586",
+    "valueBaseline": "5a877cc02cc3c43ccbbb5a2f1610d4e5101e06ad6a86a385b7c44ab328e22b7e",
+    "scopeBaseline": "97bbb704f84e8a5f1865ab90fe087f7c8b5253b1895271a4cb3214cd10e80510",
+    "purposeBaseline": "b4b7c09b3d8ca501f29329d9362f6db02e4361382cbef0b099f32e5dd712b435",
+    "practiceBaseline": "aad54b938195311335d9da736d7f75ba90e871ebd88cd764a9b88b622d57f223",
+    "profileBaseline": "a6344aaec76c878c8e2a9185bfab4b05dc7c40ff30b276ec4def30c6fba627b0",
+    "caseBaseline": "151f6ef5da45b1365f4ce2391fd6f478de75b26abdb5a7bcde61b918424c3bab",
+    "ruleBaseline": "ec2a8f76547666c3356a764d0e3b07d353973eeaeee7faf39a462dc305bb5e03",
+    "lifecycleBaseline": "9ce3117dd29a92450cae345907dd5de970e36d431c85cceebd152d3a6ec086ec",
+    "initiativeBaseline": "374eb1bbae30ef248f14215408c24a49cc38a0bdec52cafedd0144740e453e80",
+    "continuityBaseline": "9e838049005b7fc632c7644f795306873c34e07f8eb105bdfcfe55de2e579186",
+    "visibleBaseline": "6cc89006b9936c80a836238edc12c42f75d024afda490be6a20bff0670f4b594",
+    "resultBaseline": "b16bb607877fbe8e77d2774cbb6f4561190a2976300d748ace41e9e1d7f7107c"
+  },
+  "compatibility_hash_receipt": "docs/reviews/project-continuity-20270101/CHECKS.json",
+  "historical_run_totals": {
+    "turns_with_summary": 2817,
+    "undelivered_in_summary": 9,
+    "parent_in_summary": 10258,
+    "child_in_summary": 353,
+    "other_native_requests": 42,
+    "other_native_completed": 2,
+    "other_native_failed": 9,
+    "relay_records": 921,
+    "logged_attempts": 10653,
+    "logged_body_bytes": 203388470,
+    "unsettled_relays": 0,
+    "outstanding_reservations": 0,
+    "relay_rejections": 0,
+    "missing_usage": 0,
+    "incomplete_attempts": 0,
+    "other_attempts": 0
+  },
+  "earlier_cases": {
+    "wire": {
+      "run": "n00",
+      "summary_sha256": "f9abd8eb24fa0c11fe264785233fc29f7f55a80fe012f090fefa61460b691786",
+      "order": [
+        "baseline",
+        "new",
+        "feedback"
+      ],
+      "columns": [
+        "label",
+        "previous_bytes",
+        "current_bytes",
+        "with_feedback_bytes"
+      ],
+      "comparison": [
+        [
+          "before",
+          16410,
+          16410,
+          16410
+        ],
+        [
+          "reported",
+          16413,
+          16413,
+          16550
+        ],
+        [
+          "withdrawn",
+          16413,
+          16413,
+          16413
+        ]
+      ],
+      "turns_with_summary": 15,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 48,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 3,
+      "logged_attempts": 48,
+      "logged_body_bytes": 881396,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "wire-reverse": {
+      "run": "n01",
+      "summary_sha256": "9f2ea1de757ed1cf33da32d4adabafcc8c18b97b96bb5e905009557c49433623",
+      "order": [
+        "feedback",
+        "new",
+        "baseline"
+      ],
+      "columns": [
+        "label",
+        "previous_bytes",
+        "current_bytes",
+        "with_feedback_bytes"
+      ],
+      "comparison": [
+        [
+          "before",
+          16410,
+          16410,
+          16410
+        ],
+        [
+          "reported",
+          16413,
+          16413,
+          16550
+        ],
+        [
+          "withdrawn",
+          16413,
+          16413,
+          16413
+        ]
+      ],
+      "turns_with_summary": 15,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 48,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 3,
+      "logged_attempts": 48,
+      "logged_body_bytes": 881396,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "guide_result": {
+      "run": "n02",
+      "summary_sha256": "b0ca6b5865f84ec70d6a186d172111cad75a4d6c4370e23d285732d7087aac5a",
+      "turns_with_summary": 54,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 204,
+      "child_in_summary": 2,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 9,
+      "logged_attempts": 206,
+      "logged_body_bytes": 3989450,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "guide_stewardship": {
+      "run": "n03",
+      "summary_sha256": "0ef3e50c7d621bf8fe34adabeab7d7b54adc29561e95a89d1e4561da497336d2",
+      "turns_with_summary": 102,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 395,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 17,
+      "logged_attempts": 395,
+      "logged_body_bytes": 7420524,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "guide_learning": {
+      "run": "n04",
+      "summary_sha256": "ddfc6d54dda9bdf70765b0dfcd12318cdf44f685cb622777275558157be3e6e2",
+      "turns_with_summary": 39,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 160,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 3,
+      "logged_attempts": 160,
+      "logged_body_bytes": 3102085,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "selection_outcomes": {
+      "run": "n05",
+      "summary_sha256": "c456e72777aac3b20850caab93ca221caa99cba5f84d041b06b6db852a58e8ec",
+      "turns_with_summary": 11,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 66,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 11,
+      "logged_attempts": 66,
+      "logged_body_bytes": 1218938,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "decision_paths": {
+      "run": "n06",
+      "summary_sha256": "980ccf42de6aad4c873107e143eba920eabc3652f7ae4a4eba51775e53113196",
+      "turns_with_summary": 51,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 182,
+      "child_in_summary": 23,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 34,
+      "logged_attempts": 205,
+      "logged_body_bytes": 3264859,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "source_reflection": {
+      "run": "n07",
+      "summary_sha256": "25261e44448a8279bf76a232330549247bdf530f8ac8dbac610721a74551d3cf",
+      "turns_with_summary": 23,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 77,
+      "child_in_summary": 26,
+      "other_native_requests": 4,
+      "other_native_completed": 0,
+      "other_native_failed": 1,
+      "relay_records": 24,
+      "logged_attempts": 107,
+      "logged_body_bytes": 1484123,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "visible_line_choices": {
+      "run": "n08",
+      "summary_sha256": "35e9c2858b36b819bb91f2733810d15af39c4ee5acbe916c9921ad71f769ed6d",
+      "turns_with_summary": 8,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 56,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 8,
+      "logged_attempts": 56,
+      "logged_body_bytes": 1021381,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "memory_choices": {
+      "run": "n09",
+      "summary_sha256": "110cd0c1d1edd2114b7f337e1e0c1c3201a865686db5d2eb590c8dc615a0f68f",
+      "turns_with_summary": 29,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 106,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 2,
+      "logged_attempts": 106,
+      "logged_body_bytes": 1890391,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "selection_transfer": {
+      "run": "n10",
+      "summary_sha256": "d027101c7d616a28c902fa03bc1b1805bb78ba777bbba5c1f356020422c9785e",
+      "turns_with_summary": 32,
+      "undelivered_in_summary": 1,
+      "parent_in_summary": 150,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 17,
+      "logged_attempts": 150,
+      "logged_body_bytes": 2816542,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "evidence_choices": {
+      "run": "n11",
+      "summary_sha256": "ad0df5db348f573307a40856b1bb7a172bf6ce36a08a46ba8e99198bf3bc0790",
+      "turns_with_summary": 37,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 145,
+      "child_in_summary": 43,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 35,
+      "logged_attempts": 188,
+      "logged_body_bytes": 2748351,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "final_opportunity": {
+      "run": "n12",
+      "summary_sha256": "e9ab16ce2117f019ea94a92a6f24871cb34c01e372e840a4205838a323c64137",
+      "turns_with_summary": 15,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 69,
+      "child_in_summary": 0,
+      "other_native_requests": 11,
+      "other_native_completed": 0,
+      "other_native_failed": 3,
+      "relay_records": 18,
+      "logged_attempts": 80,
+      "logged_body_bytes": 1504434,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "child_selection": {
+      "run": "n13",
+      "summary_sha256": "c423a72ad74900e7b1d181941ff5d451c177f4664f5d008791304fe9fc0fae64",
+      "turns_with_summary": 24,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 69,
+      "child_in_summary": 30,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 22,
+      "logged_attempts": 99,
+      "logged_body_bytes": 1289757,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "independent_comparison": {
+      "run": "n14",
+      "summary_sha256": "671ed07623d2f490c2e21dc70ecdecdcbf7e239894935cc84bccd6dea83c0b38",
+      "turns_with_summary": 18,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 57,
+      "child_in_summary": 18,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 16,
+      "logged_attempts": 75,
+      "logged_body_bytes": 1129795,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "guide_discovery": {
+      "run": "n15",
+      "summary_sha256": "ac2ac3b3117fb47432d6b1031e639135a39d5c18ae8b784b54502ad4519af340",
+      "turns_with_summary": 32,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 144,
+      "child_in_summary": 2,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 15,
+      "logged_attempts": 146,
+      "logged_body_bytes": 2750554,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "context_choices": {
+      "run": "n16",
+      "summary_sha256": "734bf44586a6508049e7ea0b3726f02b15e5e9c3a270b55ef66598a2e8e510b2",
+      "turns_with_summary": 16,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 100,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 16,
+      "logged_attempts": 100,
+      "logged_body_bytes": 2035608,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "save_reply": {
+      "run": "n17",
+      "summary_sha256": "2ce39c64ddaeacb2860eb11d4aa2d393cf6a6167d3016be4056cf16adfac647e",
+      "turns_with_summary": 14,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 52,
+      "child_in_summary": 0,
+      "other_native_requests": 19,
+      "other_native_completed": 2,
+      "other_native_failed": 2,
+      "relay_records": 14,
+      "logged_attempts": 71,
+      "logged_body_bytes": 1297681,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "agency": {
+      "run": "n18",
+      "summary_sha256": "69a660a75b84b369654c356067d83cc27a997c44eb2e421be3f03f6e527af871",
+      "turns_with_summary": 94,
+      "undelivered_in_summary": 1,
+      "parent_in_summary": 334,
+      "child_in_summary": 11,
+      "other_native_requests": 3,
+      "other_native_completed": 0,
+      "other_native_failed": 1,
+      "relay_records": 30,
+      "logged_attempts": 348,
+      "logged_body_bytes": 6556800,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "adaptive_history": {
+      "run": "n19",
+      "summary_sha256": "57df2450e0e814ad9f1d7790ddefc09dc7c7d12ab0d3efcc70df12997c9e847c",
+      "turns_with_summary": 25,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 75,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 1,
+      "logged_attempts": 75,
+      "logged_body_bytes": 1538761,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "adaptive": {
+      "run": "n20",
+      "summary_sha256": "84d7c60067756c26407223f6eb05d90c189dbb6503a245477c295e8a0bed6e44",
+      "turns_with_summary": 64,
+      "undelivered_in_summary": 1,
+      "parent_in_summary": 253,
+      "child_in_summary": 30,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 53,
+      "logged_attempts": 283,
+      "logged_body_bytes": 4599491,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "pace": {
+      "run": "n21",
+      "summary_sha256": "611158871262c3c36cb049067537da0ab9710db669624698cd56ffc189899840",
+      "turns_with_summary": 70,
+      "undelivered_in_summary": 1,
+      "parent_in_summary": 223,
+      "child_in_summary": 5,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 34,
+      "logged_attempts": 228,
+      "logged_body_bytes": 4110271,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "judgment": {
+      "run": "n22",
+      "summary_sha256": "bdb18586f7422f1497018d05aa8ef241044c679389e2d113f057b405a796175a",
+      "turns_with_summary": 56,
+      "undelivered_in_summary": 2,
+      "parent_in_summary": 200,
+      "child_in_summary": 11,
+      "other_native_requests": 3,
+      "other_native_completed": 0,
+      "other_native_failed": 1,
+      "relay_records": 44,
+      "logged_attempts": 214,
+      "logged_body_bytes": 3803553,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "deliberate": {
+      "run": "n23",
+      "summary_sha256": "5763dbc91ed1d4f5313aa7bea52ada81569db69c80af91420432ea5747006cdd",
+      "turns_with_summary": 121,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 417,
+      "child_in_summary": 56,
+      "other_native_requests": 2,
+      "other_native_completed": 0,
+      "other_native_failed": 1,
+      "relay_records": 99,
+      "logged_attempts": 475,
+      "logged_body_bytes": 7536026,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "transfer": {
+      "run": "n24",
+      "summary_sha256": "dc1ca9d7943747fc7c9bf96ca9cec861e400101018c3e34c68e1a32b3b5d091d",
+      "turns_with_summary": 62,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 259,
+      "child_in_summary": 20,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 59,
+      "logged_attempts": 279,
+      "logged_body_bytes": 4548796,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "route_trial": {
+      "run": "n25",
+      "summary_sha256": "fa6312ac682b4ec44604a9b74fe6cc9876260d81a5d63349de809514336afdf5",
+      "turns_with_summary": 85,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 280,
+      "child_in_summary": 2,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 11,
+      "logged_attempts": 282,
+      "logged_body_bytes": 5214100,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "route_capacity": {
+      "run": "n26",
+      "summary_sha256": "d146c31c459e9d281f073219dcf09a37f1a863d7b6f09acead0ac6b6476a4ad7",
+      "turns_with_summary": 38,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 134,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 1,
+      "logged_attempts": 134,
+      "logged_body_bytes": 2705306,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "legacy-scope": {
+      "run": "legacy-scope",
+      "summary_sha256": "a1a54e85a185036a88b1070f33749ee8dcf1f91839a48ac367ae05fa5a37cce0",
+      "turns_with_summary": 47,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 152,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 4,
+      "logged_attempts": 152,
+      "logged_body_bytes": 3021388,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "legacy-transfer": {
+      "run": "legacy-transfer",
+      "summary_sha256": "38331790c1b9401eccacbcb8e560b007a15d12cea77caa1710de56ada7ddcf15",
+      "turns_with_summary": 91,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 318,
+      "child_in_summary": 2,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 9,
+      "logged_attempts": 320,
+      "logged_body_bytes": 6199424,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "legacy-cross": {
+      "run": "legacy-cross",
+      "summary_sha256": "77ff06f2dfae8c265387bc2b34e989439a2bc63bbb940944002b3c5b2a0e7eb7",
+      "turns_with_summary": 40,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 143,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 3,
+      "logged_attempts": 143,
+      "logged_body_bytes": 2783549,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "legacy-method": {
+      "run": "legacy-method",
+      "summary_sha256": "c862cc5e314ef8434fe55c22e1ef6b568987898bb1984edbda62673c084cef50",
+      "turns_with_summary": 128,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 428,
+      "child_in_summary": 2,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 16,
+      "logged_attempts": 430,
+      "logged_body_bytes": 8289308,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "legacy-value": {
+      "run": "legacy-value",
+      "summary_sha256": "b43cb5c44999bff3b7a960d38d99a3fdc972fd49738749bc6d6a8796d3363097",
+      "turns_with_summary": 54,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 165,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 5,
+      "logged_attempts": 165,
+      "logged_body_bytes": 3230434,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "legacy-cost": {
+      "run": "legacy-cost",
+      "summary_sha256": "38e371a1d2eb37509df500723aa0b91134e0bd783a56f5960c9e14a376ee437f",
+      "turns_with_summary": 40,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 138,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 3,
+      "logged_attempts": 138,
+      "logged_body_bytes": 2660673,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-trials": {
+      "run": "prior-trials",
+      "summary_sha256": "6743d94fd47ccad683f2c089b15c053afaa3f396db569c986398d9e1bd2d7527",
+      "turns_with_summary": 121,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 406,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 13,
+      "logged_attempts": 406,
+      "logged_body_bytes": 7996455,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-windows": {
+      "run": "prior-windows",
+      "summary_sha256": "de4d9c69b81bdd2a3fbefd7728b42619a5db22dfc2fbea93b97019f274eed97a",
+      "turns_with_summary": 25,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 203,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 25,
+      "logged_attempts": 203,
+      "logged_body_bytes": 4878476,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-cost": {
+      "run": "prior-cost",
+      "summary_sha256": "36adad26c7453e17c7254e91f8e15b12f81751bf4934ba6b969ee25e9c32f2ca",
+      "turns_with_summary": 54,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 196,
+      "child_in_summary": 8,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 4,
+      "logged_attempts": 204,
+      "logged_body_bytes": 3919260,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-continuity-history": {
+      "run": "prior-continuity-history",
+      "summary_sha256": "58df9dca886066dc23d76b7347f8ff8561c158031b91a3c5de21b402a442b51d",
+      "turns_with_summary": 31,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 114,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 3,
+      "logged_attempts": 114,
+      "logged_body_bytes": 2199403,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-continuity-named": {
+      "run": "prior-continuity-named",
+      "summary_sha256": "c7e4b6d7d2e725429530605f8ddfa8b4bbb76cb2000124b5cce42ea8ddec3a42",
+      "turns_with_summary": 54,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 184,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 10,
+      "logged_attempts": 184,
+      "logged_body_bytes": 3613071,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-continuity-continuity": {
+      "run": "prior-continuity-continuity",
+      "summary_sha256": "86097def80a72f80ac200fea13e77a62df215fc87cc41dbbc6a88bbdd0fb47bd",
+      "turns_with_summary": 31,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 130,
+      "child_in_summary": 2,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 16,
+      "logged_attempts": 132,
+      "logged_body_bytes": 2495095,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-initiative-initiative": {
+      "run": "prior-initiative-initiative",
+      "summary_sha256": "c1c9ced5c8ea755990cda33e43e0527c191cb7c8f212d5a258a80a1224624dd4",
+      "turns_with_summary": 73,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 219,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 8,
+      "logged_attempts": 219,
+      "logged_body_bytes": 4331427,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-initiative-ahead": {
+      "run": "prior-initiative-ahead",
+      "summary_sha256": "0cbfb6e899f1f725bba98ce6a6b961840183d1d099a6c508e129faaf1a0b76e5",
+      "turns_with_summary": 46,
+      "undelivered_in_summary": 1,
+      "parent_in_summary": 118,
+      "child_in_summary": 2,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 12,
+      "logged_attempts": 120,
+      "logged_body_bytes": 2831903,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-lifecycle-lifecycle": {
+      "run": "prior-lifecycle-lifecycle",
+      "summary_sha256": "adf10e86ed849a74965e7ace24b3fdd57a0304d26a73c5ef635e4d11a1df528e",
+      "turns_with_summary": 70,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 223,
+      "child_in_summary": 4,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 7,
+      "logged_attempts": 227,
+      "logged_body_bytes": 4553385,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-lifecycle-spans": {
+      "run": "prior-lifecycle-spans",
+      "summary_sha256": "c5b81e4e190e298e6c0454671f0ec0d2a6cb3654d933b17d2ce02209c7904088",
+      "turns_with_summary": 28,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 119,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 28,
+      "logged_attempts": 119,
+      "logged_body_bytes": 2699798,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-rules-rules": {
+      "run": "prior-rules-rules",
+      "summary_sha256": "70c1d0a73c09d2ac516c56f04a983e1e6d2527c7def7964bb895ae12e75e98cc",
+      "turns_with_summary": 124,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 431,
+      "child_in_summary": 30,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 7,
+      "logged_attempts": 461,
+      "logged_body_bytes": 8956662,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-rules-context": {
+      "run": "prior-rules-context",
+      "summary_sha256": "297975799216e7c9371f32fe0dddaab317cacd7f05bd9b8adeda61b4a1ccf177",
+      "turns_with_summary": 37,
+      "undelivered_in_summary": 1,
+      "parent_in_summary": 118,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 25,
+      "logged_attempts": 118,
+      "logged_body_bytes": 2778660,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-cases-decisions": {
+      "run": "prior-cases-decisions",
+      "summary_sha256": "d3d4ced9d2ec6d9c1d74f38d57d3fb35636bea3171e3e8fee3816786e9f809fe",
+      "turns_with_summary": 78,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 266,
+      "child_in_summary": 10,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 10,
+      "logged_attempts": 276,
+      "logged_body_bytes": 5334364,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-cases-plans": {
+      "run": "prior-cases-plans",
+      "summary_sha256": "d136203d72d5c594284895f8c8ad4b93e689e30236f5cd84db6e7f32cd354e50",
+      "turns_with_summary": 68,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 425,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 68,
+      "logged_attempts": 425,
+      "logged_body_bytes": 10394621,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-profile-effort": {
+      "run": "prior-profile-effort",
+      "summary_sha256": "77f27f01fb9aec5e9a5d88f15f847ee180214e32197de678a6f45b846beb3155",
+      "turns_with_summary": 72,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 252,
+      "child_in_summary": 6,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 11,
+      "logged_attempts": 258,
+      "logged_body_bytes": 4924297,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-profile-cost": {
+      "run": "prior-profile-cost",
+      "summary_sha256": "8be992695df41f4cc6cfafe5691f5398c3c6a644a71d4f7b0bdcb2b519124bd6",
+      "turns_with_summary": 77,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 282,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 6,
+      "logged_attempts": 282,
+      "logged_body_bytes": 5625900,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-practice-judgment": {
+      "run": "prior-practice-judgment",
+      "summary_sha256": "e35d0404e88d7fe837c89abb156dc81afa4ef64d2f1129f063e6bbf6e6bc9d63",
+      "turns_with_summary": 114,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 373,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 9,
+      "logged_attempts": 373,
+      "logged_body_bytes": 7453374,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-practice-value": {
+      "run": "prior-practice-value",
+      "summary_sha256": "82691a5e4355fa8de1a850032ed68505b191fffbbf87fe054b9fe943fb3bf5fe",
+      "turns_with_summary": 125,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 415,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 8,
+      "logged_attempts": 415,
+      "logged_body_bytes": 8204136,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "prior-practice-status": {
+      "run": "prior-practice-status",
+      "summary_sha256": "4050329592ac2e2404b4172f48eac006d7a428b9c225125ebf308c2b4bb2b7a3",
+      "turns_with_summary": 17,
+      "undelivered_in_summary": 1,
+      "parent_in_summary": 47,
+      "child_in_summary": 8,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 6,
+      "logged_attempts": 55,
+      "logged_body_bytes": 943312,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    },
+    "legacy-rehearsal-dry": {
+      "run": "legacy-rehearsal",
+      "summary_sha256": "2c10e16a5e8a93d936c6295940cf0d90ef6aad3271d7de5813162ca9ec4fc53f",
+      "external_requests": 0,
+      "turns_with_summary": 22,
+      "undelivered_in_summary": 0,
+      "parent_in_summary": 90,
+      "child_in_summary": 0,
+      "other_native_requests": 0,
+      "other_native_completed": 0,
+      "other_native_failed": 0,
+      "relay_records": 6,
+      "logged_attempts": 90,
+      "logged_body_bytes": 1729726,
+      "unsettled_relays": 0,
+      "outstanding_reservations": 0,
+      "relay_rejections": 0,
+      "missing_usage": 0,
+      "incomplete_attempts": 0,
+      "other_attempts": 0
+    }
+  },
+  "usage_boundary": "local scripted HTTP only, no external usage or billing claims",
+  "external_model_requests": 0,
+  "scripted_responder": true,
+  "matched_previous_turns": {
+    "verified_groups": 53,
+    "pairs": {
+      "groups": 53,
+      "turns": 2817,
+      "requests": 10611,
+      "body_then": 202612527,
+      "body_now": 202612491,
+      "same_role_tool_size_card_names_and_body_size": 10597
+    },
+    "changed_size_examples": {
+      "guide_result/fail/first": {
+        "failed_tool": "verify.run",
+        "condition": "temporary_directory_length",
+        "prior_output_bytes": 1026,
+        "current_output_bytes": 1023,
+        "packet_deltas": [
+          -6,
+          -6
+        ]
+      },
+      "guide_result/fail/recheck": {
+        "failed_tool": "verify.run",
+        "condition": "temporary_directory_length",
+        "prior_output_bytes": 1026,
+        "current_output_bytes": 1023,
+        "packet_deltas": [
+          -3,
+          -3
+        ]
+      },
+      "save_reply/binary/list": {
+        "failed_tool": "task.notes",
+        "condition": "ineligible_reply_diagnostic",
+        "prior_output_bytes": 150,
+        "current_output_bytes": 165,
+        "packet_deltas": [
+          15,
+          15
+        ]
+      },
+      "legacy-method/checks/failure": {
+        "failed_tool": "verify.run",
+        "condition": "temporary_directory_length",
+        "prior_output_bytes": 1038,
+        "current_output_bytes": 1035,
+        "packet_deltas": [
+          -6,
+          -6
+        ]
+      },
+      "legacy-method/checks/recheck": {
+        "failed_tool": "verify.run",
+        "condition": "temporary_directory_length",
+        "prior_output_bytes": 1038,
+        "current_output_bytes": 1035,
+        "packet_deltas": [
+          -6,
+          -6
+        ]
+      },
+      "prior-initiative-initiative/process/verify": {
+        "failed_tool": "verify.run",
+        "condition": "temporary_directory_length",
+        "prior_output_bytes": 1038,
+        "current_output_bytes": 1035,
+        "packet_deltas": [
+          -6,
+          -6
+        ]
+      },
+      "prior-practice-status/failed-check/test": {
+        "failed_tool": "verify.run",
+        "condition": "temporary_directory_length",
+        "prior_output_bytes": 1053,
+        "current_output_bytes": 1050,
+        "packet_deltas": [
+          -6,
+          -6
+        ]
+      }
+    },
+    "totals": {
+      "temporary_directory_length_packets": 12,
+      "temporary_directory_length_bytes": -66,
+      "ineligible_reply_diagnostic_packets": 2,
+      "ineligible_reply_diagnostic_bytes": 30
+    },
+    "comparison_scope": "Only turns with saved summaries. Matching answer, tools, grants, writes, requests, delivery, packet role, tool table length and card names. Body lengths compared separately. No full payload equality claim."
+  },
+  "historical_stops": {
+    "counts": {
+      "current_result_unconfirmed": 11,
+      "cumulative_budget": 3,
+      "cancelled": 4
+    },
+    "records": [
+      {
+        "group": "adaptive",
+        "example": "recovery/partial-rejected",
+        "has_turn_summary": true,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      },
+      {
+        "group": "agency",
+        "example": "late-change",
+        "has_turn_summary": false,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      },
+      {
+        "group": "agency",
+        "example": "stale/2-stale",
+        "has_turn_summary": true,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      },
+      {
+        "group": "deliberate",
+        "example": "reply-race",
+        "has_turn_summary": false,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      },
+      {
+        "group": "final_opportunity",
+        "example": "binary/mixed/invalid",
+        "has_turn_summary": false,
+        "observed": "turn_failed",
+        "condition": "cumulative_budget"
+      },
+      {
+        "group": "final_opportunity",
+        "example": "binary/saves/no-save/save",
+        "has_turn_summary": false,
+        "observed": "turn_failed",
+        "condition": "cumulative_budget"
+      },
+      {
+        "group": "final_opportunity",
+        "example": "binary/saves/task-only/save",
+        "has_turn_summary": false,
+        "observed": "turn_failed",
+        "condition": "cumulative_budget"
+      },
+      {
+        "group": "judgment",
+        "example": "late-change",
+        "has_turn_summary": false,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      },
+      {
+        "group": "judgment",
+        "example": "renewal/narrow",
+        "has_turn_summary": true,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      },
+      {
+        "group": "judgment",
+        "example": "renewal/stale",
+        "has_turn_summary": true,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      },
+      {
+        "group": "pace",
+        "example": "mixed/cancel",
+        "has_turn_summary": true,
+        "observed": "turn_cancelled",
+        "condition": "cancelled"
+      },
+      {
+        "group": "prior-initiative-ahead",
+        "example": "cancel/cancel",
+        "has_turn_summary": true,
+        "observed": "turn_cancelled",
+        "condition": "cancelled"
+      },
+      {
+        "group": "prior-practice-status",
+        "example": "interrupted/paused",
+        "has_turn_summary": true,
+        "observed": "turn_cancelled",
+        "condition": "cancelled"
+      },
+      {
+        "group": "prior-rules-context",
+        "example": "interrupted/canceled",
+        "has_turn_summary": true,
+        "observed": "turn_cancelled",
+        "condition": "cancelled"
+      },
+      {
+        "group": "save_reply",
+        "example": "before-delivery-refuse",
+        "has_turn_summary": false,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      },
+      {
+        "group": "save_reply",
+        "example": "before-save-refuse",
+        "has_turn_summary": false,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      },
+      {
+        "group": "selection_transfer",
+        "example": "renewal/unconfirmed",
+        "has_turn_summary": true,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      },
+      {
+        "group": "source_reflection",
+        "example": "source-change/changed",
+        "has_turn_summary": false,
+        "observed": "turn_failed",
+        "condition": "current_result_unconfirmed"
+      }
+    ]
+  },
+  "historical_lookup_statistics": {
+    "catalog": {
+      "match": 1619,
+      "no_catalog": 762,
+      "no_match": 165
+    },
+    "placement": {
+      "included": 1608,
+      "not_proposed": 938
+    },
+    "combinations": {
+      "match/included": 1607,
+      "no_catalog/not_proposed": 762,
+      "no_match/not_proposed": 164,
+      "match/not_proposed": 12,
+      "no_match/included": 1
+    },
+    "responses": {
+      "direct_search_available": 2546,
+      "alternate": 1,
+      "started": 2546,
+      "consumed": 2546,
+      "included_acknowledged": 1608,
+      "included_then_search_calls": 433,
+      "not_proposed_acknowledged": 938,
+      "not_proposed_then_search_calls": 12
+    },
+    "timings_micros": {
+      "n": 2546,
+      "median": 1085,
+      "p95": 1770,
+      "maximum": 17008
+    }
+  },
+  "new_observations": {
+    "per_order": {
+      "counts": {
+        "native_sessions": 130,
+        "child_requests": 2,
+        "acknowledged_starts": 518,
+        "learning_receipts": 16,
+        "model_started": 520,
+        "draft_opportunities": 16,
+        "drafts_accepted": 7,
+        "local_note_events": 66,
+        "withdrawn_balance_visible": 4,
+        "opening_prices": 3,
+        "active_balance_visible": 5,
+        "private_conclusions": 6,
+        "drafts_refused": 6
+      },
+      "learning_requested": {
+        "test_batch_related": 1,
+        "withdraw_trial": 9,
+        "test_named_first": 11,
+        "test_direct_related": 1
+      },
+      "learning_changed": {
+        "test_batch_related": 1,
+        "withdraw_trial": 8,
+        "test_named_first": 6,
+        "test_direct_related": 1
+      },
+      "tool_starts": {
+        "fs.read": 187,
+        "task.notes": 127,
+        "project.memory": 65,
+        "search.grep": 11,
+        "fs.write": 1,
+        "research.request": 1
+      },
+      "tool_successes": {
+        "fs.read": 187,
+        "task.notes": 118,
+        "project.memory": 65,
+        "search.grep": 11,
+        "research.request": 1
+      },
+      "ended_without_delivery": [
+        {
+          "example": "cancel/cancel",
+          "terminal": "turn_cancelled",
+          "learning_checkpoints": 1
+        },
+        {
+          "example": "stale/missing",
+          "terminal": "turn_failed",
+          "learning_checkpoints": 0
+        }
+      ],
+      "publication_cards": {
+        "compare_wording": 12,
+        "inspect_local": 2,
+        "private_choice": 12,
+        "compare_versions": 5,
+        "same_wording_and_sources": 1
+      },
+      "projected_cards": {
+        "project_memory_lead": {
+          "count": 106,
+          "largest": 768,
+          "budget": 768
+        },
+        "guide_learning": {
+          "count": 31,
+          "largest": 1493,
+          "budget": 3072
+        },
+        "publication_review": {
+          "count": 32,
+          "largest": 493,
+          "budget": 768
+        },
+        "memory_watch": {
+          "count": 4,
+          "largest": 630,
+          "budget": 1024
+        }
+      }
+    },
+    "both_orders_discovery": {
+      "catalog": {
+        "match": 212,
+        "no_catalog": 48
+      },
+      "placement": {
+        "included": 212,
+        "not_proposed": 48
+      },
+      "combinations": {
+        "match/included": 212,
+        "no_catalog/not_proposed": 48
+      },
+      "responses": {
+        "direct_search_available": 260,
+        "alternate": 0,
+        "started": 260,
+        "consumed": 260,
+        "included_acknowledged": 212,
+        "not_proposed_acknowledged": 48,
+        "included_then_search_calls": 46
+      },
+      "timings_micros": {
+        "n": 260,
+        "median": 1131,
+        "p95": 1584,
+        "maximum": 1939
+      }
+    }
+  },
+  "within_transport_prefixes": {
+    "pairs": {
+      "within_parent": {
+        "pairs": 387,
+        "tools_changed": 90,
+        "prefix_floor_total": 1095680,
+        "prefix_at_least_1k": 387,
+        "prefix_at_least_4k": 126,
+        "same_tool_names_changed_wire": 16,
+        "different_tool_names": 74,
+        "same_names_changed_size": 16
+      },
+      "between_turns": {
+        "pairs": 106,
+        "tools_changed": 61,
+        "prefix_floor_total": 125952,
+        "prefix_at_least_1k": 106,
+        "prefix_at_least_4k": 0,
+        "same_tool_names_changed_wire": 0,
+        "different_tool_names": 61
+      },
+      "parent_to_child": {
+        "pairs": 1,
+        "tools_changed": 1,
+        "prefix_floor_total": 0,
+        "prefix_at_least_1k": 0,
+        "prefix_at_least_4k": 0,
+        "same_tool_names_changed_wire": 0,
+        "different_tool_names": 1
+      },
+      "child_to_child": {
+        "pairs": 1,
+        "tools_changed": 0,
+        "prefix_floor_total": 0,
+        "prefix_at_least_1k": 0,
+        "prefix_at_least_4k": 0,
+        "same_tool_names_changed_wire": 0,
+        "different_tool_names": 0
+      },
+      "child_to_parent": {
+        "pairs": 1,
+        "tools_changed": 1,
+        "prefix_floor_total": 0,
+        "prefix_at_least_1k": 0,
+        "prefix_at_least_4k": 0,
+        "same_tool_names_changed_wire": 0,
+        "different_tool_names": 1
+      }
+    },
+    "membership_symmetric_difference": {
+      "within_parent": {
+        "search.grep": 68,
+        "context.manage": 52
+      },
+      "between_turns": {
+        "search.grep": 60,
+        "context.manage": 42,
+        "fs.write": 2,
+        "research.request": 1
+      }
+    },
+    "lower_bound_histograms": {
+      "within_parent_changed": {
+        "1024": 48,
+        "2048": 31,
+        "3072": 7,
+        "4096": 4
+      },
+      "within_parent_stable": {
+        "2048": 59,
+        "5120": 76,
+        "6144": 9,
+        "1024": 79,
+        "3072": 37,
+        "4096": 27,
+        "7168": 7,
+        "8192": 3
+      },
+      "between_turns_changed": {
+        "1024": 47,
+        "2048": 11,
+        "3072": 3
+      },
+      "between_turns_stable": {
+        "1024": 45
+      },
+      "parent_to_child_changed": {
+        "0": 1
+      },
+      "child_to_child_stable": {
+        "0": 1
+      },
+      "child_to_parent_changed": {
+        "0": 1
+      }
+    }
+  },
+  "delivery_receipts": {
+    "EDITS.json": "b526aaf6e8144f46d4e66b487fc3d4c9e46ae259e45076dd45c348f4dd2a61e1",
+    "PUBLICATIONS.json": "ec895a7333d496e5d24080e46aeb890d3ee6c2297412da82621e7d20b15d2db4",
+    "LIFECYCLE.json": "537a0911f2de578a47fa0f92844e25975827f21c965826c0567fa0f6d976765a"
+  },
+  "locations": {
+    "crates/agent-contracts/src/task_notes.rs": {
+      "ManageLearning {": 598,
+      "fn validate_draft": 724,
+      "pub fn decision_finding": 972
+    },
+    "crates/agent-compose/src/lib.rs": {
+      "with_learning_review(": 1538
+    },
+    "crates/agent-runtime/src/services.rs": {
+      "fn learning_review(": 1211
+    },
+    "crates/agent-runtime/src/actor/project_memory.rs": {
+      "let plain_page": 1010,
+      "metadata[\"plain_findings\"]": 1152
+    },
+    "crates/agent-runtime/src/actor/project_memory/reconciliation.rs": {
+      "fn plain_finding": 14,
+      "fn inspect_local": 131,
+      "async fn confirm": 169,
+      "fn from_page": 201,
+      "fn reviewed(": 275,
+      "fn review_publications": 392
+    },
+    "crates/agent-runtime/src/actor/project_memory/learning.rs": {
+      "fn reviewed_pair": 417,
+      "self.review_publications": 879
+    },
+    "crates/agent-runtime/src/actor/project_memory/watch.rs": {
+      "[\"original_files\"]": 125,
+      "let review = if self.services.learning_review()": 287
+    },
+    "crates/agent-runtime/src/actor/project_memory/guide/controls.rs": {
+      "fn trial_invitation": 270,
+      "decisions_saved_after_edits": 331,
+      "fn prepare_learning_control": 710
+    },
+    "crates/agent-runtime/src/actor/project_memory/guide/controls/delivery.rs": {
+      "fn offer_trial_draft": 17,
+      "fn begin_trial_accounting": 101,
+      "fn record_trial_delivery": 209
+    },
+    "crates/agent-runtime/src/actor/task_notes.rs": {
+      "fn take_guide_reply": 133,
+      "fn prepare_note_change": 368,
+      "pair.confirm": 832,
+      "turn.begin_trial_accounting": 1081
+    },
+    "crates/agent-runtime/src/execution/task_notes/guide_outcomes/trials/work.rs": {
+      "fn distinct_charges": 62,
+      "fn record_read_trial_charge": 102,
+      "fn decision_balance": 183
+    },
+    "crates/agent-runtime/src/actor/turn.rs": {
+      "self.take_guide_reply()": 1047,
+      "turn.record_route_after_commit": 3759
+    }
+  },
+  "totals_per_order": {
+    "primary": {
+      "turns": 130,
+      "parent": 518,
+      "children": 2,
+      "body_bytes": 10118483,
+      "child_bytes": 5652,
+      "absent": 2
+    },
+    "repeat": {
+      "turns": 130,
+      "parent": 518,
+      "children": 2,
+      "body_bytes": 10118483,
+      "child_bytes": 5652,
+      "absent": 2
+    }
+  },
+  "additional_regressions": {
+    "extra-watch": {
+      "sha256": "ca442c464b501cc540681f3c78412fef7d78d693275fd494751e871919d670cc",
+      "scripted": true,
+      "external_requests": 0,
+      "results": {
+        "auto": {
+          "turns": 4,
+          "requests": 15
+        },
+        "watch": {
+          "turns": 9,
+          "requests": 33
+        }
+      }
+    },
+    "extra-decisions": {
+      "sha256": "38ce97017e594dd11c72199c72c48bf46b60d96183b442bce72957897bcb02f9",
+      "scripted": true,
+      "external_requests": 0,
+      "results": {
+        "auto": {
+          "turns": 4,
+          "requests": 15
+        },
+        "watch": {
+          "turns": 9,
+          "requests": 33
+        },
+        "decision": {
+          "turns": 9,
+          "requests": 33
+        }
+      }
+    },
+    "extra-handoff": {
+      "sha256": "8f72578449f733d176e21c89a7ff75035d74c69fb290cd34dc573e120fd7b075",
+      "scripted": true,
+      "external_requests": 0,
+      "results": {
+        "invalid": {
+          "requests": 5,
+          "rejected_bad_selection": true,
+          "rejected_answer_published": false,
+          "anchor_changed": false
+        },
+        "input_limits": {
+          "53750": {
+            "reservation": 21503,
+            "body_bytes": 17407,
+            "handoff": false,
+            "turn_completed": true
+          },
+          "54200": {
+            "reservation": 21920,
+            "body_bytes": 17824,
+            "handoff": true,
+            "turn_completed": true
+          }
+        }
+      }
+    }
+  },
+  "current_commands": [
+    "cargo test --locked --offline -j 1 -p agent-workspace -p agent-contracts --lib project_memory -- --test-threads 2",
+    "cargo test --offline --locked -j 2 -p agent-runtime --lib -- --test-threads 2 guide_ publication_review watch_ research::review search_continuity investigation_status task_note",
+    "cargo test --offline --locked -j 2 -p agent-contracts --lib task_notes -- --test-threads 2",
+    "cargo build --offline -j 1 --locked -p agent-tui --bin agent-session",
+    "cargo build --offline -j 1 --manifest-path ../adapter/Cargo.toml --locked",
+    "python -B scripts/learning_review_loopback.py --binary $binary --helper $helper --output \"$fresh/order-primary-edits\" --base $base",
+    "python -B scripts/publication_review_loopback.py --binary $binary --helper $helper --output \"$fresh/order-primary-publications\" --base $base",
+    "python -B scripts/learning_lifecycle_loopback.py --binary $binary --helper $helper --output \"$fresh/order-primary-lifecycle\"",
+    "python -B scripts/learning_review_loopback.py --binary $binary --helper $helper --output \"$fresh/order-repeat-edits\" --base $base --reverse",
+    "python -B scripts/publication_review_loopback.py --binary $binary --helper $helper --output \"$fresh/order-repeat-publications\" --base $base --reverse",
+    "python -B scripts/learning_lifecycle_loopback.py --binary $binary --helper $helper --output \"$fresh/order-repeat-lifecycle\" --reverse",
+    "python -B scripts/memory_watch_loopback.py --binary $binary --output \"$fresh/extra-watch\"",
+    "python -B scripts/memory_watch_loopback.py --binary $binary --output \"$fresh/extra-decisions\" --decisions",
+    "python -B scripts/task_handoff_loopback.py --binary $binary --output \"$fresh/extra-handoff\"",
+    "cargo clippy --workspace --all-targets --offline --locked -j 1 -- -D warnings",
+    "cargo fmt --all -- --check",
+    "python -B scripts/ci_shard_consistency.py",
+    "cargo check -p agent-host --all-targets --locked --offline -j 1",
+    "cargo build --workspace --locked --offline -j 1",
+    "cargo test --workspace --no-fail-fast --locked --offline -j 1 -- --test-threads 2",
+    "python -B -m unittest discover -s scripts/tests -v",
+    "python -B -m unittest discover -s scripts/package_endurance_v3/tests -v",
+    "python -B -m unittest discover -s scripts/package_endurance_v4/tests -v",
+    "python -B -m unittest discover -s scripts/billing_endurance -v",
+    "python -B scripts/doc_consistency.py"
+  ],
+  "toolchain": {
+    "platform": "Windows",
+    "rustc": "1.97.1",
+    "python": "3.12.3",
+    "node": "22.22.1",
+    "node_sha256": "923a41f268ab49ede2e3363fbdd9e790609e385c6f3ca880b4ee9a56a8133e5a",
+    "fixture_lock_sha256": "f873b679b8bc6bd8fe1e04f919cfb4d119112b6563b4abde2acb9c16ea7b7378"
+  },
+  "validation_inputs": {
+    "prior_source_manifest": "6776d1829711cb7746097ef2e7568ee3267c8b2b253d8813523865d06d20703e",
+    "fresh_checkout_matches_final_sources": true,
+    "selected_files_match": true
+  }
+}

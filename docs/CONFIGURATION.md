@@ -285,6 +285,33 @@ conditional calculation. Indistinguishable rounding choices suppress
 the numbers. Neither arithmetic nor recall establishes business validity.
 See [inquiry and rule examples](AGENT_RUNTIME_SESSION.md#保存待查问题并在恢复时复核).
 
+### Reviewing learning costs and published findings
+
+`FOCUS_AGENT_LEARNING_REVIEW=1` enables optional review on checkpointed
+autonomous inspections in a shared named project. Use
+`FOCUS_AGENT_MEMORY_AUTONOMY=1`, `FOCUS_AGENT_DECISION_NOTES=deliberate`
+and `FOCUS_AGENT_EFFORT_GUIDANCE=adaptive` or `detailed` with an identifiable
+serving profile and resource version checks. Other values keep review off.
+
+- An explicit `task.notes` list can offer `reply_with` for one read-trial
+  action. An accompanying `reply` enters ordinary review only after a
+  successful local checkpoint. The owner's optional `decision_balance`
+  counts comparable retained attempts and completed isolated edits.
+  The total excludes independent inspections of the list and unknown
+  work. It conveys no approval, grade or cash estimate. Older snapshots
+  with no edit receipts have no measured balance. Keep a backup before
+  downgrading a session with new receipts.
+- A complete search page of plain source findings may produce
+  `publication_review` for a pair with the same file scope. A new
+  `decision` can use the displayed candidate together with direct, current
+  whole-file reads. No archive setting is required. Existing watched
+  findings on the same versions can be inspected first. A watched change
+  can show all original paths and, after fresh reads, a private revision
+  option. Shared writes still require separate authorization.
+
+See [read trial accounting](AGENT_RUNTIME_SESSION.md#判断读取试验有没有省下决策)
+and [source comparisons](AGENT_RUNTIME_SESSION.md#比较引用同一组文件的发布).
+
 ### Retained project revisions
 
 `FOCUS_AGENT_PROJECT_EVOLUTION=1` lets a named project retain the

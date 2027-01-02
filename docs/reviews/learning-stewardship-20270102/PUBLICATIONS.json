@@ -1,0 +1,379 @@
+{
+  "base_commit": "ae030385ff7a9bde4664da528bb67788edbf6406",
+  "source": "f46c1cd0784006e8ed4ce60a3715e3dd07723632",
+  "scripted": true,
+  "external_model_calls": 0,
+  "matching_outcomes_and_packet_counts": true,
+  "runs": {
+    "primary": {
+      "record_sha256": "48fc7c5d2b1122b5180506177ec8cf82f2465999c90e69dbdbb9c3ec8e79ada9",
+      "reverse": false,
+      "wire_prefix": {
+        "totals": {
+          "requests": 226,
+          "subsequent": 214,
+          "changed_tool_schemas": 0,
+          "changed_settings": 0,
+          "prefix_min_bytes": 612352,
+          "prefix_at_least_1KiB": 214
+        },
+        "per_transport": {
+          "baseline": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 36864,
+            "prefix_at_least_1KiB": 13
+          },
+          "capacity": {
+            "requests": 32,
+            "subsequent": 31,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 94208,
+            "prefix_at_least_1KiB": 31
+          },
+          "different-claims": {
+            "requests": 34,
+            "subsequent": 33,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 96256,
+            "prefix_at_least_1KiB": 33
+          },
+          "different-files": {
+            "requests": 19,
+            "subsequent": 18,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 53248,
+            "prefix_at_least_1KiB": 18
+          },
+          "existing": {
+            "requests": 19,
+            "subsequent": 18,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 53248,
+            "prefix_at_least_1KiB": 18
+          },
+          "identical": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 36864,
+            "prefix_at_least_1KiB": 13
+          },
+          "more": {
+            "requests": 19,
+            "subsequent": 18,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 51200,
+            "prefix_at_least_1KiB": 18
+          },
+          "navigation": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 30720,
+            "prefix_at_least_1KiB": 13
+          },
+          "off": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 36864,
+            "prefix_at_least_1KiB": 13
+          },
+          "partial": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 36864,
+            "prefix_at_least_1KiB": 13
+          },
+          "scope": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 32768,
+            "prefix_at_least_1KiB": 13
+          },
+          "three": {
+            "requests": 19,
+            "subsequent": 18,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 53248,
+            "prefix_at_least_1KiB": 18
+          }
+        }
+      },
+      "turns": 45,
+      "parent": 226,
+      "children": 0,
+      "body_bytes": 4312036,
+      "child_bytes": 0,
+      "absent": 0,
+      "approvals": {
+        "project.memory": 26
+      }
+    },
+    "repeat": {
+      "record_sha256": "252b9bba3d997441bb89294a13fd89acebb4dabcaf5fa367a09e01e11b6c3848",
+      "reverse": true,
+      "wire_prefix": {
+        "totals": {
+          "requests": 226,
+          "subsequent": 214,
+          "changed_tool_schemas": 0,
+          "changed_settings": 0,
+          "prefix_min_bytes": 612352,
+          "prefix_at_least_1KiB": 214
+        },
+        "per_transport": {
+          "baseline": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 36864,
+            "prefix_at_least_1KiB": 13
+          },
+          "capacity": {
+            "requests": 32,
+            "subsequent": 31,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 94208,
+            "prefix_at_least_1KiB": 31
+          },
+          "different-claims": {
+            "requests": 34,
+            "subsequent": 33,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 96256,
+            "prefix_at_least_1KiB": 33
+          },
+          "different-files": {
+            "requests": 19,
+            "subsequent": 18,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 53248,
+            "prefix_at_least_1KiB": 18
+          },
+          "existing": {
+            "requests": 19,
+            "subsequent": 18,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 53248,
+            "prefix_at_least_1KiB": 18
+          },
+          "identical": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 36864,
+            "prefix_at_least_1KiB": 13
+          },
+          "more": {
+            "requests": 19,
+            "subsequent": 18,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 51200,
+            "prefix_at_least_1KiB": 18
+          },
+          "navigation": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 30720,
+            "prefix_at_least_1KiB": 13
+          },
+          "off": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 36864,
+            "prefix_at_least_1KiB": 13
+          },
+          "partial": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 36864,
+            "prefix_at_least_1KiB": 13
+          },
+          "scope": {
+            "requests": 14,
+            "subsequent": 13,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 32768,
+            "prefix_at_least_1KiB": 13
+          },
+          "three": {
+            "requests": 19,
+            "subsequent": 18,
+            "changed_tool_schemas": 0,
+            "changed_settings": 0,
+            "prefix_min_bytes": 53248,
+            "prefix_at_least_1KiB": 18
+          }
+        }
+      },
+      "turns": 45,
+      "parent": 226,
+      "children": 0,
+      "body_bytes": 4312036,
+      "child_bytes": 0,
+      "absent": 0,
+      "approvals": {
+        "project.memory": 26
+      }
+    }
+  },
+  "data": {
+    "binary": "8aa40a4ca93d99c8f7b9eeb88d7a5f0ec38fdf9606e8c147be15666abb3311f2",
+    "base": "f84b95573a09c73dc8a4a25e6eecd15872afdeb01161fe45e129b9655f4ada9d",
+    "helper": "59433018f7d27ff85e867435c6555863f5494a73236a7162bc4b964127354277",
+    "scripted": true,
+    "cases": {
+      "different-claims": {
+        "turns": 7,
+        "requests": 34,
+        "approvals": 2,
+        "bytes": 640042,
+        "tools": 27,
+        "reviews": 7,
+        "current_alert": "cobalt",
+        "restored_publications": 2,
+        "refused": 3,
+        "source_revised": false
+      },
+      "different-files": {
+        "turns": 4,
+        "requests": 19,
+        "approvals": 2,
+        "bytes": 361450,
+        "tools": 15,
+        "reviews": 4,
+        "current_alert": "jade",
+        "restored_publications": 2,
+        "refused": 0,
+        "source_revised": true
+      },
+      "identical": {
+        "turns": 3,
+        "requests": 14,
+        "approvals": 2,
+        "bytes": 262603,
+        "tools": 11,
+        "reviews": 3,
+        "advice_count": 1
+      },
+      "navigation": {
+        "turns": 3,
+        "requests": 14,
+        "approvals": 2,
+        "bytes": 246045,
+        "tools": 8,
+        "reviews": 3,
+        "distinct_ranges": 2
+      },
+      "existing": {
+        "turns": 4,
+        "requests": 19,
+        "approvals": 2,
+        "bytes": 367161,
+        "tools": 16,
+        "reviews": 3,
+        "originals_retained": 1
+      },
+      "capacity": {
+        "turns": 4,
+        "requests": 32,
+        "approvals": 2,
+        "bytes": 673717,
+        "tools": 28,
+        "reviews": 3,
+        "originals_retained": 16
+      },
+      "scope": {
+        "turns": 3,
+        "requests": 14,
+        "approvals": 2,
+        "bytes": 254933,
+        "tools": 10,
+        "reviews": 3,
+        "advice_count": 0
+      },
+      "three": {
+        "turns": 4,
+        "requests": 19,
+        "approvals": 3,
+        "bytes": 360345,
+        "tools": 15,
+        "reviews": 4,
+        "advice_count": 0
+      },
+      "more": {
+        "turns": 4,
+        "requests": 19,
+        "approvals": 3,
+        "bytes": 358179,
+        "tools": 15,
+        "reviews": 4,
+        "advice_count": 0
+      },
+      "partial": {
+        "turns": 3,
+        "requests": 14,
+        "approvals": 2,
+        "bytes": 262853,
+        "tools": 11,
+        "reviews": 3,
+        "advice_count": 1
+      },
+      "baseline": {
+        "turns": 3,
+        "requests": 14,
+        "approvals": 2,
+        "bytes": 262354,
+        "tools": 11,
+        "reviews": 3,
+        "advice_count": 0
+      },
+      "off": {
+        "turns": 3,
+        "requests": 14,
+        "approvals": 2,
+        "bytes": 262354,
+        "tools": 11,
+        "reviews": 3,
+        "advice_count": 0
+      }
+    },
+    "turns": 45,
+    "requests": 226,
+    "bytes": 4312036,
+    "tools": 178,
+    "reviews": 43,
+    "approvals": 26
+  }
+}
